@@ -1,0 +1,418 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 08 --- Algorithmic and Adjoint Differentiation (AAD)}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Et}{\widetilde{\mathbb{E}}}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous (Class 07):} Monte Carlo Greeks; the pathwise estimator is the
+      derivative of the simulation, path by path; FD costs $2d$ extra runs for $d$ inputs.
+    \item \textbf{This class:} computational graphs; tangent (forward) and adjoint (reverse)
+      modes; the cost theorem; a tape with operator overloading; AAD inside Monte Carlo; payoff
+      smoothing; differentiating through calibration with the implicit function theorem.
+    \item \textbf{Next (Class 09):} quasi-Monte Carlo --- the other half of making simulation fast.
+      AAD returns in Classes 12 and 14 (curve DV01s, vega buckets).
+    \item \textbf{Model course:} Capriotti, NYU FRE 6931 \emph{Algorithmic Differentiation and
+      Adjoint Methods in Finance} (risk in MC; AD: graphs, tangent and adjoint modes, ``Smoking
+      adjoints'', operator overloading; AAD + MC; AAD and calibration).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Write a function as a computational graph and an evaluation trace.
+    \item Propagate tangents forward and adjoints backward by hand.
+    \item State the cost of each mode for a function $\mathbb{R}^n\to\mathbb{R}^m$ and the
+      cheap-gradient result.
+    \item Implement a minimal tape with an operator-overloaded \texttt{Number} in C++.
+    \item Show that the adjoint of a Monte Carlo path is the pathwise estimator.
+    \item Handle discontinuous payoffs by smoothing and calibrated models by the implicit function
+      theorem.
+    \item Test an AAD implementation (FD agreement, dot-product test).
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Motivation: the cost of risk}
+  \begin{itemize}
+    \item A book's risk is the gradient of its value with respect to every market input: spot,
+      vol surface points, curve pillars, correlations --- easily hundreds to thousands of inputs.
+    \item Bump-and-revalue: $d+1$ (forward) or $2d$ (central) full revaluations, each with its own
+      truncation/round-off trade-off in $h$.
+    \item Adjoint mode: one forward run plus one backward sweep gives \emph{all} $d$ sensitivities,
+      exact to machine precision, at a cost that does not grow with $d$.
+    \item Giles and Glasserman (``Smoking adjoints'', Risk 2006): adjoint pathwise deltas for the
+      LIBOR market model at a cost independent of the number of forward rates.
+  \end{itemize}
+  \keyidea{AD is not symbolic differentiation and not finite differences: it applies the chain
+  rule to the \emph{sequence of elementary operations the program actually executes}.}
+\end{frame}
+
+\begin{frame}{Computational graph and evaluation trace}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \small
+      $f(x_1,x_2)=x_1x_2+\sin x_1$ at $(x_1,x_2)=(2,3)$.
+      \begin{center}
+      \begin{tabular}{lll}
+        \toprule
+        node & operation & value\\
+        \midrule
+        $v_{-1}$ & $x_1$ & $2$\\
+        $v_0$ & $x_2$ & $3$\\
+        $v_1$ & $v_{-1}\cdot v_0$ & $6$\\
+        $v_2$ & $\sin v_{-1}$ & $0.9093$\\
+        $v_3$ & $v_1+v_2$ & $6.9093$\\
+        \bottomrule
+      \end{tabular}
+      \end{center}
+      Each node has a \emph{local} partial derivative with respect to each parent, known at
+      evaluation time.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[x=1.6cm,y=1.25cm,font=\small,
+          op/.style={circle,draw=accent,fill=accent!8,minimum size=0.8cm,inner sep=0pt},
+          inp/.style={rectangle,rounded corners,draw=ok,fill=ok!10,minimum size=0.7cm}]
+        \node[inp] (x1) at (0,0) {$x_1$};
+        \node[inp] (x2) at (2,0) {$x_2$};
+        \node[op] (v1) at (1.4,1.2) {$\times$};
+        \node[op] (v2) at (0,1.2) {$\sin$};
+        \node[op] (v3) at (0.8,2.4) {$+$};
+        \node[above=0.1cm of v3] (f) {$f$};
+        \draw[-Latex] (x1) -- node[left,font=\scriptsize]{$\cos v_{-1}$} (v2);
+        \draw[-Latex] (x1) -- node[pos=0.35,above,sloped,font=\scriptsize]{$v_0$} (v1);
+        \draw[-Latex] (x2) -- node[right,font=\scriptsize]{$v_{-1}$} (v1);
+        \draw[-Latex] (v2) -- node[left,font=\scriptsize]{$1$} (v3);
+        \draw[-Latex] (v1) -- node[right,font=\scriptsize]{$1$} (v3);
+      \end{tikzpicture}\\
+      {\scriptsize Edge labels: local partials $\partial v_i/\partial v_j$.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Tangent (forward) mode}
+  \small
+  Seed a direction $\dot x$; propagate $\dot v_i=\sum_{j\to i}\frac{\partial v_i}{\partial v_j}\dot v_j$
+  \emph{with} the evaluation. Seed $\dot x=(1,0)$ to get $\partial f/\partial x_1$:
+  \begin{center}
+  \begin{tabular}{lll}
+    \toprule
+    node & tangent rule & value\\
+    \midrule
+    $\dot v_{-1}$ & seed & $1$\\
+    $\dot v_0$ & seed & $0$\\
+    $\dot v_1$ & $\dot v_{-1}v_0+v_{-1}\dot v_0$ & $3$\\
+    $\dot v_2$ & $\cos(v_{-1})\,\dot v_{-1}$ & $-0.4161$\\
+    $\dot v_3$ & $\dot v_1+\dot v_2$ & $2.5839=\partial f/\partial x_1$\\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item One sweep gives one directional derivative $J\dot x$: $n$ sweeps for a full gradient.
+    \item Implementation: dual numbers $a+b\varepsilon$ with $\varepsilon^2=0$; no memory beyond the
+      primal.
+    \item The pathwise tangent recursion of Class 07 ($\partial S_{j+1}/\partial S_0$ along the path)
+      is exactly this.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Adjoint (reverse) mode}
+  \small
+  Run the trace forward, then sweep it backwards with adjoints $\bar v_j=\partial f/\partial v_j$:
+  \[
+    \bar v_j=\sum_{i:\,j\to i}\bar v_i\,\frac{\partial v_i}{\partial v_j},\qquad \bar v_3=1 .
+  \]
+  \begin{center}
+  \begin{tabular}{lll}
+    \toprule
+    step & adjoint update & value\\
+    \midrule
+    seed & $\bar v_3=1$ & \\
+    $v_3=v_1+v_2$ & $\bar v_1\mathrel{+}=\bar v_3$, $\bar v_2\mathrel{+}=\bar v_3$ & $\bar v_1=1$, $\bar v_2=1$\\
+    $v_2=\sin v_{-1}$ & $\bar v_{-1}\mathrel{+}=\bar v_2\cos v_{-1}$ & $\bar v_{-1}=-0.4161$\\
+    $v_1=v_{-1}v_0$ & $\bar v_{-1}\mathrel{+}=\bar v_1v_0$, $\bar v_0\mathrel{+}=\bar v_1v_{-1}$ & $\bar v_{-1}=2.5839$, $\bar v_0=2$\\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item One backward sweep gives the \emph{whole gradient} $\nabla f=(2.5839,\,2)$.
+    \item Needs the forward values ($v_0$, $v_{-1}$, $\cos v_{-1}$) in reverse order: they must be
+      stored --- the \textbf{tape}.
+    \item Adjoints \emph{accumulate} ($\mathrel{+}=$): $x_1$ feeds two nodes.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Matrix view and cost}
+  \small
+  A program is a composition $F=\phi_L\circ\dots\circ\phi_1:\mathbb{R}^n\to\mathbb{R}^m$. Chain rule:
+  \[
+    J=J_L\,J_{L-1}\cdots J_1 .
+  \]
+  \begin{itemize}
+    \item \textbf{Tangent:} $\dot y=J_L(\cdots(J_1\dot x))$ --- multiply right to left with a
+      vector. A full Jacobian needs $n$ sweeps.
+    \item \textbf{Adjoint:} $\bar x^\top=((\bar y^\top J_L)\cdots)J_1$ --- multiply left to right with
+      a row vector. A full Jacobian needs $m$ sweeps.
+    \item Pricing: $m=1$ (a price), $n$ large (market inputs) $\Rightarrow$ adjoint mode.
+  \end{itemize}
+  \begin{block}{Cheap gradient principle}
+    The cost of $\nabla f$ by adjoint mode is bounded by a small constant times the cost of $f$,
+    independently of $n$ (Griewank and Walther, \emph{Evaluating Derivatives}: at most about 4 in
+    their operation-count model). The memory, however, grows with the number of operations
+    recorded.
+  \end{block}
+  \small Real ratios depend on tape overhead and memory traffic: \emph{measure them in the lab}.
+\end{frame}
+
+\begin{frame}{Tape design: operator overloading}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{itemize}
+        \item Replace \texttt{double} by an active type \texttt{Number} holding a value and an
+          index into a global (thread-local) tape.
+        \item Every overloaded operation appends one node: parent indices and local partials.
+        \item Backward sweep: walk the tape from the end, propagate adjoints to parents.
+        \item Alternative: source transformation (a tool generates adjoint code): faster, harder to
+          maintain.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[font=\scriptsize,
+          cell/.style={draw=accent,fill=accent!8,minimum width=1.05cm,minimum height=1.25cm,align=center}]
+        \foreach \i/\t in {0/{$x_1$\\leaf},1/{$x_2$\\leaf},2/{$\times$\\$(0,1)$\\$(3,2)$},3/{$\sin$\\$(0)$\\$(\cos2)$},4/{$+$\\$(2,3)$\\$(1,1)$}}
+          \node[cell] (c\i) at (1.15*\i,0) {\t};
+        \foreach \i in {0,...,4} \node[above=0.05cm of c\i] {\i};
+        \draw[-Latex,warn,thick] (4.6,-0.95) -- node[below] {reverse sweep} (0,-0.95);
+        \draw[-Latex,ok,thick] (0,1.3) -- node[above] {recording} (4.6,1.3);
+      \end{tikzpicture}\\[4pt]
+      {\scriptsize Each node: operation, parent indices, local partials.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{C++: a minimal tape and active number}
+\begin{lstlisting}[language=C++]
+#include <cmath>
+#include <vector>
+struct Node { int a, b; double da, db; };              // parents, local partials
+inline thread_local std::vector<Node> tape;
+
+struct Number {
+    double v; int id;
+    Number(double x) : Number(x, -1, -1, 0.0, 0.0) {}   // leaf: input or constant
+    Number(double x, int a, int b, double da, double db) : v(x) {
+        tape.push_back({a, b, da, db}); id = int(tape.size()) - 1;
+    }
+};
+inline Number operator+(Number x, Number y) { return {x.v + y.v, x.id, y.id, 1.0, 1.0}; }
+inline Number operator*(Number x, Number y) { return {x.v * y.v, x.id, y.id, y.v, x.v}; }
+inline Number sin(Number x) { return {std::sin(x.v), x.id, -1, std::cos(x.v), 0.0}; }
+inline Number exp(Number x) { const double e = std::exp(x.v); return {e, x.id, -1, e, 0.0}; }
+\end{lstlisting}
+  \small \texttt{-}, \texttt{/}, \texttt{log}, \texttt{sqrt}, \texttt{max} follow the same pattern:
+  value plus local partials. Constants are leaves whose adjoints are simply ignored.
+\end{frame}
+
+\begin{frame}[fragile]{C++: the backward sweep}
+\begin{lstlisting}[language=C++]
+// Reverse sweep from output y: returns the adjoint of every node on the tape.
+std::vector<double> adjoints(const Number& y) {
+    std::vector<double> bar(tape.size(), 0.0);
+    bar[y.id] = 1.0;
+    for (int i = y.id; i >= 0; --i) {
+        const Node& n = tape[i];
+        if (n.a >= 0) bar[n.a] += n.da * bar[i];
+        if (n.b >= 0) bar[n.b] += n.db * bar[i];
+    }
+    return bar;
+}
+
+int main() {
+    Number x1 = 2.0, x2 = 3.0;
+    Number f = x1 * x2 + sin(x1);
+    auto bar = adjoints(f);   // prints f=6.9093, df/dx1=2.5839, df/dx2=2.0000
+}
+\end{lstlisting}
+  \small Compiled and run with \texttt{g++ -std=c++20}: output as in the comment, tape of 5 nodes.
+  Lab version: a node arena instead of \texttt{std::vector} growth, and a \texttt{rewind} mark.
+\end{frame}
+
+\begin{frame}{Worked example: the adjoint of one Monte Carlo path}
+  \small
+  Forward (one path, call): $a=(r-\tfrac12\sigma^2)T+\sigma\sqrt TZ$,\ $S_T=S_0e^a$,\
+  $P=e^{-rT}(S_T-K)^+$.\\[4pt]
+  Reverse, seed $\bar P=1$:
+  \begin{align*}
+    \bar S_T&=e^{-rT}\mathbf{1}_{\{S_T>K\}}, & \bar r&\mathrel{+}=-T\,P\quad(\text{from }e^{-rT}),\\
+    \bar a&=\bar S_T\,S_T, & \bar S_0&=\bar S_T\,e^{a}=\bar S_T\,S_T/S_0,\\
+    \bar\sigma&=\bar a\,(-\sigma T+\sqrt TZ), & \bar r&\mathrel{+}=\bar a\,T .
+  \end{align*}
+  \begin{itemize}
+    \item $\bar S_0=e^{-rT}\mathbf{1}_{\{S_T>K\}}S_T/S_0$ and
+      $\bar\sigma=e^{-rT}\mathbf{1}_{\{S_T>K\}}S_T(-\sigma T+\sqrt TZ)$: \textbf{exactly the pathwise
+      delta and vega} of Class 07.
+    \item $\bar r=Te^{-rT}\mathbf{1}_{\{S_T>K\}}\bigl(S_T-(S_T-K)\bigr)=TKe^{-rT}\mathbf{1}_{\{S_T>K\}}$,
+      whose mean is the BSM rho $KTe^{-rT}N(d_-)$.
+    \item Average $\bar S_0,\bar\sigma,\bar r$ over paths: all Greeks from one simulation.
+  \end{itemize}
+  \keyidea{AAD of a Monte Carlo pricer \emph{is} the pathwise method --- with the same validity
+  conditions.}
+\end{frame}
+
+\begin{frame}{AAD inside Monte Carlo}
+  \begin{itemize}
+    \item \textbf{Per-path taping:} record the path, sweep back, accumulate input adjoints, then
+      \emph{rewind} the tape to a mark set after the model set-up. Memory stays $O(\text{one path})$.
+    \item Work done once per simulation (e.g.\ a Cholesky factor, a calibrated vol grid) sits
+      before the mark; its adjoints accumulate over all paths and are propagated back to market
+      inputs once at the end.
+    \item \textbf{Threads:} one tape per thread (\texttt{thread\_local}), adjoints summed at the end
+      --- same pattern as the statistics merge of Class 07.
+    \item \textbf{Long time-stepping:} checkpoint every $k$ steps and recompute between checkpoints
+      to trade memory for time.
+    \item LMM example (Giles--Glasserman): the forward rates' adjoints propagate backwards through
+      the time steps; cost of all deltas $\approx$ a small multiple of one price, whatever the
+      number of rates.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Discontinuous payoffs: smoothing}
+  \small
+  AAD inherits the pathwise method's failure: the digital's adjoint is $0$ on every path.
+  \begin{itemize}
+    \item \textbf{Call-spread smoothing:} replace $\mathbf{1}_{\{S_T>K\}}$ by
+      \[
+        \frac{(S_T-K+\varepsilon)^+-(S_T-K-\varepsilon)^+}{2\varepsilon},
+      \]
+      which is Lipschitz. For a smooth density the bias is $O(\varepsilon^2)$; the pathwise variance
+      grows like $1/\varepsilon$.
+    \item Sigmoid smoothing $1/(1+e^{-(S_T-K)/\varepsilon})$: same trade-off, smooth everywhere
+      (also gives gammas).
+    \item Barriers: replace the knock-out indicator by the product of per-step survival probabilities
+      from the Brownian bridge (Class 03) --- smooth and unbiased for the continuous barrier.
+    \item Branches in code (\texttt{if (x > K)}) record only the branch taken: AAD differentiates the
+      piecewise function locally and silently ignores the jump.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Through calibration: the implicit function theorem}
+  \small
+  Model parameters $\theta\in\mathbb{R}^p$ are calibrated to market quotes $q\in\mathbb{R}^k$ by
+  solving $F(\theta,q)=0$ (exact fit, or the first-order conditions of a least-squares fit). The
+  exotic's price is $V(\theta(q),q)$. If $\partial_\theta F$ is invertible,
+  \[
+    \frac{\dd\theta}{\dd q}=-\bigl(\partial_\theta F\bigr)^{-1}\partial_qF
+    \quad\Rightarrow\quad
+    \frac{\dd V}{\dd q}=\partial_qV-\partial_\theta V\,\bigl(\partial_\theta F\bigr)^{-1}\partial_qF .
+  \]
+  \textbf{Adjoint form} --- one linear solve, whatever $k$ is:
+  \[
+    \lambda^\top\,\partial_\theta F=\partial_\theta V,\qquad
+    \frac{\dd V}{\dd q}=\partial_qV-\lambda^\top\partial_qF .
+  \]
+  \begin{itemize}
+    \item Do \emph{not} tape the calibration's iterations (Newton, Levenberg--Marquardt): it is
+      wasteful and differentiates the solver's path, not the solution.
+    \item $\partial_\theta V$, $\partial_\theta F$, $\partial_qF$ all come from AAD of the pricer and of
+      the calibration instruments' pricers.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Testing AAD}
+  \begin{itemize}
+    \item \textbf{Against finite differences:} central differences with $h\approx\epsilon^{1/3}|x|$
+      ($\epsilon$ = machine epsilon) on a deterministic function, or with CRN in MC; agreement to
+      about $10^{-6}$ relative is the lab target.
+    \item \textbf{Dot-product test (tangent vs.\ adjoint):} for random $\dot x$ and $\bar y$,
+      \[
+        \bar y^\top\bigl(J\dot x\bigr)=\bigl(J^\top\bar y\bigr)^\top\dot x
+      \]
+      must hold to machine precision; it checks every adjoint rule without any step size.
+    \item \textbf{Cost curve:} adjoint time / pricing time vs.\ number of inputs ($10\to500$):
+      flat for AAD, linear for FD.
+    \item \textbf{Memory:} report tape bytes per path; check that rewinding keeps it constant.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Forgetting to rewind or clear the tape: memory grows with every path until the machine swaps.
+    \item One global tape shared by threads: data races. Use one tape per thread.
+    \item Mixing \texttt{double} and \texttt{Number}: a value converted to \texttt{double} and back
+      is cut out of the graph --- its sensitivity silently becomes zero.
+    \item Differentiating through \texttt{max}, \texttt{if} and indicators and trusting the result.
+    \item Taping an iterative solver instead of using the implicit function theorem.
+    \item Comparing AAD with FD at a poor $h$ and ``fixing'' the wrong one.
+    \item Expecting the cheap-gradient bound for a single Greek: for $n=1$ tangent mode is
+      cheaper.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Folder:} \texttt{Labs/lab-08-aad/}\\[2pt]
+  \textbf{C++:} a minimal reverse-mode tape (node arena, operator-overloaded \texttt{Number},
+  adjoint sweep) plugged into the Unit 7 engine. Compute all deltas and vegas of a 50-asset basket
+  option, and DV01s of the Unit 12 curve. Compare with FD.\\[2pt]
+  \textbf{Measurable output:}
+  \begin{itemize}
+    \item adjoint Greeks match FD to $10^{-6}$;
+    \item adjoint cost $\div$ price cost $\le5$ across 10 to 500 inputs (a flat line) while FD cost
+      grows linearly;
+    \item tape memory per path reported.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{Readings}
+  \small
+  \begin{itemize}
+    \reading{Henrard, \emph{Interest Rate Modelling in the Multi-Curve Framework}, Appendix C.3 Algorithmic differentiation}{core (on disk)}
+    \reading{Glasserman, 7.2 Pathwise Derivative Estimates (what AAD differentiates)}{core (on disk)}
+    \reading{Giles \& Glasserman, ``Smoking adjoints: fast Monte Carlo Greeks'', Risk (2006)}{free paper}
+    \reading{Capriotti \& Giles survey, \url{https://ar5iv.arxiv.org/html/1107.1831}}{free paper}
+    \reading{Giles, AAD review, \url{https://people.maths.ox.ac.uk/gilesm/files/AAD_Review.pdf}}{free paper}
+    \reading{Savine, \emph{Modern Computational Finance: AAD and Parallel Simulations} (2018)}{not on disk}
+    \reading{Capriotti, NYU FRE 6931 syllabus (topic order)}{model course}
+  \end{itemize}
+  \vspace{0.3em}
+  \small Savine's companion C++17 code is free: \url{https://github.com/asavine/CompFinance}.
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Run tangent mode with seed $(0,1)$ on $f=x_1x_2+\sin x_1$ and check $\bar v_0$.
+    \item For $F:\mathbb{R}^{500}\to\mathbb{R}^3$, which mode do you use and how many sweeps?
+    \item Why must adjoints accumulate with $\mathrel{+}=$ rather than be assigned?
+    \item Write the tape node and local partials for $z=x/y$ and for $z=\max(x,0)$.
+    \item Derive the adjoint of one GBM path for the vega of an Asian call.
+    \item Why does taping Newton's iterations give a wrong (or wasteful) calibration sensitivity?
+    \item Design a dot-product test for your tape.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item A program is a graph of elementary operations with known local partials.
+    \item Tangent mode: $J\dot x$ per sweep, cost $\propto n$. Adjoint mode: $\bar y^\top J$ per sweep,
+      cost $\propto m$ --- the gradient of a price in one backward pass.
+    \item Reverse mode needs a tape; operator overloading builds it; per-path rewinding bounds memory.
+    \item AAD of a Monte Carlo pricer equals the pathwise estimator: smooth discontinuous payoffs.
+    \item Calibrated models: adjoint implicit function theorem, one linear solve.
+  \end{itemize}
+  \keyidea{Next class attacks the other factor in the MC cost: the $n^{-1/2}$ rate itself, with
+  quasi-Monte Carlo and the path constructions of Class 03.}
+\end{frame}
+
+\end{document}

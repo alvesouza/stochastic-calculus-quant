@@ -1,0 +1,429 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 07 --- Monte Carlo Pricing, Variance Reduction and Simulation Greeks}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Et}{\widetilde{\mathbb{E}}}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous (Class 06):} risk-neutral pricing; closed-form Greeks; hedging P\&L.
+    \item \textbf{This class:} prices as $\Et[\text{discounted payoff}]$ estimated by simulation;
+      error bars; variance reduction; three ways to get Greeks from a simulation (finite
+      differences with common random numbers, pathwise, likelihood ratio); Longstaff--Schwartz for
+      American options; a multithreaded C++ engine.
+    \item \textbf{Next (Class 08):} adjoint algorithmic differentiation --- the pathwise method made
+      automatic, with all Greeks for the cost of a few prices.
+    \item \textbf{Model course:} Haugh IEOR E4703 \emph{Monte-Carlo Simulation}: output analysis,
+      variance reduction (basic and advanced), \emph{Estimating the Greeks} (block 6); Capriotti
+      NYU FRE 6931 ``risk in MC''.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Build a confidence interval for an MC price and compare estimators by work-normalised
+      variance.
+    \item Derive the variance of antithetic and control-variate estimators; set up importance
+      sampling for an out-of-the-money option.
+    \item Explain the bias--variance trade-off of finite-difference Greeks and why common random
+      numbers matter.
+    \item Derive pathwise and likelihood-ratio estimators for delta, vega and gamma under GBM.
+    \item Say when each estimator fails (digital, barrier, small $\Delta t$).
+    \item Implement Longstaff--Schwartz and explain its bias.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Monte Carlo basics (Glasserman 1.1)}
+  \small
+  Price $V=\Et[Y]$, $Y=e^{-rT}h(\text{path})$. With i.i.d.\ replications $Y_1,\dots,Y_n$:
+  \[
+    \hat V_n=\frac1n\sum_{i=1}^nY_i,\qquad
+    \sqrt n\,\frac{\hat V_n-V}{s_n}\Rightarrow\mathcal{N}(0,1),\qquad
+    \text{95\% CI: }\hat V_n\pm1.96\,\frac{s_n}{\sqrt n}.
+  \]
+  \begin{itemize}
+    \item Error $O(n^{-1/2})$ regardless of dimension: the reason MC wins for path-dependent and
+      multi-asset payoffs.
+    \item \textbf{Efficiency:} with cost $c$ per replication and budget $s$, the error is
+      $\sigma\sqrt{c/s}$. Compare estimators by $\sigma^2c$ (variance $\times$ work), not by
+      variance alone (Glasserman 1.1.3).
+    \item Bias enters too (discretisation, Class 05; FD Greeks below):
+      $\text{MSE}=\text{bias}^2+\text{variance}$, and only the variance shrinks with $n$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Antithetic variates and control variates (Glasserman ch.\ 4)}
+  \small
+  \textbf{Antithetic:} pair $Y=f(Z)$ with $\tilde Y=f(-Z)$. For the pair mean,
+  \[
+    \operatorname{Var}\Bigl(\tfrac{Y+\tilde Y}{2}\Bigr)=\tfrac12\operatorname{Var}(Y)(1+\rho),\quad\rho=\operatorname{Corr}(Y,\tilde Y).
+  \]
+  Two independent draws give $\tfrac12\operatorname{Var}(Y)$ at the same cost: a gain iff $\rho<0$,
+  guaranteed when $f$ is monotone.\\[4pt]
+  \textbf{Control variate:} $X$ with known $\mathbb{E}X$ (e.g.\ $S_T$, or the geometric Asian for an
+  arithmetic Asian). $Y(b)=Y-b(X-\mathbb{E}X)$ is unbiased for every $b$ and
+  \[
+    \operatorname{Var}Y(b)=\operatorname{Var}Y-2b\operatorname{Cov}(X,Y)+b^2\operatorname{Var}X
+    \ \Rightarrow\ b^*=\frac{\operatorname{Cov}(X,Y)}{\operatorname{Var}X},\quad
+    \frac{\operatorname{Var}Y(b^*)}{\operatorname{Var}Y}=1-\rho_{XY}^2 .
+  \]
+  $b^*$ is the OLS slope of $Y$ on $X$; estimating it from the same paths adds a bias of order
+  $1/n$, usually negligible.
+\end{frame}
+
+\begin{frame}{Importance and stratified sampling}
+  \small
+  \textbf{Importance sampling:} $\mathbb{E}_f[h(X)]=\mathbb{E}_g\bigl[h(X)\tfrac{f(X)}{g(X)}\bigr]$.
+  For a deep OTM call driven by $Z\sim\mathcal{N}(0,1)$, sample $Z\sim\mathcal{N}(\mu,1)$ instead and
+  weight by
+  \[
+    \frac{\varphi(Z)}{\varphi(Z-\mu)}=e^{-\mu Z+\mu^2/2}.
+  \]
+  Choose $\mu$ so that the payoff is hit about half the time (e.g.\ the $Z$ at which
+  $S_T=K$); Girsanov (Class 06) is the path-space version of this weight.\\[4pt]
+  \textbf{Stratified sampling:} split the range of $Z$ (or $W_T$) into $m$ equiprobable strata, draw
+  $n/m$ points in each. With proportional allocation,
+  \[
+    \operatorname{Var}_{\text{strat}}=\frac1n\sum_jp_j\sigma_j^2\ \le\ \frac1n\sigma^2
+    =\frac1n\Bigl[\sum_jp_j\sigma_j^2+\sum_jp_j(\mu_j-\mu)^2\Bigr]:
+  \]
+  stratification removes the between-strata variance. Stratify $W_T$ and fill in by the Brownian
+  bridge (Class 03).
+\end{frame}
+
+\begin{frame}{Engine architecture for \texttt{qlib}}
+  \centering
+  \begin{tikzpicture}[node distance=0.55cm and 0.5cm,font=\small,
+      bx/.style={draw=accent,rounded corners,fill=accent!8,minimum height=0.9cm,align=center,text width=2.2cm}]
+    \node[bx] (rng) {RNG\\{\scriptsize seeded streams}};
+    \node[bx,right=of rng] (pg) {Path generator\\{\scriptsize incr./bridge/PCA}};
+    \node[bx,right=of pg] (mod) {Model\\{\scriptsize GBM, Heston\dots}};
+    \node[bx,right=of mod] (pay) {Payoff\\{\scriptsize Euro, digital, barrier}};
+    \node[bx,below=1.0cm of pay] (est) {Estimator\\{\scriptsize price, FD, PW, LR}};
+    \node[bx,left=of est] (stat) {Statistics\\{\scriptsize mean, s.e., CI}};
+    \node[bx,left=of stat,fill=ok!10,draw=ok] (thr) {Thread pool\\{\scriptsize merge partials}};
+    \draw[-Latex,thick] (rng) -- node[above,font=\scriptsize]{$U$} (pg);
+    \draw[-Latex,thick] (pg) -- node[above,font=\scriptsize]{$W$} (mod);
+    \draw[-Latex,thick] (mod) -- node[above,font=\scriptsize]{$S$} (pay);
+    \draw[-Latex,thick] (pay) -- (est);
+    \draw[-Latex,thick] (est) -- (stat);
+    \draw[-Latex,thick] (stat) -- (thr);
+    \draw[-Latex,dashed,gray] (mod.south east) -- node[pos=0.45,left,font=\scriptsize]{$\partial S/\partial\theta$, score} (est.north west);
+  \end{tikzpicture}
+  \vspace{0.6em}
+  \begin{itemize}\small
+    \item Each box is a template parameter (static polymorphism): no virtual call inside the path loop.
+    \item The model exposes, besides the path, what the estimators need: the pathwise derivatives
+      $\partial S/\partial\theta$ and the score $\partial_\theta\ln g_\theta$.
+    \item Same random numbers can be fed to two parameter sets: that is common random numbers.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Greeks by finite differences (Glasserman 7.1)}
+  \small
+  Central difference $\hat\Delta=\dfrac{\hat V(\theta+h)-\hat V(\theta-h)}{2h}$: bias $O(h^2)$
+  (forward difference: $O(h)$). The variance depends on how the two runs are coupled:
+  \[
+    \operatorname{Var}\bigl[Y(\theta+h)-Y(\theta-h)\bigr]=\operatorname{Var}Y_+ +\operatorname{Var}Y_- -2\operatorname{Cov}(Y_+,Y_-).
+  \]
+  \begin{center}
+  \begin{tabular}{lll}
+    \toprule
+    Coupling and payoff & $\operatorname{Var}\hat\Delta$ & best RMSE (central)\\
+    \midrule
+    independent draws & $O(1/(nh^2))$ & $O(n^{-1/3})$\\
+    CRN, discontinuous payoff (digital) & $O(1/(nh))$ & $O(n^{-2/5})$\\
+    CRN, Lipschitz payoff (call) & $O(1/n)$ & $O(n^{-1/2})$, any small $h$\\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item With CRN the difference is computed path by path: for a smooth payoff it is a
+      difference quotient of a smooth function.
+    \item Cost: $2$ extra pricings per parameter. For $d$ parameters, $2d+1$ runs --- the motivation for
+      Class 08.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The pathwise method (Glasserman 7.2)}
+  \small
+  If $\theta\mapsto Y(\theta)$ is differentiable a.s.\ and the interchange is justified,
+  \[
+    \frac{\dd}{\dd\theta}\Et[Y(\theta)]=\Et\Bigl[\frac{\dd Y}{\dd\theta}\Bigr]
+    =\Et\Bigl[e^{-rT}h'(S_T)\,\frac{\partial S_T}{\partial\theta}\Bigr].
+  \]
+  GBM: $S_T=S_0\exp\bigl((r-\tfrac12\sigma^2)T+\sigma\sqrt TZ\bigr)$, so
+  \[
+    \frac{\partial S_T}{\partial S_0}=\frac{S_T}{S_0},\qquad
+    \frac{\partial S_T}{\partial\sigma}=S_T\bigl(-\sigma T+\sqrt TZ\bigr)
+    =\frac{S_T}{\sigma}\Bigl[\ln\frac{S_T}{S_0}-\bigl(r+\tfrac12\sigma^2\bigr)T\Bigr].
+  \]
+  European call, $h'(x)=\mathbf{1}_{\{x>K\}}$:
+  \[
+    \hat\Delta_{\text{PW}}=e^{-rT}\mathbf{1}_{\{S_T>K\}}\frac{S_T}{S_0},\qquad
+    \hat{\mathcal{V}}_{\text{PW}}=e^{-rT}\mathbf{1}_{\{S_T>K\}}\,S_T\bigl(-\sigma T+\sqrt TZ\bigr).
+  \]
+  Unbiased, same paths as the price, lowest variance of the three methods when it applies.
+\end{frame}
+
+\begin{frame}{When the pathwise method fails}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \small
+      \textbf{Sufficient condition} (Glasserman 7.2.2): $Y(\theta)$ is a.s.\ continuous in $\theta$
+      and differentiable except on a null set, with an integrable Lipschitz bound.
+      \begin{itemize}
+        \item Call: Lipschitz in $S_T$ --- fine.
+        \item \textbf{Digital} $\mathbf{1}_{\{S_T>K\}}$: $h'=0$ a.e., so $\hat\Delta_{\text{PW}}\equiv0$,
+          but the true delta is $e^{-rT}\varphi(d_-)/(S_0\sigma\sqrt T)>0$. The mass sits in the
+          jump, which differentiation path by path never sees.
+        \item \textbf{Gamma of a call}: the delta estimator jumps at $K$ --- same problem.
+        \item \textbf{Barrier} knock-out indicators: same problem.
+      \end{itemize}
+      Fixes: likelihood ratio (next), mixed pathwise--LR, or smooth the payoff (Class 08).
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.5cm,y=0.5cm,font=\scriptsize]
+        \draw[-Latex] (0,0) -- (9,0) node[right] {$S_T$};
+        \draw[-Latex] (0,0) -- (0,5) node[above] {payoff};
+        \draw[accent,thick] (0,0) -- (4,0) -- (8.5,4.5);
+        \draw[warn,thick] (0,0.05) -- (4,0.05);
+        \draw[warn,thick] (4,2) -- (8.5,2);
+        \draw[warn,dashed] (4,0.05) -- (4,2);
+        \fill[warn] (4,2) circle (2pt);
+        \draw[white,fill=white] (4,0.05) circle (2pt); \draw[warn] (4,0.05) circle (2pt);
+        \node[accent] at (7.6,4.6) {call};
+        \node[warn] at (7.4,2.5) {digital};
+        \draw (4,0.1) -- (4,-0.1) node[below] {$K$};
+      \end{tikzpicture}\\
+      {\scriptsize Call: kink (derivative exists a.e.\ and is bounded). Digital: jump.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The likelihood-ratio method (Glasserman 7.3)}
+  \small
+  Put the parameter in the density instead of the path: $V(\theta)=\int h(x)g_\theta(x)\,\dd x$, so
+  \[
+    V'(\theta)=\int h(x)\,\frac{\partial_\theta g_\theta(x)}{g_\theta(x)}\,g_\theta(x)\,\dd x
+    =\Et\bigl[h(X)\,\underbrace{\partial_\theta\ln g_\theta(X)}_{\text{score}}\bigr].
+  \]
+  No smoothness of $h$ needed --- only of the density. Lognormal $S_T$ with
+  $\zeta(x)=\dfrac{\ln(x/S_0)-(r-\frac12\sigma^2)T}{\sigma\sqrt T}$ (which equals $Z$ on the path):
+  \[
+    \ln g(x)=-\ln\bigl(x\sigma\sqrt T\bigr)-\tfrac12\zeta(x)^2-\tfrac12\ln(2\pi).
+  \]
+  \begin{itemize}
+    \item $\partial_{S_0}\ln g=\dfrac{\zeta}{S_0\sigma\sqrt T}$\ \ $\Rightarrow$\ \
+      $\hat\Delta_{\text{LR}}=e^{-rT}h(S_T)\dfrac{Z}{S_0\sigma\sqrt T}$.
+    \item $\partial_\sigma\zeta=-\zeta/\sigma+\sqrt T$\ \ $\Rightarrow$\ \
+      $\partial_\sigma\ln g=\dfrac{Z^2-1}{\sigma}-Z\sqrt T$\ \ (vega score).
+    \item Gamma: $\hat\Gamma_{\text{LR}}=e^{-rT}h(S_T)\dfrac{Z^2-Z\sigma\sqrt T-1}{S_0^2\sigma^2T}$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Comparison}
+  \small
+  \begin{center}
+  \begin{tabular}{p{2.6cm}p{3.4cm}p{3.4cm}p{3.4cm}}
+    \toprule
+    & FD + CRN & Pathwise & Likelihood ratio\\
+    \midrule
+    Bias & $O(h^2)$ (central) & none & none\\
+    Payoff needs & nothing & Lipschitz, a.e.\ differentiable & nothing\\
+    Model needs & re-simulation & $\partial S/\partial\theta$ along the path & known density (score)\\
+    Variance & low for smooth $h$, blows up as $h\to0$ for jumps & usually lowest & high; grows as $\sigma\sqrt T$ or $\Delta t\to0$\\
+    Cost for $d$ Greeks & $2d$ extra runs & one run, $O(d)$ extra work & one run, $O(d)$ extra work\\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  Our runs ($S_0=K=100$, $r=5\%$, $\sigma=20\%$, $T=1$, $10^6$ paths, delta): pathwise call
+  $0.6370\pm0.0011$ (variance per path $0.33$) vs.\ LR call $0.6378\pm0.0029$ ($2.15$); exact
+  $0.6368$. Digital: LR $0.0188\pm0.0001$, FD+CRN ($h=0.5$) $0.0188\pm0.0003$; exact $0.01876$.
+\end{frame}
+
+\begin{frame}{Path-dependent payoffs}
+  \small
+  Discretely monitored path $S_0,S_1,\dots,S_m$ with $S_{j+1}=S_j\exp\bigl((r-\tfrac12\sigma^2)\Delta t+\sigma\sqrt{\Delta t}Z_{j+1}\bigr)$.
+  \begin{itemize}
+    \item \textbf{Pathwise} propagates derivatives along the recursion:
+      $\partial S_{j+1}/\partial S_0=(S_{j+1}/S_j)\,\partial S_j/\partial S_0=S_{j+1}/S_0$.
+      Asian call: $\hat\Delta=e^{-rT}\mathbf{1}_{\{\bar S>K\}}\,\bar S/S_0$.
+      General models: a \emph{tangent} recursion alongside the path --- exactly forward-mode AD.
+    \item \textbf{Likelihood ratio}: $S_0$ enters only the density of $S_1$, so the score is
+      $Z_1/(S_0\sigma\sqrt{\Delta t})$. Its variance grows like $1/\Delta t$ as monitoring gets
+      finer --- LR deteriorates exactly where barrier options need fine grids.
+    \item \textbf{Barrier} (down-and-out): pathwise fails (indicator); LR works but is noisy; FD+CRN
+      is biased and noisy. A smoothed survival probability per step (bridge crossing probability,
+      Class 03) makes the payoff Lipschitz in the path and restores pathwise.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Python: three delta estimators on the same paths}
+\begin{lstlisting}[language=Python]
+import numpy as np
+S0, K, r, s, T, n = 100., 100., .05, .2, 1., 1_000_000
+Z = np.random.default_rng(3).standard_normal(n)
+ST = S0 * np.exp((r - s * s / 2) * T + s * np.sqrt(T) * Z); D = np.exp(-r * T)
+call, dig = np.maximum(ST - K, 0), (ST > K).astype(float)
+score = Z / (S0 * s * np.sqrt(T))                    # d/dS0 of log-density of S_T
+h = 0.5                                              # FD bump with common random numbers
+fd = D * ((ST * (S0 + h) / S0 > K) * 1.0 - (ST * (S0 - h) / S0 > K)) / (2 * h)
+est = {"pathwise call": D * (ST > K) * ST / S0, "LR call": D * call * score,
+       "LR digital": D * dig * score, "FD-CRN digital": fd}
+for name, y in est.items():
+    se = 1.96 * y.std() / np.sqrt(n)
+    print(f"{name:15s} {y.mean():.4f} +/- {se:.4f}  var/path {y.var():.2e}")
+\end{lstlisting}
+  \small Bumping $S_0$ under CRN rescales every $S_T$ by $(S_0\pm h)/S_0$ --- no re-simulation needed
+  for GBM.
+\end{frame}
+
+\begin{frame}{Longstaff--Schwartz for American options (Glasserman 8.6)}
+  \small
+  Exercise dates $t_1<\dots<t_m=T$. Dynamic programming:
+  $V_j=\max\bigl(h_j,\ C_j\bigr)$, $C_j=\Et\bigl[e^{-r\Delta t}V_{j+1}\mid S_{t_j}\bigr]$.
+  \begin{enumerate}
+    \item Simulate $N$ paths forward. Set cash flow $=h_m(S_{t_m})$.
+    \item For $j=m-1,\dots,1$: discount cash flows one step; on in-the-money paths regress them on
+      basis functions $\psi_k(S_{t_j})$ (e.g.\ $1,S,S^2$). The fitted values $\hat C_j$ estimate the
+      conditional expectation --- an $L^2$ projection (Class 02).
+    \item Where $h_j>\hat C_j$, exercise: replace the cash flow by $h_j$.
+    \item Price $=$ mean of discounted cash flows.
+  \end{enumerate}
+  \begin{itemize}
+    \item Regress only on ITM paths: the decision is irrelevant elsewhere and the fit is better.
+    \item Bias: any exercise policy is sub-optimal, so applying the fitted policy to \emph{fresh}
+      paths gives a \textbf{lower bound}; re-using the regression paths adds a small upward bias.
+    \item Upper bounds via duality (Haugh--Kogan, Andersen--Broadie; Glasserman 8.7).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Python: Longstaff--Schwartz put}
+\begin{lstlisting}[language=Python]
+import numpy as np
+
+def lsm_put(S, K, r, dt):                  # S: (paths, m+1) simulated under the pricing measure
+    disc = np.exp(-r * dt)
+    cash = np.maximum(K - S[:, -1], 0.0)   # cash flow if held to expiry
+    for t in range(S.shape[1] - 2, 0, -1):
+        cash *= disc                       # value at t of the path's future cash flow
+        itm = np.where(K - S[:, t] > 0)[0]
+        x = S[itm, t]; A = np.column_stack([np.ones_like(x), x, x * x])
+        beta = np.linalg.lstsq(A, cash[itm], rcond=None)[0]
+        ex = itm[K - x > A @ beta]         # exercise: intrinsic beats fitted continuation
+        cash[ex] = K - S[ex, t]
+    return disc * cash.mean()
+\end{lstlisting}
+  \small With $10^5$ GBM paths, $50$ exercise dates, $S_0=K=100$, $r=5\%$, $\sigma=20\%$, $T=1$ this gives
+  $6.010$; the Class 01 tree (continuous exercise, $N=2000$) gives $6.090$. Part of the gap is the
+  Bermudan vs.\ American difference, part the sub-optimal policy --- the lab separates the two.
+\end{frame}
+
+\begin{frame}[fragile]{C++: a multithreaded run with independent streams}
+\begin{lstlisting}[language=C++]
+template <class Model, class Payoff>
+Stats run_mc(const Model& m, const Payoff& g, std::size_t paths, unsigned nthreads,
+             std::uint64_t seed) {
+    std::vector<Stats> part(nthreads);
+    std::vector<std::thread> pool;
+    const std::size_t per = paths / nthreads;
+    for (unsigned k = 0; k < nthreads; ++k)
+        pool.emplace_back([&, k] {
+            Rng rng(seed);
+            rng.skip(k * per * m.normals_per_path());   // disjoint block of the stream
+            std::vector<double> path(m.steps() + 1);
+            for (std::size_t i = 0; i < per; ++i) { m.simulate(rng, path); part[k].add(g(path)); }
+        });
+    for (auto& t : pool) t.join();
+    return merge(part);                                 // same result for any thread count
+}
+\end{lstlisting}
+  \small Block splitting works because each normal consumes exactly one uniform (inverse CDF, Class 04).
+  \texttt{discard} on \texttt{mt19937\_64} is linear in the skip; a counter-based generator removes
+  that cost when it matters.
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Reporting an MC price without its standard error, or comparing estimators without
+      normalising by cost.
+    \item FD Greeks with independent random numbers: the variance explodes as $h\to0$.
+    \item Pathwise estimators on discontinuous payoffs: they converge, confidently, to the wrong
+      number (zero for the digital).
+    \item LR on finely monitored paths: unbiased but with variance $\propto1/\Delta t$.
+    \item Antithetics on non-monotone payoffs (straddle): can \emph{increase} variance.
+    \item Longstaff--Schwartz: regressing on all paths, poor basis scaling ($S^2$ with $S\approx100$
+      --- normalise by $K$), reporting the in-sample price as a lower bound.
+    \item Threads sharing one RNG, or seeding streams $1,2,3,\dots$ without a guarantee of
+      independence.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Folder:} \texttt{Labs/lab-07-monte-carlo-greeks/}\\[2pt]
+  \textbf{C++:} a templated MC engine (payoff $\times$ model $\times$ path generator $\times$ estimator)
+  with delta, gamma and vega for European, digital and down-and-out options computed three ways
+  (FD+CRN, pathwise, LR), plus a Longstaff--Schwartz American put. Multithreaded with
+  \texttt{std::thread} (Armstrong ch.\ 20; Duffy ch.\ 28--29).\\[2pt]
+  \textbf{Measurable output:}
+  \begin{itemize}
+    \item a table of variance per path and work-normalised RMSE for each estimator $\times$ payoff
+      (expect: pathwise fails for the digital, LR has the highest variance, FD without CRN blows up
+      as $h\to0$);
+    \item LSM put within 2 SE of the Unit 5 PDE price;
+    \item parallel speed-up $\ge0.7\times$ cores.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{Readings}
+  \small
+  \begin{itemize}
+    \reading{Glasserman, ch.\ 1, 2; ch.\ 4 Variance Reduction Techniques}{core}
+    \reading{Glasserman, ch.\ 7 Estimating Sensitivities (7.1 FD, 7.2 pathwise, 7.3 LR)}{core}
+    \reading{Glasserman, ch.\ 8 Pricing American Options (8.6 regression)}{core}
+    \reading{J\"ackel, ``Variance reduction techniques'' and ``Greeks''}{supporting}
+    \reading{Haugh, IEOR E4703 notes on variance reduction and ``Estimating the Greeks''}{model course}
+    \reading{Hilpisch, ``Monte Carlo Simulation'', ``Valuation of American Options by Simulation''}{Python}
+    \reading{Hull (9th Global ed.), 21.6--21.7; 27.8 Monte Carlo simulation and American options}{intuition}
+    \reading{Armstrong ch.\ 9, 20; Duffy ch.\ 28--29, 31--32}{C++ lab}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Show that antithetic sampling cannot hurt for a monotone payoff.
+    \item Derive $b^*$ and the variance ratio $1-\rho^2$ for a control variate.
+    \item Why does FD with CRN have variance $O(1/(nh))$ for a digital?
+    \item Derive the pathwise vega of a call under GBM.
+    \item Derive the LR delta score and explain why it does not need $h'$.
+    \item Which estimator would you choose for the gamma of a down-and-out call, and why?
+    \item Why is the out-of-sample LSM price a lower bound?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item MC: CLT error bars; compare by variance $\times$ cost; bias does not average out.
+    \item Antithetic ($\rho<0$), control variates ($1-\rho^2$), importance sampling (likelihood
+      weight), stratification (removes between-strata variance).
+    \item Greeks: FD (simple, biased, needs CRN); pathwise (unbiased, low variance, needs a Lipschitz
+      payoff); LR (unbiased, any payoff, high variance).
+    \item Longstaff--Schwartz: regression estimates continuation values; fresh paths give a lower bound.
+  \end{itemize}
+  \keyidea{The pathwise estimator is the derivative of the simulation code. Next class
+  computes it automatically, and for all inputs at once, by running the code backwards: AAD.}
+\end{frame}
+
+\end{document}

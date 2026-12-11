@@ -1,0 +1,342 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 10 --- Change of Numeraire, FX and Quantos}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous:} Class 09 --- quasi-Monte Carlo (numerics). Before that, Class 06 --- Girsanov and risk-neutral pricing, which this class generalises.
+    \item \textbf{This class:} any strictly positive traded price can be the unit of account; the matching measure turns ``price / numeraire'' into a martingale. Applied to FX, quantos and the Brazilian onshore dollar rate.
+    \item \textbf{Next:} Class 11 --- the FX volatility smile and FX Greeks (market conventions on top of Garman--Kohlhagen).
+    \item \textbf{Forward use:} forward and annuity measures price caplets and swaptions in Class 14.
+    \item \textbf{Model course:} Haugh, Columbia IEOR E4707 (Fall 2013), topic T4 ``FX options, ADRs and quantos'' (2 lectures) and the note ``FX, ADRs and Quanto Securities''; E4706 block (2) on numeraires and EMMs.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item State and prove the change-of-numeraire theorem and compute the new Brownian motion.
+    \item Price under the $T$-forward measure and explain why it removes stochastic discounting.
+    \item Derive the FX drift $r-r_f$, covered interest parity and the Garman--Kohlhagen formula with its domestic and foreign rho.
+    \item Explain Siegel's paradox through the domestic and foreign measures.
+    \item Derive the quanto drift adjustment $-\rho\sigma_S\sigma_X$ and price a quanto forward and call.
+    \item Compute the cupom cambial from DI1, DOL and spot, and read the cupom $-$ SOFR spread.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Motivation: whose money is the unit of account?}
+  \begin{itemize}
+    \item Under $\tilde{\mathbb P}$ (risk-neutral, domestic money market $M(t)=e^{\int_0^t R}$ as numeraire), $D(t)S(t)$ is a martingale, $D=1/M$.
+    \item That choice is a convenience. Other units can be better:
+      \begin{itemize}
+        \item a zero-coupon bond $B(t,T)$ $\Rightarrow$ no stochastic discount factor inside the expectation;
+        \item the foreign money market converted to domestic $\Rightarrow$ foreign investor's view;
+        \item a swap annuity $\Rightarrow$ swap rates become martingales (Class 14).
+      \end{itemize}
+    \item FX makes the issue unavoidable: a EUR investor and a USD investor price the same contract, each with their own numeraire, and must agree.
+  \end{itemize}
+  \keyidea{Prices do not depend on the numeraire; only the probability measure used to compute them does.}
+\end{frame}
+
+\begin{frame}{Change-of-numeraire theorem}
+  \begin{block}{Theorem (Shreve II, 9.2)}
+    Let $N(t)>0$ be the price of a traded asset (so $D(t)N(t)$ is a $\tilde{\mathbb P}$-martingale). Define
+    \[
+      \tilde{\mathbb P}^{(N)}(A)=\int_A \frac{D(T)N(T)}{N(0)}\,d\tilde{\mathbb P},\qquad A\in\mathcal F_T .
+    \]
+    Then for every traded asset $S$, $\;S(t)/N(t)$ is a $\tilde{\mathbb P}^{(N)}$-martingale, and
+    \[
+      V(t)=N(t)\,\tilde{\mathbb E}^{(N)}\!\left[\frac{V(T)}{N(T)}\,\Big|\,\mathcal F_t\right].
+    \]
+  \end{block}
+  \textbf{Proof.} $Z(t)=D(t)N(t)/N(0)$ is a positive $\tilde{\mathbb P}$-martingale with $Z(0)=1$. By the conditional Bayes rule (Shreve II, Lemma 5.2.2),
+  \[
+    \tilde{\mathbb E}^{(N)}\!\left[\tfrac{S(T)}{N(T)}\Big|\mathcal F_t\right]
+    =\frac{\tilde{\mathbb E}\big[Z(T)\,S(T)/N(T)\,|\,\mathcal F_t\big]}{Z(t)}
+    =\frac{\tilde{\mathbb E}\big[D(T)S(T)\,|\,\mathcal F_t\big]}{D(t)N(t)}
+    =\frac{D(t)S(t)}{D(t)N(t)} . \qquad\square
+  \]
+\end{frame}
+
+\begin{frame}{Which Brownian motion? Volatility of the numeraire}
+  \begin{itemize}
+    \item Suppose $d\big(D(t)N(t)\big)=D(t)N(t)\,\nu(t)\cdot d\tilde W(t)$ (vector $\nu$ = volatility of the numeraire).
+    \item Then $Z(t)=\exp\!\big(\int_0^t\nu\cdot d\tilde W-\tfrac12\int_0^t|\nu|^2\big)$, and by Girsanov
+      \[
+        \tilde W^{(N)}(t)=\tilde W(t)-\int_0^t \nu(u)\,du
+      \]
+      is a Brownian motion under $\tilde{\mathbb P}^{(N)}$.
+    \item If $d(DS)=DS\,\sigma\cdot d\tilde W$, Itô's quotient rule gives
+      \[
+        d\!\left(\frac{S}{N}\right)=\frac{S}{N}\,(\sigma-\nu)\cdot d\tilde W^{(N)} .
+      \]
+    \item Rule: \emph{relative price volatility = asset volatility $-$ numeraire volatility}, and it is driftless under the numeraire's measure.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The $T$-forward measure}
+  \begin{itemize}
+    \item Numeraire $N(t)=B(t,T)$, the zero-coupon bond maturing at $T$; $B(T,T)=1$.
+    \item Forward price $\operatorname{For}_S(t,T)=S(t)/B(t,T)$ is a $\tilde{\mathbb P}^T$-martingale.
+    \item Pricing:
+      \[
+        V(0)=B(0,T)\,\tilde{\mathbb E}^T\big[V(T)\big] \qquad\text{(no } e^{-\int R}\text{ inside)} .
+      \]
+    \item Black's formula with stochastic rates: if $\operatorname{For}_S$ is lognormal under $\tilde{\mathbb P}^T$ with vol $\sigma_{F}$,
+      \[
+        C(0)=B(0,T)\big[F_0 N(d_1)-KN(d_2)\big],\quad d_{1,2}=\frac{\ln(F_0/K)\pm\frac12\sigma_F^2T}{\sigma_F\sqrt T}.
+      \]
+    \item Forward vs futures: the futures price is a $\tilde{\mathbb P}$-martingale, the forward a $\tilde{\mathbb P}^T$-martingale; they differ when rates are random and correlated with $S$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{FX in continuous time: the drift of the exchange rate}
+  Setup (Shreve II, 9.3): domestic rate $R$, foreign rate $R^f$, exchange rate $Q(t)$ = domestic units per 1 foreign unit.
+  \begin{enumerate}
+    \item The foreign money market $M^f(t)=e^{\int_0^tR^f}$ is a foreign asset. Its domestic value is $Q(t)M^f(t)$.
+    \item A domestic investor can hold it, so $D(t)Q(t)M^f(t)$ must be a $\tilde{\mathbb P}$-martingale.
+    \item Write $dQ=Q\,(\mu\,dt+\sigma\,d\tilde W)$. Product rule:
+      \[
+        d\big(DQM^f\big)=DQM^f\big[(-R+\mu+R^f)\,dt+\sigma\,d\tilde W\big].
+      \]
+    \item Martingale $\Rightarrow$ zero drift $\Rightarrow$ $\mu=R-R^f$:
+      \[
+        dQ(t)=Q(t)\big[(R-R^f)\,dt+\sigma\,d\tilde W(t)\big]\quad\text{under the domestic measure.}
+      \]
+  \end{enumerate}
+  {\small The exchange rate behaves like a stock paying a continuous dividend yield $R^f$.}
+\end{frame}
+
+\begin{frame}{Covered interest parity (CIP)}
+  Constant rates, act as if continuous compounding. Replicate a forward purchase of 1 foreign unit at $T$:
+  \begin{center}
+  \begin{tabular}{lcc}
+    \toprule
+    Action at $0$ & Cash at $0$ (dom.) & Cash at $T$ (dom.) \\
+    \midrule
+    Borrow $Q_0e^{-r_fT}$ domestic & $+Q_0e^{-r_fT}$ & $-Q_0e^{(r-r_f)T}$ \\
+    Buy $e^{-r_fT}$ foreign, deposit at $r_f$ & $-Q_0e^{-r_fT}$ & $+Q(T)$ \\
+    \midrule
+    Net & $0$ & $Q(T)-Q_0e^{(r-r_f)T}$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \[
+    \boxed{F(0,T)=Q_0\,e^{(r-r_f)T}}\qquad\text{or, with simple rates,}\quad F=Q_0\,\frac{1+r\,\tau}{1+r_f\,\tau'} .
+  \]
+  \begin{itemize}
+    \item Consistent with the drift: $F(0,T)=\tilde{\mathbb E}[Q(T)]$ for constant rates.
+    \item Day counts differ by currency ($\tau$, $\tau'$): USD and EUR money markets use ACT/360, BRL uses BUS/252.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Domestic and foreign measures; Siegel's paradox}
+  \begin{itemize}
+    \item The foreign risk-neutral measure uses the foreign money market as numeraire. Seen from the domestic side, its numeraire is $Q(t)M^f(t)$:
+      \[
+        \frac{d\tilde{\mathbb P}^f}{d\tilde{\mathbb P}}=\frac{D(T)Q(T)M^f(T)}{Q(0)} \quad\Rightarrow\quad \nu=\sigma,\;\; \tilde W^f=\tilde W-\sigma t .
+      \]
+    \item The reciprocal rate $1/Q$ (foreign per domestic) has, by Itô, $d(1/Q)=(1/Q)\big[(R^f-R+\sigma^2)dt-\sigma\,d\tilde W\big]$; under $\tilde{\mathbb P}^f$ this is $(R^f-R)dt-\sigma\,d\tilde W^f$ --- the mirror image, as it must be.
+    \item \textbf{Siegel's paradox:} $\tilde{\mathbb E}[Q(T)]=F$ does \emph{not} imply $\tilde{\mathbb E}[1/Q(T)]=1/F$ (Jensen: it is larger, by $e^{\sigma^2T}$).
+    \item Resolution: $1/F$ is the expectation of $1/Q(T)$ under the \emph{foreign} measure. Each investor's forward is unbiased under their own numeraire.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Garman--Kohlhagen: derivation}
+  Under $\tilde{\mathbb P}$ with constant $r,r_f,\sigma$: $\;Q(T)=Q_0\exp\!\big((r-r_f-\tfrac12\sigma^2)T+\sigma\tilde W(T)\big)$.
+  \begin{enumerate}
+    \item Call on 1 foreign unit, strike $K$ (domestic per foreign): $C=e^{-rT}\tilde{\mathbb E}[(Q(T)-K)^+]$.
+    \item Split: $e^{-rT}\tilde{\mathbb E}[Q(T)\mathbf 1_{Q(T)>K}]-Ke^{-rT}\tilde{\mathbb P}(Q(T)>K)$.
+    \item Second term: $\tilde{\mathbb P}(Q(T)>K)=N(d_2)$.
+    \item First term: switch to $\tilde{\mathbb P}^f$ (numeraire $QM^f$): $e^{-rT}\tilde{\mathbb E}[Q(T)\mathbf 1]=Q_0e^{-r_fT}\tilde{\mathbb P}^f(Q(T)>K)=Q_0e^{-r_fT}N(d_1)$.
+  \end{enumerate}
+  \[
+    C=Q_0e^{-r_fT}N(d_1)-Ke^{-rT}N(d_2)=e^{-rT}\big[FN(d_1)-KN(d_2)\big],\;\;
+    d_{1,2}=\tfrac{\ln(F/K)\pm\frac12\sigma^2T}{\sigma\sqrt T}.
+  \]
+  Greeks: $\Delta=e^{-r_fT}N(d_1)$, $\;\rho_{\text{dom}}=KTe^{-rT}N(d_2)$, $\;\rho_{\text{for}}=-TQ_0e^{-r_fT}N(d_1)$.
+\end{frame}
+
+\begin{frame}{Foreign--domestic symmetry}
+  \begin{itemize}
+    \item A EUR call / USD put (EURUSD quoted in USD per EUR, strike $K$) pays $(Q_T-K)^+$ USD per EUR notional.
+    \item In EUR: $(Q_T-K)^+/Q_T = K\,(1/K-1/Q_T)^+$ EUR, i.e.\ $K$ USD-calls/EUR-puts struck at $1/K$ on the reciprocal rate.
+    \item So $C_{\text{dom}}(Q_0,K;r,r_f)=Q_0\,K\,P_{\text{for}}(1/Q_0,1/K;r_f,r)$ --- the rates swap roles.
+    \item Practical consequence: every FX option has a ``call'' and a ``put'' name; always state both currencies (Class 11).
+    \item The premium can be paid in either currency; the delta then changes (premium-adjusted delta, Class 11).
+  \end{itemize}
+  \pitfall{``USD/BRL 5.00'' means 5.00 BRL per USD: the \emph{domestic} currency (the one prices are in) is BRL, the \emph{foreign} one is USD. Getting this backwards swaps $r$ and $r_f$.}
+\end{frame}
+
+\begin{frame}{Quantos: a foreign asset paid in domestic currency}
+  Foreign stock $S$ (in foreign units), $dS/S=\dots dt+\sigma_S\,dW_1$; FX $X$ (domestic per foreign), $dX/X=(r-r_f)dt+\sigma_X\,dW_2$, $d\langle W_1,W_2\rangle=\rho\,dt$.
+  \begin{enumerate}
+    \item Traded in domestic units: $X(t)S(t)$ (buy the stock and hold it, valued in domestic money; dividends ignored).
+    \item Under $\tilde{\mathbb P}$ (domestic), $XS$ must drift at $r$. Itô product rule: drift of $XS$ is $\mu_S+(r-r_f)+\rho\sigma_S\sigma_X$.
+    \item Set equal to $r$:
+      \[
+        \boxed{\mu_S^{\text{dom}}=r_f-\rho\,\sigma_S\,\sigma_X}
+      \]
+    \item A quanto pays $f(S_T)$ \emph{domestic} units (fixed conversion rate 1). Its forward:
+      \[
+        F^{\mathcal Q}=\tilde{\mathbb E}[S_T]=S_0\,e^{(r_f-\rho\sigma_S\sigma_X)T}=F_S\,e^{-\rho\sigma_S\sigma_XT}.
+      \]
+  \end{enumerate}
+  {\small Positive correlation (stock rises when the foreign currency strengthens) makes the quanto forward smaller.}
+\end{frame}
+
+\begin{frame}{Quanto call and a Monte Carlo check}
+  \begin{itemize}
+    \item Quanto call paying $(S_T-K)^+$ domestic units:
+      \[
+        C^{\mathcal Q}=e^{-rT}\big[F^{\mathcal Q}N(d_1)-KN(d_2)\big],\quad d_{1,2}=\frac{\ln(F^{\mathcal Q}/K)\pm\frac12\sigma_S^2T}{\sigma_S\sqrt T}.
+      \]
+    \item Discount at the \emph{domestic} rate; vol is $\sigma_S$ only; FX vol enters through the drift.
+    \item Hedge needs: stock delta \emph{and} an FX position whose size changes with $S$ (the correlation risk is unhedgeable with vanillas alone).
+  \end{itemize}
+\begin{block}{MC check (lab target: adjustment to 3 significant figures)}
+  Simulate jointly under the domestic measure: $\ln S_T=\ln S_0+(r_f-\rho\sigma_S\sigma_X-\tfrac12\sigma_S^2)T+\sigma_S\sqrt T Z_1$, $Z_1$ correlated with the FX shock $Z_2$. Alternatively simulate under the \emph{foreign} measure and reweight by the Radon--Nikodym derivative; both must recover $e^{-\rho\sigma_S\sigma_XT}$.
+\end{block}
+\end{frame}
+
+\begin{frame}{Three measures, one price}
+  \centering
+  \begin{tikzpicture}[box/.style={draw=accent, rounded corners, thick, align=center, minimum width=3.4cm, minimum height=0.9cm, font=\small}]
+    \node[box] (d) at (0,0) {Domestic RN $\tilde{\mathbb P}$\\ numeraire $M(t)$};
+    \node[box] (f) at (9,0) {Foreign RN $\tilde{\mathbb P}^f$\\ numeraire $Q(t)M^f(t)$};
+    \node[box] (T) at (4.5,-3.0) {$T$-forward $\tilde{\mathbb P}^T$\\ numeraire $B(t,T)$};
+    \draw[-{Latex}, thick] (d) -- node[above, font=\scriptsize] {$\dfrac{d\tilde{\mathbb P}^f}{d\tilde{\mathbb P}}=\dfrac{D(T)Q(T)M^f(T)}{Q(0)}$} (f);
+    \draw[-{Latex}, thick] (d.south) -- node[left, font=\scriptsize, xshift=-6pt] {$\dfrac{d\tilde{\mathbb P}^T}{d\tilde{\mathbb P}}=\dfrac{D(T)}{B(0,T)}$} (T.west);
+    \draw[-{Latex}, thick] (f.south) -- node[right, font=\scriptsize, xshift=14pt, align=left] {$\dfrac{d\tilde{\mathbb P}^T}{d\tilde{\mathbb P}^f}$ = ratio\\ of the other two} (T.east);
+  \end{tikzpicture}
+  \par\medskip
+  {\small Radon--Nikodym derivative $=$ (numeraire ratio at $T$) $\div$ (ratio at $0$). Girsanov shift $=$ volatility of the numeraire ratio.}
+\end{frame}
+
+\begin{frame}{Cross-currency basis: when CIP fails}
+  \begin{itemize}
+    \item Since 2008, observed FX forwards deviate from CIP computed with each currency's risk-free (OIS) rate.
+    \item Define the implied foreign rate from the forward (simple rates, $\tau$ in the foreign day count):
+      \[
+        1+r_f^{\text{impl}}\tau=\frac{Q_0}{F_{\text{mkt}}}\,(1+r\,\tau),\qquad b=r_f^{\text{impl}}-r_f^{\text{OIS}} .
+      \]
+    \item $b\neq0$ reflects balance-sheet costs, demand for dollar funding, counterparty and convertibility risk.
+    \item In a multi-curve setup (Class 12) this becomes a separate \emph{foreign-currency-collateral discount curve}: the cross-currency basis curve.
+    \item Pricing a foreign-currency cashflow collateralised in USD must use that curve, not the foreign OIS curve.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The Brazilian cupom cambial: definition}
+  Onshore USD interest rate implied by BRL rates and the FX forward (CB ch.\ 6). Quote USD/BRL as $S$ BRL per USD.
+  \begin{enumerate}
+    \item Invest 1 BRL in the CDI curve to $T$: grows to $(1+r_{\text{pre}})^{du/252}$ (BUS/252, $du$ = Brazilian business days).
+    \item Or convert to $1/S$ USD onshore, earn the cupom $c$ (linear, ACT/360, $dc$ = calendar days), sell USD forward at $F$: get $\frac{F}{S}\big(1+c\,\frac{dc}{360}\big)$ BRL.
+    \item No arbitrage between the two:
+      \[
+        \boxed{\,1+c\,\frac{dc}{360}=\frac{S}{F}\,(1+r_{\text{pre}})^{du/252}\,}
+      \]
+  \end{enumerate}
+  \begin{itemize}
+    \item $r_{\text{pre}}$ from DI1 futures; $F$ from DOL futures; DDI futures trade the cupom directly: $\text{PU}=100{,}000/(1+c\,dc/360)$.
+    \item \textbf{Dirty vs clean:} DDI uses $\text{PTAX}_{t-1}$ instead of spot, so the ``dirty'' cupom absorbs today's FX move; FRC (FRA de cupom) trades a clean forward cupom (CB 6.6--6.7).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Cupom cambial: a worked example and why it is not SOFR}
+  \textbf{Illustrative inputs} (not market data): $S=5.00$, $F=5.10$, $dc=90$, $du=63$, $r_{\text{pre}}=11\%$.
+  \begin{enumerate}
+    \item $(1.11)^{63/252}=1.11^{0.25}=1.026433$.
+    \item $S/F=5.00/5.10=0.980392$; product $=1.006307$.
+    \item $c=(1.006307-1)\times 360/90=2.52\%$ p.a.\ (linear ACT/360).
+  \end{enumerate}
+  Compare with SOFR compounded over the same period $\Rightarrow$ the \textbf{cupom $-$ SOFR spread} (lab output, in bp).
+  \begin{itemize}
+    \item The onshore dollar is not the offshore dollar: BRL is not deliverable abroad, onshore USD payments settle in BRL at PTAX.
+    \item The spread prices convertibility and country risk and onshore dollar scarcity (CB ch.\ 6); it can be large and volatile in stress.
+    \item Short end: implied from DOL futures and the casado (spot vs first DOL); long end: FRC contracts.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Code: Garman--Kohlhagen in C++ (for \texttt{qlib})}
+\begin{lstlisting}[language=C++]
+#include <cmath>
+struct GKResult { double price, delta, rho_dom, rho_for; };
+inline double Ncdf(double x) { return 0.5 * std::erfc(-x / std::sqrt(2.0)); }
+
+// Q0: spot (domestic per foreign), rd/rf: cont. rates, call if is_call.
+GKResult garman_kohlhagen(double Q0, double K, double T, double rd,
+                          double rf, double vol, bool is_call) {
+  const double F = Q0 * std::exp((rd - rf) * T), sT = vol * std::sqrt(T);
+  const double d1 = (std::log(F / K) + 0.5 * sT * sT) / sT, d2 = d1 - sT;
+  const double w = is_call ? 1.0 : -1.0, Dd = std::exp(-rd * T), Df = std::exp(-rf * T);
+  const double price = w * (Q0 * Df * Ncdf(w * d1) - K * Dd * Ncdf(w * d2));
+  return {price, w * Df * Ncdf(w * d1),
+          w * K * T * Dd * Ncdf(w * d2), -w * T * Q0 * Df * Ncdf(w * d1)};
+}
+\end{lstlisting}
+  {\small Lab: GK price and Greeks must match a domestic-measure MC within 2 standard errors.}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item \textbf{Quote direction}: domestic = the currency the price is expressed in. Inverting the pair swaps $r$ and $r_f$ and turns calls into puts.
+    \item \textbf{Sign of $\rho$} in the quanto adjustment: it is the correlation between the asset and the FX rate \emph{in domestic per foreign}. Quoting FX the other way flips the sign.
+    \item \textbf{Day counts}: BRL BUS/252 exponential vs cupom ACT/360 linear vs SOFR ACT/360 compounded. Mixing them creates fake spreads of many bp.
+    \item \textbf{Dirty cupom}: DDI rates embed $\text{PTAX}_{t-1}$; near expiry they can even be negative (CB ch.\ 6).
+    \item \textbf{Siegel}: averaging a forecast of $Q$ and of $1/Q$ under the same measure is inconsistent.
+    \item \textbf{CIP with OIS} is not the market forward: include the cross-currency basis.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Labs/lab-10-numeraire-fx-quanto/} --- Python + C++.
+  \begin{itemize}
+    \item \textbf{(a) CIP lab:} USD/BRL onshore implied dollar rate (cupom cambial) from B3 DOL futures, the DI1 curve and PTAX (BCB SGS), compared with SOFR (NY Fed). EUR/USD implied basis from spot (FRED DEXUSEU), SOFR and \texteuro STR only if forward points are available (\emph{free source unverified}; otherwise BRL only).
+    \item \textbf{(b) C++:} Garman--Kohlhagen pricer with domestic and foreign rho; quanto-forward and quanto-call pricer checked by MC under the domestic measure.
+  \end{itemize}
+  \textbf{Measurable output:} a time series of the \textbf{cupom $-$ SOFR spread in bp} with commentary on convertibility and country risk (CB ch.\ 6); GK price and Greeks matching MC within 2 SE; quanto adjustment $e^{-\rho\sigma_S\sigma_XT}$ recovered by MC to 3 significant figures.}
+\end{frame}
+
+\begin{frame}{Readings}
+  \begin{itemize}
+    \reading{Shreve II, ch.\ 9 (Change of Numeraire: 9.2, 9.3 foreign and domestic risk-neutral measures, 9.4 forward measures)}{main}
+    \reading{Baxter--Rennie, ch.\ 4 and ch.\ 6; Klebaner, ch.\ 11 (Stock and FX Options)}{support}
+    \reading{Hull (9th Global), 5.10, 17.2, 17.5, ch.\ 28 (Martingales and measures), ch.\ 30 (quanto adjustments)}{practice}
+    \reading{Wystup, 1.3--1.4 (incl.\ 1.4.2 A Note on the Forward), 1.7.10 Quanto Options}{FX}
+    \reading{Castagna, ch.\ 1--2; Pelsser, 2.1.3 and 2.1.6; Lipton, Part I ch.\ 1}{FX}
+    \reading{Carreira--Brostowicz, ch.\ 5 (FX in Brazil; DOL) and ch.\ 6 (USD onshore rates: DDI, FRC, cupom curve)}{Brazil}
+    \reading{Haugh, IEOR E4707 note ``FX, ADRs and Quanto Securities''}{free}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Show that $S(t)/B(t,T)$ is a martingale under the $T$-forward measure, starting from the definition of $\tilde{\mathbb P}^T$.
+    \item Derive the drift of $Q$ under $\tilde{\mathbb P}^f$ and check it against the drift of $1/Q$.
+    \item Use the change of numeraire to compute $\tilde{\mathbb E}[Q(T)\mathbf 1_{Q(T)>K}]$ in one line.
+    \item Why does $\rho_{\text{for}}$ of a GK call have the opposite sign to $\rho_{\text{dom}}$?
+    \item A Nikkei quanto in USD: if the Nikkei and USD/JPY (JPY per USD) are positively correlated, is the quanto forward above or below the JPY forward?
+    \item Redo the cupom example with $F=5.05$. What does a negative cupom mean economically?
+    \item Why is the cupom curve not the same thing as the USD OIS curve?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item Any traded positive price is a numeraire; $d\tilde{\mathbb P}^{(N)}/d\tilde{\mathbb P}=D(T)N(T)/N(0)$; relative prices are martingales, with vol $\sigma-\nu$.
+    \item FX rate drifts at $r-r_f$ under the domestic measure; CIP $F=Q_0e^{(r-r_f)T}$; Garman--Kohlhagen is Black--Scholes with dividend yield $r_f$.
+    \item Siegel's paradox disappears once each forward is read under its own measure.
+    \item Quanto drift $r_f-\rho\sigma_S\sigma_X$; quanto forward $=F_Se^{-\rho\sigma_S\sigma_XT}$.
+    \item Cupom cambial: $1+c\,dc/360=(S/F)(1+r_{\text{pre}})^{du/252}$; its spread to SOFR prices onshore-dollar risk.
+  \end{itemize}
+\end{frame}
+
+\end{document}

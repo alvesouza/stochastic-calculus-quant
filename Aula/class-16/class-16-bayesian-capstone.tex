@@ -1,0 +1,339 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 16 --- Capstone: Bayesian Calibration and Filtering}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous:} Class 13 (Vasicek/CIR MLE, Kalman filter) and Class 15 (Heston calibration). Both gave \emph{point} estimates.
+    \item \textbf{This class:} posterior distributions for model parameters (Metropolis--Hastings, Gibbs), latent volatility by particle filtering, particle-marginal MH, and pushing parameter uncertainty into price bands. Then the library is packaged.
+    \item \textbf{Next:} none --- this is the capstone. Use Joshi et al.\ ch.\ 3 and 5 for final review.
+    \item \textbf{Model course:} Haugh, IEOR E4703 (Spring 2017), block (7) MCMC: Metropolis--Hastings and Gibbs (2.5 weeks) and block (8) particle filtering; notes ``MCMC and Bayesian Modeling'' and the SSRN tutorial (abstract 3759243).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Write the likelihood of a discretely observed diffusion (exact or Euler) and a posterior with sensible priors.
+    \item Prove that Metropolis--Hastings leaves the posterior invariant (detailed balance), and tune a random-walk proposal.
+    \item Derive the Gibbs sampler for a Gaussian AR(1) and map draws to $(\kappa,\theta,\sigma)$.
+    \item Diagnose convergence with split-$\hat R$ and effective sample size.
+    \item Run a bootstrap particle filter for a stochastic-volatility model and use its likelihood inside PMMH.
+    \item Turn a posterior into a credible interval for an exotic price, and package the C++ kernels for Python.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Motivation: a calibrated parameter is an estimate}
+  \begin{itemize}
+    \item Class 13: $\hat\kappa$ for a short-rate model had a huge standard error. Class 15: Heston has flat directions. A single ``calibrated'' value hides that.
+    \item Bayesian view: parameters $\vartheta$ are uncertain; data $y$ update a prior $p(\vartheta)$ into a posterior
+      \[
+        p(\vartheta\,|\,y)=\frac{p(y\,|\,\vartheta)\,p(\vartheta)}{p(y)}\;\propto\;L(\vartheta)\,p(\vartheta).
+      \]
+    \item Any quantity $g(\vartheta)$ (a price, a hedge ratio, a forecast) gets a posterior too: draw $\vartheta^{(m)}\sim p(\vartheta|y)$, report the distribution of $g(\vartheta^{(m)})$.
+    \item We cannot compute $p(y)$, but MCMC only needs the posterior up to a constant.
+  \end{itemize}
+  \keyidea{Model risk from Class 15 (LV vs SV) is uncertainty \emph{across} models; Bayesian calibration measures uncertainty \emph{within} one model. Report both.}
+\end{frame}
+
+\begin{frame}{Likelihoods for discretely observed diffusions}
+  Observations $r_0,r_\Delta,\dots,r_{n\Delta}$; Markov $\Rightarrow$ $L(\vartheta)=\prod_{t}p_\vartheta(r_{t+\Delta}\,|\,r_t)$.
+  \begin{itemize}
+    \item \textbf{Exact} when known: Vasicek Gaussian AR(1), CIR non-central $\chi^2$ (Class 13).
+    \item \textbf{Euler} otherwise, for $dr=\mu(r;\vartheta)dt+\sigma(r;\vartheta)dW$:
+      \[
+        p_\vartheta(r_{t+\Delta}|r_t)\approx N\big(r_t+\mu(r_t)\Delta,\;\sigma^2(r_t)\Delta\big).
+      \]
+      Bias $O(\Delta)$: fine for daily data, poor for monthly.
+    \item \textbf{Data augmentation}: insert latent points between observations, sample them inside MCMC, and use the Euler density on the fine grid (Eraker; Elerian--Chib--Shephard).
+    \item \textbf{Priors}: positive parameters $\kappa,\theta,\sigma$ with log-normal or gamma priors; restrict $b=e^{-\kappa\Delta}\in(0,1)$ for stationarity.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Metropolis--Hastings}
+  Target $\pi(\vartheta)\propto L(\vartheta)p(\vartheta)$; proposal $q(\vartheta'|\vartheta)$.
+  \begin{enumerate}
+    \item Propose $\vartheta'\sim q(\cdot|\vartheta)$.
+    \item Accept with probability $\;\alpha(\vartheta,\vartheta')=\min\Big\{1,\dfrac{\pi(\vartheta')\,q(\vartheta|\vartheta')}{\pi(\vartheta)\,q(\vartheta'|\vartheta)}\Big\}$; otherwise stay at $\vartheta$.
+  \end{enumerate}
+  \textbf{Why it works (detailed balance).} For $\vartheta'\neq\vartheta$ the transition density is $K(\vartheta,\vartheta')=q(\vartheta'|\vartheta)\alpha(\vartheta,\vartheta')$. Then
+  \[
+    \pi(\vartheta)K(\vartheta,\vartheta')=\min\{\pi(\vartheta)q(\vartheta'|\vartheta),\,\pi(\vartheta')q(\vartheta|\vartheta')\}=\pi(\vartheta')K(\vartheta',\vartheta),
+  \]
+  symmetric in $(\vartheta,\vartheta')$. Integrating over $\vartheta$ gives $\int\pi(\vartheta)K(\vartheta,\vartheta')d\vartheta=\pi(\vartheta')$: $\pi$ is invariant. With irreducibility and aperiodicity, the chain converges to $\pi$ (Greenberg ch.\ 6--7).
+  \begin{itemize}
+    \item Random walk $q$: symmetric, ratio reduces to $\pi(\vartheta')/\pi(\vartheta)$. Tune the step for an acceptance rate around 0.2--0.4 in a few dimensions (about 0.234 is the classical high-dimensional optimum).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Reparameterise, and remember the Jacobian}
+  \begin{itemize}
+    \item Random-walk proposals work best on an unconstrained scale: $\phi=\ln\kappa$, $\ln\theta$, $\ln\sigma$, $\operatorname{atanh}\rho$.
+    \item If the prior is specified on $\kappa$ but the chain runs on $\phi=\ln\kappa$, the target density in $\phi$ is
+      \[
+        \pi_\phi(\phi)=\pi_\kappa\big(e^\phi\big)\,\Big|\frac{d\kappa}{d\phi}\Big|=\pi_\kappa\big(e^\phi\big)\,e^\phi .
+      \]
+    \item In log form: add $\phi$ (i.e.\ $\ln\kappa$) to the log posterior; for $\rho=\tanh\psi$ add $\ln(1-\tanh^2\psi)$.
+    \item Forgetting the Jacobian silently changes the prior (here: towards small $\kappa$).
+    \item Compute everything in logs: $\ln\alpha=\min\{0,\ln\pi(\vartheta')-\ln\pi(\vartheta)\}$; accept if $\ln U<\ln\alpha$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Gibbs sampling for a Vasicek AR(1)}
+  Vasicek in AR form (Class 13): $y_t=r_{t+\Delta}=x_t^\top\beta+\epsilon_t$, $x_t=(1,r_t)^\top$, $\beta=(a,b)^\top$, $\epsilon_t\sim N(0,s^2)$.
+  \begin{itemize}
+    \item Conjugate priors: $\beta\sim N(\beta_0,B_0)$, $\;s^2\sim\text{IG}(\alpha_0,\delta_0)$.
+    \item Full conditionals (Greenberg ch.\ 7; Koop--Poirier--Tobias 11.3):
+      \[
+        \beta\,|\,s^2,y\sim N(\beta_1,B_1),\quad B_1=\big(B_0^{-1}+X^\top X/s^2\big)^{-1},\quad \beta_1=B_1\big(B_0^{-1}\beta_0+X^\top y/s^2\big),
+      \]
+      \[
+        s^2\,|\,\beta,y\sim\text{IG}\Big(\alpha_0+\tfrac n2,\;\delta_0+\tfrac12(y-X\beta)^\top(y-X\beta)\Big).
+      \]
+    \item Stationarity: truncate $b\in(0,1)$ (reject-and-redraw the $\beta$ step).
+    \item Map each draw: $\kappa=-\ln b/\Delta$, $\theta=a/(1-b)$, $\sigma^2=2\kappa s^2/(1-b^2)$ --- a posterior for $(\kappa,\theta,\sigma)$ at no extra cost.
+    \item Lab target: posterior means within 2 posterior SD of the Class 13 MLE.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Code: random-walk MH for CIR (exact likelihood)}
+\begin{lstlisting}[language=Python]
+import numpy as np
+from scipy.stats import ncx2, norm
+def log_post(phi, r, dt):
+    k, th, sig = np.exp(phi)                       # phi = log-parameters
+    c = 2 * k / (sig**2 * (1 - np.exp(-k * dt)))
+    df, nc = 4*k*th/sig**2, 2*c*r[:-1]*np.exp(-k*dt)
+    ll = np.sum(np.log(2*c) + ncx2.logpdf(2*c*r[1:], df, nc))
+    lp = norm.logpdf(phi, loc=np.log([0.5, 0.03, 0.05]), scale=1.0).sum()
+    return ll + lp     # normal prior on phi = log-normal on params: no Jacobian
+def rw_mh(r, dt, phi0, step, n, rng):
+    phi, lp = np.array(phi0), log_post(phi0, r, dt); out = np.empty((n, 3)); acc = 0
+    for i in range(n):
+        prop = phi + step * rng.standard_normal(3)
+        lq = log_post(prop, r, dt)
+        if np.log(rng.uniform()) < lq - lp: phi, lp, acc = prop, lq, acc + 1
+        out[i] = np.exp(phi)
+    return out, acc / n
+\end{lstlisting}
+  {\small Prior centres are placeholders: set them from economic reasoning, not from the data. Run 4 chains from dispersed starts.}
+\end{frame}
+
+\begin{frame}{Convergence diagnostics}
+  $m$ chains of length $n$ (after warm-up), scalar summary $\psi$; split each chain in halves first (split-$\hat R$).
+  \begin{itemize}
+    \item Within-chain variance $W=\frac1m\sum_js_j^2$; between-chain $B=\frac n{m-1}\sum_j(\bar\psi_j-\bar\psi)^2$.
+    \item Pooled estimate $\widehat{\operatorname{Var}}^+=\frac{n-1}nW+\frac1nB$, $\quad\hat R=\sqrt{\widehat{\operatorname{Var}}^+/W}$.
+    \item $\hat R\to1$ when chains agree; target $\hat R<1.01$ (Vehtari et al.\ 2021).
+    \item Effective sample size $\text{ESS}=\dfrac{mn}{1+2\sum_{k\ge1}\rho_k}$ (autocorrelations $\rho_k$ truncated when noisy); target $\text{ESS}>400$.
+    \item Monte Carlo SE of a posterior mean $\approx$ posterior SD$/\sqrt{\text{ESS}}$.
+    \item Look at trace plots and pair plots: banana-shaped posteriors ($\kappa$ vs $\theta$) signal weak identification, not a bug.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{A stochastic-volatility model needs a filter}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      Daily log-returns $y_t$ (FRED SP500), latent log-variance $h_t$:
+      \[
+        \begin{aligned}
+          y_t&=e^{h_t/2}\varepsilon_t,\\
+          h_t&=\mu+\phi(h_{t-1}-\mu)+\sigma_\eta\eta_t,
+        \end{aligned}
+      \]
+      $\varepsilon_t,\eta_t$ i.i.d.\ $N(0,1)$, $|\phi|<1$.
+      \begin{itemize}
+        \item Same graph as Class 13, but the measurement is \emph{non-linear and non-Gaussian} in $h_t$: Kalman is no longer exact.
+        \item The likelihood $p(y_{1:T}|\vartheta)=\int\prod_tp(y_t|h_t)p(h_t|h_{t-1})\,dh_{0:T}$ is a $T$-dimensional integral.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}[st/.style={circle, draw=accent, thick, minimum size=0.95cm, font=\small}, ob/.style={rectangle, draw=ok, thick, fill=ok!10, minimum size=0.8cm, font=\small}]
+        \node[st] (h1) at (0,0) {$h_{t-1}$};
+        \node[st] (h2) at (2.0,0) {$h_t$};
+        \node[st] (h3) at (4.0,0) {$h_{t+1}$};
+        \node[ob] (y1) at (0,-1.8) {$y_{t-1}$};
+        \node[ob] (y2) at (2.0,-1.8) {$y_t$};
+        \node[ob] (y3) at (4.0,-1.8) {$y_{t+1}$};
+        \draw[-{Latex}, thick] (h1) -- node[above, font=\scriptsize] {AR(1)} (h2);
+        \draw[-{Latex}, thick] (h2) -- node[above, font=\scriptsize] {AR(1)} (h3);
+        \foreach \i in {1,2,3} \draw[-{Latex}, thick] (h\i) -- node[right, font=\scriptsize] {$e^{h/2}\varepsilon$} (y\i);
+        \node[font=\scriptsize, accent] at (2.0,0.9) {latent log-variance};
+        \node[font=\scriptsize, ok] at (2.0,-2.6) {returns};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Bootstrap particle filter}
+  $N$ particles $h_t^{(i)}$ approximate $p(h_t|y_{1:t})$.
+  \begin{enumerate}
+    \item \textbf{Init}: $h_0^{(i)}\sim N\big(\mu,\sigma_\eta^2/(1-\phi^2)\big)$ (stationary law).
+    \item \textbf{Propagate}: $h_t^{(i)}\sim p(h_t\,|\,h_{t-1}^{(i)})$ --- the transition is the proposal (``bootstrap'').
+    \item \textbf{Weight}: $w_t^{(i)}=p(y_t\,|\,h_t^{(i)})=N\big(y_t;0,e^{h_t^{(i)}}\big)$.
+    \item \textbf{Likelihood increment}: $\hat p(y_t\,|\,y_{1:t-1})=\frac1N\sum_iw_t^{(i)}$, because
+      \[
+        p(y_t|y_{1:t-1})=\int p(y_t|h_t)\,p(h_t|y_{1:t-1})\,dh_t\approx\frac1N\sum_ip\big(y_t|h_t^{(i)}\big).
+      \]
+    \item \textbf{Resample} $N$ particles with probabilities $\propto w_t^{(i)}$ (systematic resampling).
+  \end{enumerate}
+  $\hat L=\prod_t\hat p(y_t|y_{1:t-1})$ is an \emph{unbiased} estimator of $L$ (Del Moral); $\ln\hat L$ is biased downward. Its variance grows with $T$ and falls like $1/N$.
+\end{frame}
+
+\begin{frame}[fragile]{Code: bootstrap particle filter (log-likelihood)}
+\begin{lstlisting}[language=Python]
+import numpy as np
+def pf_loglik(y, mu, phi, s_eta, N, rng):
+    h = mu + s_eta / np.sqrt(1 - phi**2) * rng.standard_normal(N)
+    ll = 0.0
+    for yt in y:
+        h = mu + phi * (h - mu) + s_eta * rng.standard_normal(N)   # propagate
+        logw = -0.5 * (np.log(2 * np.pi) + h + yt**2 * np.exp(-h)) # log N(y;0,e^h)
+        m = logw.max(); w = np.exp(logw - m)                        # stabilise
+        ll += m + np.log(w.mean())                                  # log p_hat(y_t|.)
+        u = (rng.uniform() + np.arange(N)) / N                      # systematic
+        h = h[np.minimum(np.searchsorted(np.cumsum(w / w.sum()), u), N - 1)]
+    return ll
+\end{lstlisting}
+  {\small Tuning rule (lab target): choose $N$ so that $\operatorname{Var}(\ln\hat L)\approx1$ at a central parameter value (Doucet et al.\ 2015). Check against the Kalman filter on a linear-Gaussian toy model.}
+\end{frame}
+
+\begin{frame}{Particle-marginal Metropolis--Hastings (PMMH)}
+  \begin{itemize}
+    \item Replace $L(\vartheta)$ in MH by the particle estimate $\hat L(\vartheta)$; keep $\hat L$ of the current state (do \emph{not} re-estimate it each iteration):
+      \[
+        \alpha=\min\Big\{1,\frac{\hat L(\vartheta')p(\vartheta')q(\vartheta|\vartheta')}{\hat L(\vartheta)p(\vartheta)q(\vartheta'|\vartheta)}\Big\}.
+      \]
+    \item Because $\hat L$ is unbiased, the chain targets the \emph{exact} posterior (Andrieu--Doucet--Holenstein 2010): pseudo-marginal argument on the extended space of $(\vartheta,\text{random numbers})$.
+    \item Too few particles $\Rightarrow$ noisy $\hat L$ $\Rightarrow$ the chain sticks after a lucky overestimate. Too many $\Rightarrow$ wasted compute. $\operatorname{Var}(\ln\hat L)\approx1$ balances them.
+    \item Output: posterior for $(\mu,\phi,\sigma_\eta)$ and, by storing one resampled particle path per iteration, posterior bands for $h_t$ (filtered volatility).
+    \item Cost: (MH iterations) $\times$ $N$ $\times$ $T$ --- the place where a C++ kernel pays off.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Bayesian Heston and posterior-predictive prices}
+  \begin{itemize}
+    \item Likelihood on the Class 15 smile: $\sigma_{\text{mkt},i}=\sigma_{\text{Heston}}(K_i,T_i;\vartheta)+e_i$, $e_i\sim N(0,s^2)$, $\vartheta=(\kappa,\theta,\xi,\rho,v_0)$ ($s$ fixed at a bid/ask-sized value or sampled).
+    \item Priors on transformed scales ($\ln\kappa,\ln\theta,\ln\xi,\ln v_0,\operatorname{atanh}\rho$) with Jacobians; random-walk MH with a proposal covariance from a pilot run.
+    \item Each likelihood evaluation $=$ a full Fourier smile (Class 15): vectorise across strikes, cache per maturity.
+    \item \textbf{Posterior predictive price} of an exotic $g$ (e.g.\ the Class 15 barrier):
+      \[
+        p(g\,|\,\text{data})=\int g(\vartheta)\,p(\vartheta|\text{data})\,d\vartheta\;\;\Rightarrow\;\;\{g(\vartheta^{(m)})\}_m\;\to\;\text{90\% credible interval}.
+      \]
+    \item Compare with the point-calibrated price: is it inside the interval? How wide is the interval in vega units?
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Forecast checks and library integration}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Posterior-predictive coverage}
+      \begin{itemize}
+        \item For each draw, simulate the short rate over a hold-out window: $p(r_{\text{new}}|y)=\int p(r_{\text{new}}|\vartheta)p(\vartheta|y)d\vartheta$.
+        \item Count how often realised rates fall in the 90\% band; target $\approx90\%$.
+        \item Policy-rate jumps break diffusion models: coverage failures cluster at meeting dates.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[b/.style={draw=accent, thick, rounded corners, font=\scriptsize, align=center, minimum width=2.6cm, minimum height=0.6cm}]
+        \node[b] (d) at (0,0) {data: SOFR, \texteuro STR, CDI,\\ SP500, SPX smile};
+        \node[b] (k) at (0,-1.25) {C++ \texttt{qlib} kernels\\ likelihood, PF, Fourier};
+        \node[b] (p) at (0,-2.5) {pybind11 module\\ \texttt{pip install .}};
+        \node[b] (m) at (0,-3.75) {MCMC / PMMH in Python};
+        \node[b] (o) at (0,-5.0) {posteriors, $\hat R$, ESS,\\ price bands};
+        \foreach \a/\c in {d/k,k/p,p/m,m/o} \draw[-{Latex}, thick] (\a) -- (\c);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Code: exposing a C++ likelihood with pybind11}
+\begin{lstlisting}[language=C++]
+#include <pybind11/pybind11.h>
+#include <pybind11/numpy.h>
+#include <cmath>
+namespace py = pybind11;
+// Vasicek exact log-likelihood; r: observed rates, dt: spacing in years.
+double vasicek_loglik(py::array_t<double> r, double kappa, double theta,
+                      double sigma, double dt) {
+  auto x = r.unchecked<1>();
+  const double b = std::exp(-kappa * dt), v = sigma * sigma * (1 - b * b) / (2 * kappa);
+  double ll = 0.0;
+  for (py::ssize_t t = 0; t + 1 < x.shape(0); ++t) {
+    const double e = x(t + 1) - theta - (x(t) - theta) * b;
+    ll += -0.5 * (std::log(2 * M_PI * v) + e * e / v);
+  }
+  return ll;
+}
+PYBIND11_MODULE(qlib, m) { m.def("vasicek_loglik", &vasicek_loglik); }
+\end{lstlisting}
+  {\small Build with CMake + scikit-build-core so \texttt{pip install .} works; CI runs the C++ tests and a Python test comparing with the NumPy version. (\texttt{M\_PI} may need \texttt{\_USE\_MATH\_DEFINES} on MSVC.)}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Euler likelihood on coarse data: biased posteriors that look precise.
+    \item Forgetting the Jacobian after reparameterisation.
+    \item Declaring convergence from one chain, or from $\hat R$ alone with low ESS.
+    \item Weight degeneracy in the particle filter (all weight on one particle): resample every step, increase $N$, or use a better proposal.
+    \item Re-estimating $\hat L$ of the current state in PMMH: the chain no longer targets the posterior.
+    \item Priors fitted to the same data (``empirical'' priors) understate uncertainty.
+    \item Weakly identified directions ($\kappa$ vs $\theta$; Heston $\kappa$ vs $\xi$) reported as if precise: show pair plots.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Labs/lab-16-bayesian-capstone/} --- Python, with C++ likelihood kernels through pybind11.
+  \begin{itemize}
+    \item (a) \textbf{Bayesian Vasicek/CIR} on SOFR, \texteuro STR and CDI: MH or Gibbs on $(\kappa,\theta,\sigma)$, posterior predictive of 1-year rates, comparison with the Class 13 MLE.
+    \item (b) \textbf{SV model on S\&P 500 returns} (FRED SP500): bootstrap particle filter for latent log-variance, then PMMH for its parameters.
+    \item (c) \textbf{Bayesian Heston}: posterior over $(\kappa,\theta,\xi,\rho,v_0)$ from the Class 15 smile with a vol-error likelihood; push the posterior through a barrier price. Packaging: \texttt{qlib} as a pip-installable extension with CI.
+  \end{itemize}
+  \textbf{Measurable output:} $\hat R<1.01$ and ESS $>400$ for all parameters; posterior means within 2 posterior SD of the MLE (Class 13); particle-filter log-likelihood variance $\approx1$ at the chosen $N$; 90\% posterior-predictive coverage on a hold-out window; barrier-price credible interval against the point-calibrated price.}
+\end{frame}
+
+\begin{frame}{Readings}
+  \begin{itemize}
+    \reading{Greenberg, \emph{Introduction to Bayesian Econometrics}, Part II: ch.\ 5 (Classical Simulation), ch.\ 6 (Basics of Markov Chains), ch.\ 7 (Simulation by MCMC Methods); ch.\ 10 (Time Series)}{main}
+    \reading{Koop--Poirier--Tobias, \emph{Bayesian Econometric Methods}, ch.\ 11 (11.3 Gibbs and MH), ch.\ 14 (Latent Variable Models), ch.\ 17}{exercises}
+    \reading{\O ksendal, ch.\ 6 (The Filtering Problem)}{theory}
+    \reading{Haugh, IEOR E4703 ``MCMC and Bayesian Modeling''; SSRN tutorial 3759243}{free}
+    \reading{Joshi--Denson--Downes, \emph{Quant Job Interview Questions and Answers}, ch.\ 3 and ch.\ 5}{review}
+    \reading{Särkkä, \emph{Bayesian Filtering and Smoothing} (not on disk; see the missing-books list)}{optional}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Prove detailed balance for MH with a non-symmetric proposal.
+    \item Derive the full conditional of $s^2$ in the AR(1) Gibbs sampler.
+    \item You sample $\psi=\operatorname{atanh}\rho$ with a uniform prior on $\rho$. What term do you add to the log target?
+    \item Why is $\hat L$ from the particle filter unbiased while $\ln\hat L$ is not?
+    \item In PMMH, what goes wrong if $N$ is too small? Describe the trace plot.
+    \item Two chains give $\hat R=1.00$ but ESS $=40$. Are you done?
+    \item How would you combine the Bayesian credible interval for a barrier with the LV-vs-SV model-risk number from Class 15?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item Posterior $\propto$ likelihood $\times$ prior; exact transition densities when available, Euler or data augmentation otherwise.
+    \item MH works by detailed balance; Gibbs uses conjugate full conditionals; reparameterise and keep the Jacobian.
+    \item Converged means $\hat R<1.01$ and ESS $>400$, plus trace and pair plots.
+    \item Bootstrap particle filter: propagate, weight, average, resample; unbiased likelihood $\Rightarrow$ exact PMMH.
+    \item Push posteriors through prices: credible intervals for exotics sit next to the model-risk number.
+    \item The course ends with one library: C++ kernels, Python research layer, tests in CI.
+  \end{itemize}
+\end{frame}
+
+\end{document}

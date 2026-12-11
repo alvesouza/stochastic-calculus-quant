@@ -1,0 +1,297 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 12 --- Yield-Curve Construction and the Risk-Free Rate}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous:} Class 11 --- FX smile. Classes 10--11 took $r$ and $r_f$ as inputs; this class builds them.
+    \item \textbf{This class:} bootstrapping discount curves from market instruments; OIS discounting and multi-curve; SOFR, \texteuro STR and the Brazilian CDI/DI1 curve; DV01 and key-rate deltas.
+    \item \textbf{Next:} Class 13 --- \emph{estimating} smooth curves and their dynamics (Nelson--Siegel, Diebold--Li, Vasicek/CIR by MLE and Kalman).
+    \item \textbf{Then:} Class 14 prices caps and swaptions on top of this curve.
+    \item \textbf{Model courses:} Columbia MATH GR5260 (Ng), use case ``yield-curve construction''; Columbia IEOR E4724 (Capriotti), IR derivatives with practical calibration; Haugh IEOR E4706 block (3) on term structures.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Move between discount factors, zero rates, simple and instantaneous forwards under several day counts.
+    \item Price an OIS leg by telescoping and derive the OIS par rate.
+    \item Bootstrap a curve from deposits, futures and swaps, and solve for a pillar with Newton/Brent.
+    \item Explain why collateralised trades are discounted at OIS and build a projection curve on top of it.
+    \item Compute DI1 prices and the B3 flat-forward-252 interpolation.
+    \item Compute DV01 and key-rate deltas, and map zero-rate risk to par-instrument risk through the Jacobian.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Motivation: which rate is ``risk-free''?}
+  \begin{itemize}
+    \item Theory (Classes 1--10) uses one short rate $r$. Markets have many: Treasury yields, repo, overnight unsecured, term interbank rates.
+    \item After the LIBOR transition, the overnight benchmarks are the reference for discounting:
+      \begin{itemize}
+        \item \textbf{SOFR} (USD, secured, NY Fed), \textbf{\texteuro STR} (EUR, unsecured, ECB), \textbf{CDI} (BRL, interbank, B3).
+      \end{itemize}
+    \item Hull 9.1 (The risk-free rate) explains why practitioners moved from Treasury and LIBOR rates to OIS rates as the risk-free proxy.
+    \item A curve is a \emph{function} $T\mapsto P(0,T)$ built from finitely many quotes: interpolation is a modelling choice with P\&L consequences.
+  \end{itemize}
+  \keyidea{A curve-building engine is a root-finder: find the curve that reprices every input instrument exactly, then interpolate in between in a controlled way.}
+\end{frame}
+
+\begin{frame}{Basic objects and day counts}
+  \begin{itemize}
+    \item Discount factor $P(0,T)$; continuous zero rate $z(T)$: $\;P(0,T)=e^{-z(T)T}$.
+    \item Simple forward over $[T_1,T_2]$, accrual $\tau$:
+      \[
+        F(0;T_1,T_2)=\frac1\tau\Big(\frac{P(0,T_1)}{P(0,T_2)}-1\Big).
+      \]
+    \item Instantaneous forward: $f(0,T)=-\dfrac{\partial\ln P(0,T)}{\partial T}$, so $P(0,T)=e^{-\int_0^Tf(0,u)\,du}$ and $z(T)=\tfrac1T\int_0^Tf$.
+    \item Day counts: SOFR and \texteuro STR ACT/360; many fixed legs ACT/365F or 30/360; CDI and DI1 BUS/252 (business days in the Brazilian calendar).
+    \item Compounding: simple (money market), annual exponential (BRL: $(1+r)^{du/252}$), daily compounded overnight (OIS legs).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{OIS: compounded overnight leg and telescoping}
+  \begin{itemize}
+    \item Floating leg over $[T_s,T_e]$ pays $\prod_{k}(1+r_k\delta_k)-1$, $\delta_k$ = days/360 for each overnight fixing $r_k$.
+    \item Claim (single curve): its value at 0 is $P(0,T_s)-P(0,T_e)$.
+  \end{itemize}
+  \textbf{Derivation.}
+  \begin{enumerate}
+    \item At $T_s$ invest 1 overnight and roll it: at $T_e$ you hold $\prod_k(1+r_k\delta_k)$ --- self-financing, so worth 1 at $T_s$.
+    \item Hence $\prod_k(1+r_k\delta_k)$ paid at $T_e$ is worth $P(0,T_s)$ today; subtract the 1 paid at $T_e$, worth $P(0,T_e)$.
+    \item OIS with fixed rate $S$ and annual accruals $\tau_i$, $i=1..n$, starting at $T_0$:
+      \[
+        S\sum_{i=1}^n\tau_iP(0,T_i)=P(0,T_0)-P(0,T_n)\;\Rightarrow\;
+        S=\frac{P(0,T_0)-P(0,T_n)}{\sum_i\tau_iP(0,T_i)} .
+      \]
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Bootstrapping, step by step}
+  \begin{enumerate}
+    \item Sort instruments by maturity; one new unknown pillar per instrument.
+    \item \textbf{Deposit / short OIS} (single period): $P(0,T_1)=P(0,T_0)/(1+S_1\tau_1)$.
+    \item \textbf{Swap with all earlier coupon dates already known}:
+      \[
+        S_n\Big(\sum_{i<n}\tau_iP_i+\tau_nP_n\Big)=P_0-P_n
+        \;\Rightarrow\;
+        P_n=\frac{P_0-S_n\sum_{i<n}\tau_iP_i}{1+S_n\tau_n} .
+      \]
+    \item \textbf{Coupon dates between pillars}: their $P_i$ depend on the new pillar through interpolation; solve the scalar equation $g(P_n)=\text{PV}(\text{swap})=0$ by Newton or Brent.
+    \item \textbf{Futures}: convert price to rate, subtract a convexity adjustment (Hull ch.\ 6), then treat as a forward.
+    \item \textbf{Global alternative}: solve all pillars at once, $\mathbf q^{\text{model}}(\mathbf z)=\mathbf q^{\text{mkt}}$, with multivariate Newton and Jacobian $J=\partial\mathbf q/\partial\mathbf z$ (Henrard 5.6). Needed when interpolation is non-local.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Worked example (illustrative quotes)}
+  Annual OIS, spot start ($P_0=1$), $\tau_i=1$: 1y quote $4.00\%$, 2y quote $4.20\%$.
+  \begin{enumerate}
+    \item 1y: $P_1=1/(1+0.04)=0.961538$.
+    \item 2y: $P_2=\dfrac{1-0.042\times0.961538}{1+0.042}=\dfrac{0.959615}{1.042}=0.920936$.
+    \item Zero rates: $z_1=-\ln P_1=3.922\%$, $\;z_2=-\tfrac12\ln P_2=4.118\%$.
+    \item 1y$\times$2y simple forward: $F=P_1/P_2-1=4.408\%$.
+    \item Check: $0.042\,(P_1+P_2)=0.079064=1-P_2$. \checkmark
+  \end{enumerate}
+  {\small The forward ($4.41\%$) lies above both par rates: with an upward-sloping par curve, forwards sit above zeros, which sit above par yields. Interpolation decides how the forward behaves \emph{between} 1y and 2y.}
+\end{frame}
+
+\begin{frame}{Interpolation: what it does to forwards}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \item \textbf{Linear on $\ln P$} (= piecewise-flat forwards, ``flat forward''): local, stable hedges, saw-tooth forwards.
+        \item \textbf{Linear on zero rates}: forwards jump at pillars.
+        \item \textbf{Cubic spline on zeros}: smooth but non-local; a bump at 10y moves forwards at 2y; can oscillate.
+        \item \textbf{Monotone convex} (Hagan--West): positive, continuous forwards, almost local.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{tikzpicture}[x=0.55cm,y=0.9cm]
+        \draw[->] (0,0) -- (10.5,0) node[right] {\scriptsize $T$};
+        \draw[->] (0,0) -- (0,4.2) node[above] {\scriptsize $f(0,T)$};
+        \foreach \x in {1,3,6,10} \draw (\x,0.08) -- (\x,-0.08);
+        \draw[accent, thick] (0,1.2) -- (1,1.2) -- (1,2.4) -- (3,2.4) -- (3,2.0) -- (6,2.0) -- (6,3.2) -- (10,3.2);
+        \draw[ok, thick] plot[smooth] coordinates {(0,1.0) (1,1.7) (3,2.3) (6,2.6) (10,3.2)};
+        \draw[warn, thick, dashed] plot[smooth] coordinates {(0,1.4) (1,1.4) (2,2.9) (3,2.0) (4.5,2.0) (6,3.0) (8,3.5) (10,2.9)};
+        \node[accent, font=\scriptsize, anchor=west] at (0.2,3.9) {flat forward};
+        \node[ok, font=\scriptsize, anchor=west] at (3.6,3.9) {monotone convex};
+        \node[warn, font=\scriptsize, anchor=west] at (3.6,3.45) {spline wiggles};
+      \end{tikzpicture}
+      \par{\scriptsize Schematic, not market data. Pillars at 1, 3, 6, 10.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{OIS discounting and the multi-curve framework}
+  \begin{itemize}
+    \item Collateral under a CSA earns (roughly) the overnight rate. Funding a collateralised derivative therefore costs OIS: discount its cashflows on the \textbf{OIS curve} $P_D$ (Hull 9.3; Henrard ch.\ 2).
+    \item Term-rate indices (e.g.\ EURIBOR 3M, or the old LIBOR) carry credit and liquidity premia: their forwards do \emph{not} come from $P_D$.
+    \item \textbf{Projection curve} $P_j$ for index $j$: defined so that the forward of the index is
+      \[
+        F_j(0;t_{k-1},t_k)=\frac1{\tau_k}\Big(\frac{P_j(0,t_{k-1})}{P_j(0,t_k)}-1\Big).
+      \]
+    \item Swap on index $j$: $\;\text{PV}=\sum_k\tau_kP_D(0,t_k)F_j(0;t_{k-1},t_k)-K\sum_i\tau_iP_D(0,T_i)$.
+    \item Build order: (1) OIS curve from OIS quotes; (2) projection curve from index swaps with $P_D$ fixed.
+    \item Telescoping fails for the index leg: $\sum_k\tau_kP_DF_j\neq P_D(t_0)-P_D(t_n)$ unless $P_j=P_D$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{SOFR and \texteuro STR specifics}
+  \begin{itemize}
+    \item SOFR: published by the NY Fed for each US business day; ACT/360; OIS legs compound daily in arrears with a payment lag.
+    \item Inputs for a SOFR curve: SOFR fixings (short end), 1M and 3M SOFR futures (convexity-adjusted), SOFR OIS swaps (long end).
+    \item 3M SOFR futures settle on compounded SOFR over the IMM period: a forward-starting OIS period, not a term deposit.
+    \item \texteuro STR: ECB, ACT/360; the EUR market uses \texteuro STR OIS for discounting and keeps EURIBOR projection curves (multi-curve is alive in EUR).
+    \item Turn-of-year and central-bank meeting dates cause jumps in overnight forwards: a piecewise-flat forward curve with knots at meeting dates captures them.
+  \end{itemize}
+  \pitfall{A free source of OIS \emph{swap} quotes was not verified for the lab. Fixings are free (NY Fed API, ECB Data Portal); the fallback is the curve examples in Henrard 5.13.}
+\end{frame}
+
+\begin{frame}{The Brazilian curve: CDI and DI1}
+  \begin{itemize}
+    \item CDI: annual rate, BUS/252; one business day accrues $(1+\text{CDI}_i)^{1/252}$ (B3 applies rounding rules to the daily factor).
+    \item \textbf{DI1 future}: pays 100{,}000 BRL at maturity $T$ (in points); quoted as a rate $r$:
+      \[
+        \text{PU}=\frac{100{,}000}{(1+r)^{du/252}},\qquad P(0,T)=(1+r)^{-du/252},
+      \]
+      $du$ = Brazilian business days to $T$ (CDI calendar, Carreira--Brostowicz 2.1.1).
+    \item Daily margining against the CDI makes DI1 behave like a ``remaining-maturity bond'' whose numeraire is the CDI account (CB 3.6 ``My first num\'eraire'').
+    \item Curve = DI1 vertices (+ the overnight CDI), interpolated \textbf{flat forward 252}: for $du_1<du<du_2$,
+      \[
+        (1+r)^{\frac{du}{252}}=(1+r_1)^{\frac{du_1}{252}}\left[\frac{(1+r_2)^{du_2/252}}{(1+r_1)^{du_1/252}}\right]^{\frac{du-du_1}{du_2-du_1}} .
+      \]
+    \item This is linear interpolation of $\ln P$ in business days: a constant overnight forward between vertices.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Code: OIS bootstrap and DI1 flat forward}
+\begin{lstlisting}[language=Python]
+import numpy as np
+def bootstrap_annual_ois(par):
+    """par[i] = OIS par rate for maturity i+1 years, annual accruals tau=1, spot start."""
+    P = []
+    for S in par:
+        P.append((1.0 - S * sum(P)) / (1.0 + S))     # P_n from the telescoped swap
+    return np.array(P)
+
+print(bootstrap_annual_ois([0.04, 0.042]))           # [0.961538, 0.920936]
+
+def di1_df(du, vert_du, vert_rate):
+    """B3 flat-forward-252: log-DF linear in business days between DI1 vertices."""
+    logP = -np.asarray(vert_du) / 252.0 * np.log1p(vert_rate)
+    return np.exp(np.interp(du, vert_du, logP))      # vert_du must start with the O/N vertex
+
+pu = lambda r, du: 100_000 / (1 + r) ** (du / 252)   # DI1 price in points
+\end{lstlisting}
+  {\small Lab target: the DI1 curve reproduces B3's DI x Pr\'e vertices to $<0.1$ bp; every input reprices to $<0.01$ bp.}
+\end{frame}
+
+\begin{frame}{DV01}
+  \begin{itemize}
+    \item $\text{DV01}=-\dfrac{\partial V}{\partial y}\times 10^{-4}$: value change for a 1 bp \emph{fall} in the chosen rate $y$ (sign conventions vary; state yours).
+    \item Zero-coupon bond, notional $N$, continuous zero rate $z$: $V=Ne^{-zT}\Rightarrow\text{DV01}=NTe^{-zT}\times10^{-4}$.
+    \item Parallel DV01 depends on \emph{what} is bumped:
+      \begin{itemize}
+        \item zero rates (all $z(T)$ by 1 bp), or
+        \item par quotes (all input instruments by 1 bp, then re-bootstrap).
+      \end{itemize}
+      The two differ; the second is what a trader can hedge.
+    \item Link to duration (Hull 4.8--4.9): $\text{DV01}\approx D_{\text{mod}}\,V\times10^{-4}$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Key-rate deltas and the Jacobian}
+  \begin{itemize}
+    \item Key-rate (bucketed) delta for input $q_i$: $\;\text{KR}_i=V(\mathbf q+1\text{bp}\,e_i)-V(\mathbf q)$, re-bootstrapping each time.
+    \item To first order $\sum_i\text{KR}_i=\nabla_{\mathbf q}V\cdot\mathbf 1\,\text{bp}=$ parallel par DV01 (lab: within 0.5\%).
+    \item Chain rule through the curve: zero rates $\mathbf z$ are a function of quotes $\mathbf q$:
+      \[
+        \frac{\partial V}{\partial\mathbf q}=\frac{\partial V}{\partial\mathbf z}\,\frac{\partial\mathbf z}{\partial\mathbf q}=\frac{\partial V}{\partial\mathbf z}\,J^{-1},\qquad J=\frac{\partial\mathbf q^{\text{model}}}{\partial\mathbf z}.
+      \]
+    \item $J$ comes free from the global Newton solve (Henrard 5.6); one linear solve maps any portfolio's zero risk to par risk.
+    \item Hedge: notionals $h$ of the input instruments with $\partial(\text{hedge})/\partial\mathbf q=-\partial V/\partial\mathbf q$; with par instruments as inputs, each is sensitive (almost) only to its own quote.
+    \item AAD (Class 08) gives $\partial V/\partial\mathbf z$ in one backward sweep; IFT gives the rest.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Key-rate shapes (Nawalkha ch.\ 9 style)}
+  \centering
+  \begin{tikzpicture}[x=0.95cm,y=1.6cm]
+    \draw[->] (0,0) -- (12.3,0) node[right] {\scriptsize maturity};
+    \draw[->] (0,0) -- (0,1.4) node[above] {\scriptsize rate shift (bp)};
+    \foreach \x/\l in {0/0,1/1y,2/2y,5/5y,10/10y} { \draw (\x,0.04) -- (\x,-0.04) node[below] {\scriptsize \l}; }
+    \draw[accent, thick] (0,1) -- (1,1) -- (2,0) -- (12,0);
+    \draw[ok, thick] (1,0) -- (2,1) -- (5,0);
+    \draw[warn, thick] (2,0) -- (5,1) -- (10,0);
+    \draw[gray, thick] (5,0) -- (10,1) -- (12,1);
+    \draw[dashed] (0,1) -- (12,1);
+    \node[font=\scriptsize, anchor=west] at (6.0,1.18) {sum of the tents $=$ parallel shift};
+  \end{tikzpicture}
+  \par\medskip
+  {\small Tent-shaped shifts of zero rates at key maturities. They add up to a parallel shift, so key-rate durations add up to the total duration. Bumping par quotes instead gives the ``hedgeable'' version.}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Mixing day counts (ACT/360 vs BUS/252) or forgetting spot lags and payment lags.
+    \item Wrong holiday calendar for $du$: one missing holiday moves a DI1 discount factor by about one day of CDI.
+    \item Treasury par yields are \emph{par coupon} yields: they are not zero rates; bootstrap them first.
+    \item Single-curve habits: projecting an index off the OIS curve, or discounting at the index curve.
+    \item Spline interpolation creating oscillating forwards and non-local hedges.
+    \item Futures treated as forwards without the convexity adjustment (large at long maturities).
+    \item Key rates not summing to parallel DV01 because of large bumps (nonlinearity) or bumping a different object than the parallel shift.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Labs/lab-12-yield-curve-risk-free/} --- C++ + Python.
+  \begin{itemize}
+    \item A generic bootstrapper (instrument $\to$ residual $\to$ Newton on pillars) with pluggable interpolation (linear-on-log-DF, flat-forward-252, monotone convex).
+    \item Build (a) the US Treasury zero curve from par yields; (b) the BRL Pr\'e curve from B3 DI1 settlements; (c) a SOFR/\texteuro STR OIS curve from published fixings plus any free swap quotes (\emph{source unverified}; fallback Henrard 5.13).
+    \item Risk: DV01 and key-rate deltas by bump and by AAD (Class 08).
+  \end{itemize}
+  \textbf{Measurable output:} every input reprices to $<0.01$ bp; forward-curve plots under three interpolations; key-rate deltas summing to parallel DV01 within 0.5\%; AAD vs bump agreement to $10^{-6}$; DI1 curve reproducing B3 DI x Pr\'e vertices to $<0.1$ bp.}
+\end{frame}
+
+\begin{frame}{Readings}
+  \begin{itemize}
+    \reading{Hull (9th Global), ch.\ 4 (4.5, 4.6, 4.8--4.9), ch.\ 6, ch.\ 7, ch.\ 9 (9.1 risk-free rate, 9.2 OIS rate, 9.3 OIS discounting), ch.\ 33}{main}
+    \reading{Henrard, \emph{Interest Rate Modelling in the Multi-curve Framework}, ch.\ 2, ch.\ 4, ch.\ 5 (5.6), ch.\ 6, App.\ B}{main}
+    \reading{Nawalkha--Soto--Beliaeva, ch.\ 2 and ch.\ 9 (Key Rate Durations)}{risk}
+    \reading{Jarrow, \emph{Modeling Fixed Income Securities and Interest Rate Options}, ch.\ 4}{support}
+    \reading{Carreira--Brostowicz, ch.\ 3 (BRL rates; DI1; ``my first num\'eraire''), ch.\ 4 (zero curve, sensitivities, P\&L)}{Brazil}
+    \reading{B3 Curves Manual (DI x Pr\'e, flat forward 252)}{free}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Prove that a compounded-overnight leg is worth $P(0,T_s)-P(0,T_e)$ in a single-curve world. Where does the proof break in a multi-curve world?
+    \item Extend the worked example with a 3y OIS at 4.30\%: find $P_3$ and the 2y$\times$3y forward.
+    \item A DI1 trades at 10.00\% with 252 business days to maturity: compute PU.
+    \item Show that flat-forward-252 is linear interpolation of $\ln P$ in business days.
+    \item Why must an index (projection) curve be built \emph{after} the OIS curve?
+    \item Why do key-rate deltas sum to the parallel DV01 only to first order?
+    \item What does $J^{-1}$ do, in words, in the par-risk formula?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item A curve reprices its inputs exactly; interpolation (preferably on $\ln P$ or monotone convex) shapes the forwards and the hedges.
+    \item OIS par rate $S=(P_0-P_n)/\sum\tau_iP_i$ by telescoping; bootstrap one pillar at a time or globally with a Jacobian.
+    \item Collateralised trades discount at OIS; term indices need their own projection curves.
+    \item Brazil: $P=(1+r)^{-du/252}$, PU $=100{,}000\,P$, flat-forward-252 between DI1 vertices.
+    \item Risk: DV01, key-rate deltas, and the Jacobian map $\partial V/\partial\mathbf q=\partial V/\partial\mathbf z\,J^{-1}$.
+  \end{itemize}
+\end{frame}
+
+\end{document}

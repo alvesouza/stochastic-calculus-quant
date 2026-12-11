@@ -1,0 +1,15 @@
+# Python research layer for Labs/ (Python 3.12). Install: python -m pip install -r Labs/requirements.txt
+# Unpinned on purpose; /lab-init pins the versions it finds into each notebook project.
+numpy
+scipy            # scipy.stats.qmc (Sobol, Halton, scrambling) is used in Lab 09
+pandas
+matplotlib
+jupyter
+# Bayesian PPL: NumPyro, not PyMC. Reasons: (1) JAX autodiff lets NUTS run straight through a
+# likelihood written in jax.numpy, including the Heston/Fourier pricer of Lab 16(c), with no custom
+# gradient Op; (2) JAX is reverse-mode AD, the same idea as Unit 8 (AAD), so it doubles as a
+# reference to check the C++ tape against; (3) CPU wheels for jax/jaxlib install with pip on Windows.
+# MH, Gibbs and the particle filter are still written by hand in NumPy; NumPyro is the cross-check.
+numpyro          # pulls in jax and jaxlib (CPU)
+arviz            # R-hat, ESS, trace and posterior plots
+pybind11         # Python bindings for Labs/qlib (from Unit 6)

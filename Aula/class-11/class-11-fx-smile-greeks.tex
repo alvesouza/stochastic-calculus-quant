@@ -1,0 +1,334 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 11 --- The FX Volatility Smile and FX Greeks}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous:} Class 10 --- Garman--Kohlhagen, CIP, quantos. Class 06 gave the analytic Greeks (vanna, volga).
+    \item \textbf{This class:} how the FX market \emph{quotes} the smile (in delta, not strike), how to turn quotes into a strike--vol curve, and how to read the risk of an FX book.
+    \item \textbf{Next:} Class 12 --- yield-curve construction (the $r$ and $r_f$ we have been taking as given).
+    \item \textbf{Later:} Class 15 explains the smile with local and stochastic volatility; vanna--volga is its practitioner shortcut.
+    \item \textbf{Model course:} Haugh, IEOR E4707, T3 (Black--Scholes, Greeks, vol surface) and T4 (FX options); NYU FRE-GY 7301 \emph{FX Market}, week 6 (FX options and risk reversals).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Compute spot, forward and premium-adjusted deltas and derive the premium-adjusted formula.
+    \item Derive the ATM delta-neutral-straddle strike under both delta conventions.
+    \item Invert delta to strike (closed form and numerically) and know when the inversion is not unique.
+    \item Turn ATM / 25$\Delta$ RR / 25$\Delta$ BF quotes into three pillar vols, including the market (broker) strangle condition.
+    \item Derive vanna--volga weights and the first-order vanna--volga smile.
+    \item Read vega, vanna and volga exposures of an FX book by tenor and pillar.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Motivation: the FX market quotes vols in delta space}
+  \begin{itemize}
+    \item A typical quote sheet per tenor: ATM, 25$\Delta$ risk reversal, 25$\Delta$ butterfly, 10$\Delta$ RR, 10$\Delta$ BF.
+    \item Reasons: delta is a moneyness measure that is comparable across tenors and pairs; traders hedge in delta anyway.
+    \item But ``delta'' has several definitions (spot/forward, premium-adjusted or not), and ``ATM'' has several too.
+    \item A smile builder that ignores the convention can misplace a 25$\Delta$ strike by a large amount for long tenors or high-rate-differential pairs.
+  \end{itemize}
+  \keyidea{An FX vol quote is a triple (number, delta convention, ATM convention). Without the last two, the number is not a smile point.}
+\end{frame}
+
+\begin{frame}{Delta conventions}
+  GK with $F=Se^{(r_d-r_f)T}$, $d_{1,2}=\big(\ln(F/K)\pm\tfrac12\sigma^2T\big)/(\sigma\sqrt T)$, $\omega=+1$ call, $-1$ put.
+  \begin{center}
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{lll}
+    \toprule
+    Convention & Formula & Range (call) \\
+    \midrule
+    Spot delta $\Delta_S$ & $\omega e^{-r_fT}N(\omega d_1)$ & $(0, e^{-r_fT})$ \\
+    Forward delta $\Delta_F$ & $\omega N(\omega d_1)$ & $(0,1)$ \\
+    Premium-adjusted spot $\Delta_{S,pa}$ & $\omega e^{-r_fT}\frac{K}{F}N(\omega d_2)$ & not monotone in $K$ \\
+    Premium-adjusted forward $\Delta_{F,pa}$ & $\omega \frac{K}{F}N(\omega d_2)$ & not monotone in $K$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item Which one is used depends on the currency pair, the premium currency and the tenor (Wystup 1.4.6; Castagna ch.\ 4). Read the convention from the quote, never assume it.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Premium-adjusted delta: derivation}
+  \begin{itemize}
+    \item Setup: domestic per foreign. A call on 1 foreign unit costs $C$ domestic, i.e.\ $C/S$ foreign units.
+    \item If the premium is paid in the \textbf{foreign} currency, the seller receives $C/S$ foreign units that are already a long foreign position. The hedge in foreign currency is reduced by that amount:
+      \[
+        \Delta_{S,pa}=\Delta_S-\frac{C}{S}.
+      \]
+    \item Compute: $\dfrac{C}{S}=e^{-r_fT}N(d_1)-\dfrac{K}{S}e^{-r_dT}N(d_2)$, and $\dfrac{K}{S}e^{-r_dT}=\dfrac{K}{F}e^{-r_fT}$, so
+      \[
+        \Delta_{S,pa}=e^{-r_fT}N(d_1)-\Big(e^{-r_fT}N(d_1)-\tfrac{K}{F}e^{-r_fT}N(d_2)\Big)=e^{-r_fT}\tfrac{K}{F}N(d_2).
+      \]
+    \item For a call, $\Delta_{S,pa}<\Delta_S$ by exactly the premium in foreign units, $C/S$; the gap is large for long-dated or deep in-the-money options.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{ATM conventions and the delta-neutral straddle}
+  \begin{itemize}
+    \item ATM spot $K=S$; ATM forward $K=F$; \textbf{ATM DNS}: strike where call delta $+$ put delta $=0$ (the straddle has zero delta).
+    \item \textbf{Non-premium-adjusted} (spot or forward, same answer):
+      \[
+        e^{-r_fT}\big[N(d_1)-N(-d_1)\big]=0 \iff N(d_1)=\tfrac12 \iff d_1=0 \iff K_{\text{DNS}}=F\,e^{\frac12\sigma^2T}.
+      \]
+    \item \textbf{Premium-adjusted}:
+      \[
+        \frac{K}{F}N(d_2)-\frac{K}{F}N(-d_2)=0 \iff d_2=0 \iff K_{\text{DNS}}=F\,e^{-\frac12\sigma^2T}.
+      \]
+    \item ATM DNS is widely used in FX quotes; ATM forward appears for some pairs and long tenors --- check the convention per pair (Wystup 1.5.6).
+    \item The DNS strike depends on $\sigma_{\text{ATM}}$ itself --- harmless here because $\sigma$ is the quoted ATM vol.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{From delta to strike}
+  \begin{itemize}
+    \item \textbf{Forward delta, call}: $\Delta_F=N(d_1)\Rightarrow d_1=N^{-1}(\Delta_F)$, so
+      \[
+        K=F\exp\!\Big(-\sigma\sqrt T\,N^{-1}(\Delta_F)+\tfrac12\sigma^2T\Big).
+      \]
+    \item \textbf{Spot delta}: replace $\Delta_F$ by $e^{r_fT}\Delta_S$. \quad\textbf{Put}: $d_1=-N^{-1}(-\Delta_F)$ with $\Delta_F<0$.
+    \item With a smile, $\sigma=\sigma(K)$: the formula becomes a fixed point $K=g(K)$; iterate or solve with Brent.
+    \item \textbf{Premium-adjusted}: $\Delta_{F,pa}=\frac{K}{F}N(d_2)$ has $K$ outside and inside $N(\cdot)$ --- no closed form even with flat vol; solve numerically.
+    \item For calls, $\Delta_{F,pa}(K)$ rises then falls: two strikes can give the same delta. Search only to the right of the maximum, i.e.\ in $[K_{\min},K_{\max}]$ with $K_{\max}$ from the non-adjusted formula (Reiswich--Wystup bracketing; Wystup 1.4.7--1.4.10).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Risk reversals and butterflies}
+  Let $\sigma_{25C}$, $\sigma_{25P}$ be the vols at the 25-delta call and put strikes.
+  \[
+    \sigma_{RR}=\sigma_{25C}-\sigma_{25P},\qquad
+    \sigma_{BF}^{\text{smile}}=\frac{\sigma_{25C}+\sigma_{25P}}2-\sigma_{\text{ATM}} .
+  \]
+  Inverting:
+  \[
+    \sigma_{25C}=\sigma_{\text{ATM}}+\sigma_{BF}^{\text{smile}}+\tfrac12\sigma_{RR},\qquad
+    \sigma_{25P}=\sigma_{\text{ATM}}+\sigma_{BF}^{\text{smile}}-\tfrac12\sigma_{RR}.
+  \]
+  \begin{itemize}
+    \item RR measures \textbf{skew} (which side the market pays up for); BF measures \textbf{curvature} (fat tails).
+    \item The same algebra holds at 10$\Delta$.
+    \item \textbf{But} the quoted BF is usually the \emph{market} (broker) strangle, not $\sigma_{BF}^{\text{smile}}$. They are equal only when $\sigma_{RR}=0$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The market strangle condition}
+  Quoted $\sigma_{BF}^{\text{mkt}}$ defines a \emph{price}, not two vols:
+  \begin{enumerate}
+    \item Single vol $\sigma^\ast=\sigma_{\text{ATM}}+\sigma_{BF}^{\text{mkt}}$. Compute strikes $K_C^{\text{mkt}}, K_P^{\text{mkt}}$ that are 25$\Delta$ \emph{at $\sigma^\ast$}.
+    \item Target value: $V^{\text{mkt}}=C(K_C^{\text{mkt}};\sigma^\ast)+P(K_P^{\text{mkt}};\sigma^\ast)$.
+    \item The smile $\sigma(K)$, built from $(\sigma_{\text{ATM}},\sigma_{RR},\sigma_{BF}^{\text{smile}})$, must satisfy
+      \[
+        C\big(K_C^{\text{mkt}};\sigma(K_C^{\text{mkt}})\big)+P\big(K_P^{\text{mkt}};\sigma(K_P^{\text{mkt}})\big)=V^{\text{mkt}} .
+      \]
+    \item Solve this single equation for $\sigma_{BF}^{\text{smile}}$ (start from $\sigma_{BF}^{\text{mkt}}$); each trial rebuilds the smile.
+  \end{enumerate}
+  \pitfall{Treating the market BF as the smile BF misprices the 25$\Delta$ wings when the RR is large (EM pairs, USD/BRL). Lab target: market-strangle repricing error $<0.01$ vol point.}
+\end{frame}
+
+\begin{frame}{A smile in delta space (schematic)}
+  \centering
+  \begin{tikzpicture}[x=1.0cm,y=0.55cm]
+    \draw[->] (0,0) -- (10.3,0);
+    \node[font=\scriptsize] at (5,-1.2) {put deltas $\leftarrow$ ATM $\rightarrow$ call deltas};
+    \draw[->] (0,0) -- (0,6.4) node[above] {\scriptsize implied vol};
+    \foreach \x/\l in {1/10P,3/25P,5/ATM,7/25C,9/10C} { \draw (\x,0.1) -- (\x,-0.1) node[below] {\scriptsize \l}; }
+    \draw[accent, very thick] plot[smooth] coordinates {(1,5.4) (3,3.6) (5,2.6) (7,3.0) (9,4.0)};
+    \foreach \x/\y in {1/5.4,3/3.6,5/2.6,7/3.0,9/4.0} \fill[accent] (\x,\y) circle (2pt);
+    \draw[dashed, gray] (3,3.6) -- (7,3.0);
+    \fill[warn] (5,3.3) circle (2pt);
+    \draw[<->, warn] (5.25,2.6) -- (5.25,3.3) node[midway, right, font=\scriptsize] {BF$^{\text{smile}}$};
+    \draw[<->, ok] (7.6,3.6) -- (7.6,3.0) node[midway, right, font=\scriptsize] {$|$RR$|$};
+    \draw[dotted, ok] (3,3.6) -- (7.6,3.6);
+    \node[font=\scriptsize, align=left, anchor=west] at (6.8,5.6) {illustrative shape:\\ puts richer than calls (RR$<0$)};
+  \end{tikzpicture}
+  \par
+  {\small Midpoint of the 25$\Delta$ wings minus ATM = smile butterfly; difference of the wings = risk reversal.}
+\end{frame}
+
+\begin{frame}{Vanna--volga: the idea}
+  \begin{itemize}
+    \item Under a model where vol moves, a Taylor expansion of an option's value $V(S,\sigma)$ gives
+      \[
+        dV\approx \Delta\,dS+\mathcal V\,d\sigma+\tfrac12\Gamma\,dS^2+\text{Vanna}\,dS\,d\sigma+\tfrac12\text{Volga}\,d\sigma^2 .
+      \]
+    \item Hedge vega, vanna and volga of a target option with three liquid pivots $K_1<K_2<K_3$ (25P, ATM, 25C) in amounts $x_1,x_2,x_3$, all evaluated with the flat vol $\sigma_{\text{ATM}}$.
+    \item The hedge costs $\sum_i x_i\big(C^{\text{mkt}}(K_i)-C^{BS}(K_i;\sigma_{\text{ATM}})\big)$ more than its flat-vol value; add that to the flat price:
+      \[
+        C^{VV}(K)=C^{BS}(K;\sigma_{\text{ATM}})+\sum_{i=1}^3 x_i(K)\,\big(C^{\text{mkt}}(K_i)-C^{BS}(K_i;\sigma_{\text{ATM}})\big).
+      \]
+    \item The pivots reprice exactly ($x_i(K_j)=\delta_{ij}$); the rest of the smile is interpolated in a ``hedging-cost'' way.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Vanna--volga weights and the first-order smile}
+  Solving the $3\times3$ system ``vega, vanna, volga of the pivots $=$ those of $K$'' under BS with flat $\sigma$ gives (Castagna--Mercurio):
+  \[
+    x_1(K)=\frac{\mathcal V(K)}{\mathcal V(K_1)}\frac{\ln\frac{K_2}{K}\ln\frac{K_3}{K}}{\ln\frac{K_2}{K_1}\ln\frac{K_3}{K_1}},\quad
+    x_2(K)=\frac{\mathcal V(K)}{\mathcal V(K_2)}\frac{\ln\frac{K}{K_1}\ln\frac{K_3}{K}}{\ln\frac{K_2}{K_1}\ln\frac{K_3}{K_2}},\quad
+    x_3(K)=\frac{\mathcal V(K)}{\mathcal V(K_3)}\frac{\ln\frac{K}{K_1}\ln\frac{K}{K_2}}{\ln\frac{K_3}{K_1}\ln\frac{K_3}{K_2}} .
+  \]
+  First-order expansion in vol differences gives an implied-vol formula:
+  \[
+    \sigma^{VV}(K)\approx y_1(K)\sigma_1+y_2(K)\sigma_2+y_3(K)\sigma_3,\qquad y_i(K)=x_i(K)\frac{\mathcal V(K_i)}{\mathcal V(K)} .
+  \]
+  \begin{itemize}
+    \item The $y_i$ are the Lagrange basis polynomials in $\ln K$ through $\ln K_1,\ln K_2,\ln K_3$, so $\sum_iy_i=1$: to first order VV is a \emph{quadratic in log-strike} through the three pillars.
+    \item Second-order VV corrections matter in the wings; extrapolation beyond 10$\Delta$ needs care (Castagna ch.\ 4).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{SABR as an alternative interpolator}
+  \[
+    dF=\alpha F^\beta\,dW_1,\qquad d\alpha=\nu\,\alpha\,dW_2,\qquad d\langle W_1,W_2\rangle=\rho\,dt .
+  \]
+  \begin{itemize}
+    \item Hagan et al.\ (2002) give an asymptotic implied-vol formula; at the money
+      \[
+        \sigma_{\text{ATM}}\approx\frac{\alpha}{F^{1-\beta}}\Big[1+\Big(\frac{(1-\beta)^2\alpha^2}{24F^{2-2\beta}}+\frac{\rho\beta\nu\alpha}{4F^{1-\beta}}+\frac{2-3\rho^2}{24}\nu^2\Big)T\Big].
+      \]
+    \item Roles: $\alpha$ sets the level, $\rho$ the skew (RR), $\nu$ the curvature (BF); $\beta$ is usually fixed (FX: $\beta=1$ is common).
+    \item One SABR per tenor; three parameters fitted to ATM, RR, BF (five quotes with 10$\Delta$, by least squares).
+    \item Malz-type quadratic-in-delta interpolation is the crude benchmark.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{FX Greeks and the risk report}
+  With $n(\cdot)$ the normal density and spot conventions:
+  \[
+    \mathcal V=Se^{-r_fT}n(d_1)\sqrt T,\quad
+    \text{Vanna}=\tfrac{\partial^2C}{\partial S\,\partial\sigma}=-e^{-r_fT}n(d_1)\tfrac{d_2}{\sigma},\quad
+    \text{Volga}=\tfrac{\partial^2C}{\partial\sigma^2}=\mathcal V\tfrac{d_1d_2}{\sigma}.
+  \]
+  \begin{itemize}
+    \item ATM options: vanna $\approx0$, volga $\approx0$ $\Rightarrow$ pure vega.
+    \item 25$\Delta$ risk reversal (long call, short put): little vega, large \textbf{vanna} $\Rightarrow$ RR exposure.
+    \item 25$\Delta$ strangle (long call, long put): vega plus \textbf{volga} $\Rightarrow$ BF exposure.
+    \item Book report per tenor bucket: (vega $\to$ ATM, vanna $\to$ RR, volga $\to$ BF) in notional of the hedge instrument.
+    \item Bucket interpolation: an option at a non-pillar tenor is mapped to its two neighbouring pillars (Wystup 1.5.7--1.5.8 on pillar interpolation).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Code: strike from delta (all four conventions)}
+\begin{lstlisting}[language=Python]
+import numpy as np
+from scipy.stats import norm
+from scipy.optimize import brentq
+
+def strike_from_delta(delta, F, T, vol, rf, w=1, spot=True, pa=False):
+    """w=+1 call, -1 put. delta is signed. Flat vol (wrap in a fixed point for a smile)."""
+    dF = delta * np.exp(rf * T) if spot else delta           # to forward delta
+    sT = vol * np.sqrt(T)
+    if not pa:
+        return F * np.exp(-w * sT * norm.ppf(w * dF) + 0.5 * sT**2)
+    f = lambda K: w * K / F * norm.cdf(w * (np.log(F / K) - 0.5 * sT**2) / sT) - dF
+    Kmax = F * np.exp(-w * sT * norm.ppf(w * dF) + 0.5 * sT**2)   # non-pa strike
+    if w < 0:   # pa put delta is monotone: bracket widely
+        return brentq(f, 1e-4 * F, 10 * F, xtol=1e-14)
+    Kmin = brentq(lambda K: sT * norm.cdf((np.log(F/K) - 0.5*sT**2)/sT)
+                  - norm.pdf((np.log(F/K) - 0.5*sT**2)/sT), 1e-4 * F, Kmax)
+    return brentq(f, Kmin, Kmax, xtol=1e-14)                 # right branch only
+\end{lstlisting}
+  {\small $K_{\min}$ maximises $\Delta_{F,pa}$: $\partial_K[\tfrac KFN(d_2)]=0\iff\sigma\sqrt T\,N(d_2)=n(d_2)$. Lab target: round trip to $10^{-10}$.}
+\end{frame}
+
+\begin{frame}[fragile]{Code: vanna--volga smile from three pillars}
+\begin{lstlisting}[language=Python]
+def vv_vol(K, K123, s123):
+    """First-order vanna-volga: quadratic in ln K through the 3 pillars."""
+    (K1, K2, K3), (s1, s2, s3) = K123, s123
+    L = np.log
+    y1 = L(K2/K) * L(K3/K) / (L(K2/K1) * L(K3/K1))
+    y2 = L(K/K1) * L(K3/K) / (L(K2/K1) * L(K3/K2))
+    y3 = L(K/K1) * L(K/K2) / (L(K3/K1) * L(K3/K2))
+    return y1 * s1 + y2 * s2 + y3 * s3
+
+def bf_density_ok(Ks, call_prices):
+    """Butterfly arbitrage check: discrete second derivative of C in K >= 0."""
+    d2 = np.diff(call_prices, 2) / np.diff(Ks)[:-1]**2   # uniform grid assumed
+    return np.all(d2 >= -1e-12)
+\end{lstlisting}
+  {\small Pillars: $K_1=K_{25P}$, $K_2=K_{\text{ATM}}$, $K_3=K_{25C}$, each obtained from \texttt{strike\_from\_delta} with its own vol.}
+\end{frame}
+
+\begin{frame}{No-arbitrage checks on a smile}
+  \begin{itemize}
+    \item \textbf{Butterfly (strike)}: Breeden--Litzenberger, the risk-neutral density is
+      \[
+        q(K)=e^{r_dT}\frac{\partial^2C}{\partial K^2}\ge0 .
+      \]
+      A smile with too much curvature or too steep a wing can make it negative.
+    \item \textbf{Call spread}: $-e^{-r_dT}\le\partial C/\partial K\le0$, so the slope of the smile is bounded.
+    \item \textbf{Calendar}: total implied variance $\sigma^2(K,T)\,T$ at fixed forward moneyness must not decrease with $T$.
+    \item Quadratic-in-log-strike (first-order VV) wings grow without bound: check the density before extrapolating (Derman--Miller--Park ch.\ 9).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Using forward delta where the market quotes spot delta (or vice versa): the gap grows with $r_fT$.
+    \item Missing the premium adjustment when the premium is paid in the foreign (base) currency.
+    \item ATM forward vs ATM DNS: different strikes, different ``ATM vol'' meaning.
+    \item Using the market BF as the smile BF.
+    \item Taking the wrong branch of the premium-adjusted call delta.
+    \item Interpolating vols in calendar time across weekends and holidays without a variance-time (event) adjustment.
+    \item Hedging RR exposure with vega only: vanna is a spot--vol cross-risk.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Labs/lab-11-fx-smile-greeks/} --- Python.
+  \begin{itemize}
+    \item Build a full EUR/USD or USD/BRL smile per tenor from ATM/RR25/BF25/RR10/BF10 quotes, handling all delta conventions.
+    \item Fit vanna--volga and SABR; reprice the market strangle.
+    \item \textbf{Data:} worked quote sets from Wystup ch.\ 1 / Castagna ch.\ 4 (no free FX vol feed found).
+  \end{itemize}
+  \textbf{Measurable output:} strike-from-delta solver round-trips to $10^{-10}$; market-strangle repricing error $<0.01$ vol pt; no butterfly arbitrage (non-negative implied density, Derman--Miller--Park ch.\ 9); a bucketed vega/vanna/volga report for a sample book.}
+\end{frame}
+
+\begin{frame}{Readings}
+  \begin{itemize}
+    \reading{Wystup, \emph{FX Options and Structured Products}, 1.4.3, 1.4.6, 1.4.7--1.4.10, 1.5.3--1.5.8, 1.6.2 Risk Reversal, 1.6.5 Butterfly}{main}
+    \reading{Castagna, \emph{FX Options and Smile Risk}, ch.\ 3, ch.\ 4 (The Volatility Surface), ch.\ 8}{main}
+    \reading{Hull (9th Global), 20.2 (smile for foreign currency options)}{support}
+    \reading{Derman--Miller--Park, \emph{The Volatility Smile}, ch.\ 8--9 (smile facts; no-arbitrage bounds)}{support}
+    \reading{Carreira--Brostowicz, 2.5 (``The 3 Ts in FX option pricing'')}{Brazil}
+    \reading{Haugh, IEOR E4707 notes ``Black--Scholes and the Volatility Surface'', ``FX, ADRs and Quanto Securities''}{free}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Show that the premium-adjusted put delta is $-e^{-r_fT}\frac KFN(-d_2)$.
+    \item Derive $K_{\text{DNS}}$ for both conventions. Which is larger, and why does that make sense?
+    \item Given $\sigma_{\text{ATM}}=10\%$, $\sigma_{RR}=-2\%$, $\sigma_{BF}^{\text{smile}}=0.5\%$, find $\sigma_{25C}$ and $\sigma_{25P}$.
+    \item Why can two strikes give the same premium-adjusted call delta?
+    \item Show that the VV weights $y_i$ reproduce the pillar vols at $K=K_j$.
+    \item Which Greek dominates a 25$\Delta$ risk reversal, and which a 25$\Delta$ strangle?
+    \item Give one smile shape that violates the butterfly condition.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item FX vols are quoted in delta: spot vs forward, premium-adjusted ($\tfrac KFN(d_2)$) or not ($N(d_1)$).
+    \item ATM DNS: $K=Fe^{\pm\frac12\sigma^2T}$ ($+$ not adjusted, $-$ adjusted).
+    \item $\sigma_{25C,25P}=\sigma_{\text{ATM}}+\sigma_{BF}^{\text{smile}}\pm\tfrac12\sigma_{RR}$, with $\sigma_{BF}^{\text{smile}}$ solved from the market strangle price.
+    \item Vanna--volga: price the cost of hedging vega, vanna, volga with three pivots; first order = quadratic in $\ln K$.
+    \item Risk: ATM $\leftrightarrow$ vega, RR $\leftrightarrow$ vanna, BF $\leftrightarrow$ volga, bucketed by tenor.
+  \end{itemize}
+\end{frame}
+
+\end{document}

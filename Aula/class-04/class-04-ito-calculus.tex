@@ -1,0 +1,409 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 04 --- The It\^o Integral and the It\^o--Doeblin Formula}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\dd}{\mathrm{d}}
+% Fixed pseudo-path (seed 29, 80 steps on [0,1]); same as Class 03 path B
+\newcommand{\pathB}{(0,0.00) (1,-0.04) (2,-0.04) (3,-0.06) (4,-0.08) (5,-0.07) (6,-0.09) (7,-0.06) (8,-0.07) (9,-0.00) (10,-0.08) (11,-0.12) (12,-0.21) (13,-0.40) (14,-0.65) (15,-0.64) (16,-0.73) (17,-0.82) (18,-0.88) (19,-0.84) (20,-0.77) (21,-0.70) (22,-0.59) (23,-0.26) (24,-0.23) (25,-0.21) (26,-0.45) (27,-0.64) (28,-0.40) (29,-0.09) (30,-0.04) (31,-0.05) (32,0.01) (33,-0.21) (34,-0.27) (35,-0.32) (36,-0.12) (37,-0.24) (38,-0.20) (39,-0.11) (40,0.01) (41,-0.04) (42,-0.12) (43,-0.36) (44,-0.23) (45,-0.10) (46,-0.16) (47,-0.13) (48,-0.29) (49,-0.31) (50,-0.23) (51,-0.28) (52,-0.28) (53,-0.15) (54,-0.08) (55,-0.15) (56,0.03) (57,0.23) (58,0.34) (59,0.40) (60,0.48) (61,0.58) (62,0.44) (63,0.56) (64,0.47) (65,0.49) (66,0.48) (67,0.53) (68,0.73) (69,0.79) (70,0.78) (71,0.85) (72,0.86) (73,0.68) (74,0.48) (75,0.42) (76,0.64) (77,0.61) (78,0.68) (79,0.82) (80,0.68)}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous (Class 03):} Brownian motion; $[W,W](T)=T$; infinite first variation;
+      bridge and PCA path builders.
+    \item \textbf{This class:} integrate against $\dd W$ (simple $\to$ general integrands), It\^o
+      isometry, It\^o--Doeblin in one and several dimensions, product rule, L\'evy's
+      characterisation, martingale representation (statement).
+    \item \textbf{Next (Class 05):} SDEs, their discretisation, and the bridge to PDEs
+      (Feynman--Kac).
+    \item \textbf{Model course:} Haugh IEOR E4707 T2 (stochastic calculus, 2.5 lectures) and his notes
+      ``Stochastic Calculus''; NYU FRE-GY 6233 week 3 (It\^o, Shreve II ch.\ 4).
+    \item \textbf{Quant-dev:} a seeded, reproducible C++ RNG layer for everything that follows.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Explain why the evaluation point matters and why It\^o uses the left point.
+    \item Define $\int\Delta\,\dd W$ for simple integrands; prove the martingale property and the
+      It\^o isometry.
+    \item Compute $\int_0^TW\,\dd W$ from Riemann sums.
+    \item State and use It\^o--Doeblin for BM, for It\^o processes, and in several dimensions.
+    \item Solve GBM and Ornstein--Uhlenbeck explicitly.
+    \item Build correlated BMs; apply L\'evy's characterisation.
+    \item Verify all of this numerically with reproducible random numbers.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Why a new integral: the evaluation point matters}
+  \small
+  Partition $0=t_0<\dots<t_n=T$, $D_j=W(t_{j+1})-W(t_j)$. Compare two ``Riemann sums'' for
+  $\int_0^TW\,\dd W$:
+  \[
+    L_n=\sum_jW(t_j)D_j,\qquad R_n=\sum_jW(t_{j+1})D_j .
+  \]
+  \begin{itemize}
+    \item $\mathbb{E}L_n=\sum_j\mathbb{E}[W(t_j)]\,\mathbb{E}[D_j]=0$ (independent increments).
+    \item $R_n-L_n=\sum_jD_j^2\to T$ (quadratic variation), so $\mathbb{E}R_n\to T$.
+    \item For a smooth path the two sums share a limit; for BM they differ by $[W,W](T)=T$.
+  \end{itemize}
+  \keyidea{It\^o chooses the \textbf{left point}: the integrand is decided \emph{before} the
+  increment is revealed. Finance reads $\Delta(t_j)$ as the position held over $[t_j,t_{j+1})$ and
+  $\Delta(t_j)D_j$ as the trading gain --- no peeking.}
+\end{frame}
+
+\begin{frame}{Simple integrands (Shreve II, 4.2)}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \small
+      $\Delta$ is \textbf{simple} if it is adapted and constant on each $[t_j,t_{j+1})$. For
+      $t_k\le t\le t_{k+1}$,
+      \[
+        I(t)=\sum_{j=0}^{k-1}\Delta(t_j)D_j+\Delta(t_k)\bigl[W(t)-W(t_k)\bigr].
+      \]
+      \begin{itemize}
+        \item $\Delta(t_j)$ = shares held, $W$ = price, $I(t)$ = gain from trading up to $t$.
+        \item $I$ is continuous and adapted.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.07cm,y=1.1cm]
+        \draw[-Latex] (0,0) -- (86,0) node[right,font=\scriptsize] {$t$};
+        \draw[-Latex] (0,-1.1) -- (0,1.4);
+        \draw[gray,thin] plot coordinates {\pathB};
+        \node[gray,font=\scriptsize] at (84,0.85) {$W$};
+        \draw[accent,very thick] (0,0.5) -- (20,0.5);
+        \draw[accent,very thick] (20,-0.4) -- (40,-0.4);
+        \draw[accent,very thick] (40,0.9) -- (60,0.9);
+        \draw[accent,very thick] (60,0.3) -- (80,0.3);
+        \foreach \x in {20,40,60} \draw[accent,dotted] (\x,-1.0) -- (\x,1.2);
+        \node[accent,font=\scriptsize] at (10,0.72) {$\Delta(t_0)$};
+        \node[accent,font=\scriptsize] at (50,1.12) {$\Delta(t_2)$};
+        \foreach \x/\l in {0/t_0,20/t_1,40/t_2,60/t_3,80/t_4}
+          \node[font=\tiny] at (\x,-1.2) {$\l$};
+      \end{tikzpicture}\\
+      {\scriptsize A simple integrand (blue) fixed at each $t_j$, against a pseudo-path.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Martingale property and It\^o isometry}
+  \small
+  \textbf{Martingale.} For $s\le t$, split $I(t)-I(s)$ into terms $\Delta(t_j)D_j$ with
+  $t_j\ge s$. Tower + taking out what is known:
+  $\mathbb{E}[\Delta(t_j)D_j\mid\F(s)]=\mathbb{E}\bigl[\Delta(t_j)\,\mathbb{E}[D_j\mid\F(t_j)]\bigm|\F(s)\bigr]=0$.
+  \begin{block}{It\^o isometry}
+    $\displaystyle\mathbb{E}\,I(t)^2=\mathbb{E}\int_0^t\Delta(u)^2\,\dd u .$
+  \end{block}
+  \textbf{Proof.} $I(t)^2=\sum_j\Delta_j^2D_j^2+2\sum_{i<j}\Delta_i\Delta_jD_iD_j$ (with $\Delta_j=\Delta(t_j)$).
+  \begin{itemize}
+    \item Cross terms: $\Delta_i\Delta_jD_i$ is $\F(t_j)$-measurable and $D_j$ independent of
+      $\F(t_j)$ $\Rightarrow$ expectation $0$.
+    \item Diagonal: $\mathbb{E}[\Delta_j^2D_j^2]=\mathbb{E}[\Delta_j^2]\,(t_{j+1}-t_j)$.
+    \item Sum: $\sum_j\mathbb{E}[\Delta_j^2](t_{j+1}-t_j)=\mathbb{E}\int_0^t\Delta^2\,\dd u$
+      because $\Delta$ is constant on each interval.
+  \end{itemize}
+  \textbf{Quadratic variation:} $[I,I](t)=\int_0^t\Delta(u)^2\,\dd u$ \emph{pathwise}; the isometry
+  is its expectation.
+\end{frame}
+
+\begin{frame}{General integrands (Shreve II, 4.3)}
+  \begin{itemize}
+    \item Integrand class: $\Delta$ adapted with $\mathbb{E}\int_0^T\Delta(t)^2\,\dd t<\infty$.
+    \item Choose simple $\Delta_n$ with $\mathbb{E}\int_0^T|\Delta_n-\Delta|^2\,\dd t\to0$
+      (possible for every such $\Delta$).
+    \item Isometry: $\mathbb{E}\bigl(I_n(T)-I_m(T)\bigr)^2=\mathbb{E}\int_0^T|\Delta_n-\Delta_m|^2\,\dd t\to0$,
+      so $(I_n(T))$ is Cauchy in $L^2$; define $\int_0^T\Delta\,\dd W$ as its limit.
+  \end{itemize}
+  \begin{block}{Theorem (Shreve II, 4.3.1)}
+    $I(t)=\int_0^t\Delta\,\dd W$ is continuous, adapted, linear, a martingale, satisfies
+    $\mathbb{E}I(t)^2=\mathbb{E}\int_0^t\Delta^2\,\dd u$ and $[I,I](t)=\int_0^t\Delta^2\,\dd u$.
+  \end{block}
+  \pitfall{Without the square-integrability condition the integral is only a \emph{local}
+  martingale and $\mathbb{E}I(t)=0$ can fail.}
+\end{frame}
+
+\begin{frame}{Worked example: $\int_0^TW\,\dd W$}
+  \small
+  Use $a(b-a)=\tfrac12(b^2-a^2)-\tfrac12(b-a)^2$ with $a=W(t_j)$, $b=W(t_{j+1})$:
+  \[
+    \sum_jW(t_j)\bigl(W(t_{j+1})-W(t_j)\bigr)
+    =\tfrac12\sum_j\bigl(W(t_{j+1})^2-W(t_j)^2\bigr)-\tfrac12\sum_jD_j^2
+    =\tfrac12W(T)^2-\tfrac12\sum_jD_j^2 .
+  \]
+  Let $\|\Pi\|\to0$; the last sum tends to $T$:
+  \[
+    \boxed{\ \int_0^TW(t)\,\dd W(t)=\tfrac12W(T)^2-\tfrac12T\ }
+  \]
+  \begin{itemize}
+    \item Sanity check: the right side has mean $\tfrac12T-\tfrac12T=0$ --- consistent with a martingale.
+    \item Isometry check: $\mathbb{E}\bigl(\tfrac12W(T)^2-\tfrac12T\bigr)^2=\tfrac14(3T^2-2T^2+T^2)=\tfrac{T^2}{2}=\int_0^Tt\,\dd t$.
+    \item Midpoint/trapezoid sums (Stratonovich) give $\tfrac12W(T)^2$: ordinary calculus, but
+      not a martingale.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{It\^o--Doeblin formula for Brownian motion (Shreve II, 4.4.1)}
+  \begin{block}{Theorem}
+    If $f(t,x)$ has continuous $f_t$, $f_x$, $f_{xx}$, then
+    \[
+      f(T,W(T))=f(0,W(0))+\int_0^Tf_t\,\dd t+\int_0^Tf_x\,\dd W+\tfrac12\int_0^Tf_{xx}\,\dd t .
+    \]
+  \end{block}
+  \small\textbf{Proof sketch} ($f=f(x)$). Taylor at each $W(t_j)$:
+  \[
+    f(W(T))-f(W(0))=\sum_jf'(W(t_j))D_j+\tfrac12\sum_jf''(W(t_j))D_j^2+\tfrac16\sum_jf'''(\xi_j)D_j^3 .
+  \]
+  First sum $\to\int f'\,\dd W$. Second: $D_j^2$ behaves like $t_{j+1}-t_j$ (quadratic variation)
+  $\Rightarrow\tfrac12\int f''\,\dd t$. Third: bounded by $\max_j|D_j|\cdot\sum_jD_j^2\cdot\sup|f'''|/6\to0$.
+  With $t$-dependence, the extra terms $f_t\,\delta_j$ give $\int f_t\,\dd t$; terms
+  $f_{tx}\delta_jD_j$ and $f_{tt}\delta_j^2$ vanish.
+\end{frame}
+
+\begin{frame}{It\^o processes and the general formula (Shreve II, 4.4.2)}
+  \small
+  \textbf{It\^o process:} $X(t)=X(0)+\int_0^t\Delta(u)\,\dd W(u)+\int_0^t\Theta(u)\,\dd u$,
+  i.e.\ $\dd X=\Delta\,\dd W+\Theta\,\dd t$, with $[X,X](t)=\int_0^t\Delta^2\,\dd u$.
+  \begin{columns}[T]
+    \begin{column}{0.6\textwidth}
+      \begin{block}{Theorem (Shreve II, 4.4.6)}
+        \[
+          \dd f(t,X)=f_t\,\dd t+f_x\,\dd X+\tfrac12f_{xx}\,\dd X\,\dd X
+        \]
+        \[
+          =\bigl(f_t+\Theta f_x+\tfrac12\Delta^2f_{xx}\bigr)\dd t+\Delta f_x\,\dd W .
+        \]
+      \end{block}
+    \end{column}
+    \begin{column}{0.37\textwidth}
+      \centering
+      \begin{tabular}{c|cc}
+        $\times$ & $\dd W$ & $\dd t$\\
+        \hline
+        $\dd W$ & $\dd t$ & $0$\\
+        $\dd t$ & $0$ & $0$
+      \end{tabular}\\[4pt]
+      {\scriptsize the multiplication table}
+    \end{column}
+  \end{columns}
+  \vspace{0.4em}
+  Recipe: write the Taylor expansion to second order in $\dd X$, multiply out $\dd X\,\dd X$ with
+  the table, collect the $\dd t$ and $\dd W$ parts. The $\dd W$ part is a martingale (under the
+  integrability condition); the $\dd t$ part is the drift.
+\end{frame}
+
+\begin{frame}{Example: geometric Brownian motion}
+  \small
+  Claim: $S(t)=S(0)\exp\bigl(\sigma W(t)+(\alpha-\tfrac12\sigma^2)t\bigr)$ solves
+  $\dd S=\alpha S\,\dd t+\sigma S\,\dd W$.
+  \begin{itemize}
+    \item Take $f(t,x)=S(0)e^{\sigma x+(\alpha-\sigma^2/2)t}$: $f_t=(\alpha-\tfrac12\sigma^2)f$,
+      $f_x=\sigma f$, $f_{xx}=\sigma^2f$.
+    \item It\^o--Doeblin:
+      $\dd S=\bigl[(\alpha-\tfrac12\sigma^2)+\tfrac12\sigma^2\bigr]S\,\dd t+\sigma S\,\dd W=\alpha S\,\dd t+\sigma S\,\dd W$.
+  \end{itemize}
+  Going the other way, $f(x)=\ln x$, $f'=1/x$, $f''=-1/x^2$:
+  \[
+    \dd\ln S=\frac{\dd S}{S}-\frac{1}{2}\frac{\dd S\,\dd S}{S^2}=\bigl(\alpha-\tfrac12\sigma^2\bigr)\dd t+\sigma\,\dd W .
+  \]
+  \begin{itemize}
+    \item Median growth rate $\alpha-\tfrac12\sigma^2$ vs.\ mean growth $\alpha$:
+      $\mathbb{E}S(t)=S(0)e^{\alpha t}$ (exponential martingale from Class 03).
+    \item $\ln S(t)$ is Gaussian: this is the Black--Scholes model under $\mathbb{P}$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Example: Ornstein--Uhlenbeck / Vasicek}
+  \small
+  $\dd R=(\alpha-\beta R)\,\dd t+\sigma\,\dd W$, $\beta>0$. Integrating factor $e^{\beta t}$:
+  \[
+    \dd\bigl(e^{\beta t}R\bigr)=e^{\beta t}\bigl(\beta R\,\dd t+\dd R\bigr)=e^{\beta t}\bigl(\alpha\,\dd t+\sigma\,\dd W\bigr)
+  \]
+  (no second-order term: $e^{\beta t}$ is deterministic). Hence
+  \[
+    R(t)=e^{-\beta t}R(0)+\frac{\alpha}{\beta}\bigl(1-e^{-\beta t}\bigr)+\sigma\int_0^te^{-\beta(t-s)}\,\dd W(s).
+  \]
+  \begin{itemize}
+    \item \textbf{Theorem (Shreve II, 4.4.9):} an It\^o integral of a deterministic integrand
+      $\int_0^t\Delta(s)\,\dd W(s)$ is $\mathcal{N}\bigl(0,\int_0^t\Delta^2\,\dd s\bigr)$.
+    \item So $R(t)$ is Gaussian with mean $e^{-\beta t}R(0)+\frac{\alpha}{\beta}(1-e^{-\beta t})$
+      and variance $\frac{\sigma^2}{2\beta}\bigl(1-e^{-2\beta t}\bigr)$ (isometry).
+    \item Exact simulation on any grid --- no discretisation error (used in Classes 13 and 16).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Several dimensions (Shreve II, 4.6)}
+  \small
+  Independent BMs $W_1,W_2$: $\dd W_1\,\dd W_1=\dd W_2\,\dd W_2=\dd t$, $\dd W_1\,\dd W_2=0$
+  (the cross-variation of independent BMs is zero).
+  \begin{block}{It\^o--Doeblin for two processes (Shreve II, 4.6.2)}
+    \[
+      \dd f(t,X,Y)=f_t\,\dd t+f_x\,\dd X+f_y\,\dd Y+\tfrac12f_{xx}\,\dd X\,\dd X+f_{xy}\,\dd X\,\dd Y+\tfrac12f_{yy}\,\dd Y\,\dd Y .
+    \]
+  \end{block}
+  \textbf{Product rule} ($f=xy$):
+  \[
+    \dd(XY)=X\,\dd Y+Y\,\dd X+\dd X\,\dd Y .
+  \]
+  \begin{itemize}
+    \item Example: discounted stock $D(t)S(t)$ with $\dd D=-rD\,\dd t$:
+      $\dd(DS)=D\,\dd S-rDS\,\dd t$ (no cross term since $D$ has no $\dd W$ part).
+    \item The cross term is what produces correlation corrections, e.g.\ quanto drifts (Class 10).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Correlated Brownian motions}
+  \small
+  Given independent $W_1,W_2$ and $\rho\in[-1,1]$, set
+  \[
+    W_3=\rho W_1+\sqrt{1-\rho^2}\,W_2 .
+  \]
+  \begin{itemize}
+    \item $\dd W_3\,\dd W_3=(\rho^2+1-\rho^2)\,\dd t=\dd t$ and $W_3$ is a continuous martingale
+      $\Rightarrow$ BM by L\'evy (next slide).
+    \item $\dd W_1\,\dd W_3=\rho\,\dd t$, so $\operatorname{Cov}(W_1(t),W_3(t))=\rho t$.
+    \item $d$ dimensions: correlation matrix $\mathcal{C}=LL^\top$ (Cholesky), $B=LW$ gives
+      $\dd B_i\,\dd B_j=\mathcal{C}_{ij}\,\dd t$.
+  \end{itemize}
+  \pitfall{$L$ must come from the \emph{correlation} matrix of the increments; an estimated
+  matrix that is not positive semi-definite makes Cholesky fail --- repair it (nearest correlation
+  matrix) instead of adding ad hoc jitter.}
+\end{frame}
+
+\begin{frame}{L\'evy's characterisation and martingale representation}
+  \begin{block}{L\'evy (Shreve II, 4.6.4)}
+    A continuous martingale $M$ with $M(0)=0$ and $[M,M](t)=t$ for all $t$ is a Brownian motion.
+  \end{block}
+  \small Proof idea: It\^o on $e^{uM(t)-u^2t/2}$ shows it is a martingale, so
+  $\mathbb{E}e^{u(M(t)-M(s))}=e^{u^2(t-s)/2}$ conditionally on $\F(s)$: Gaussian independent increments.\\[3pt]
+  Example: $B(t)=\int_0^t\operatorname{sign}(W(s))\,\dd W(s)$ is a martingale with
+  $[B,B](t)=\int_0^t1\,\dd s=t$ $\Rightarrow$ $B$ is a BM, though built from $W$.
+  \begin{block}{Martingale representation (Shreve II, 5.3.1; used in Class 06)}
+    If $\F(t)$ is generated by $W$ and $M$ is an $\F$-martingale, then
+    $M(t)=M(0)+\int_0^t\Gamma(u)\,\dd W(u)$ for some adapted $\Gamma$.
+  \end{block}
+  \small Finance: every claim on a Brownian filtration can be hedged --- \emph{completeness}.
+\end{frame}
+
+\begin{frame}[fragile]{Python: It\^o vs.\ Stratonovich and the isometry}
+\begin{lstlisting}[language=Python]
+import numpy as np
+
+rng = np.random.default_rng(20261211)
+P, n, T = 20_000, 250, 1.0
+dW = rng.standard_normal((P, n)) * np.sqrt(T / n)
+W = np.concatenate([np.zeros((P, 1)), np.cumsum(dW, axis=1)], axis=1)
+
+ito   = np.sum(W[:, :-1] * dW, axis=1)                       # left point
+strat = np.sum(0.5 * (W[:, :-1] + W[:, 1:]) * dW, axis=1)     # trapezoid
+
+print(np.mean(np.abs(ito - 0.5 * (W[:, -1]**2 - T))))  # -> 0 as n grows
+print(np.mean(strat - ito), T / 2)                     # gap = (1/2) sum dW^2 -> T/2
+print(np.mean(ito**2), T**2 / 2)                       # isometry: E[(int W dW)^2] = T^2/2
+\end{lstlisting}
+  \small Lab version: tabulate the gap against $T/2$ for several $n$, and report the isometry
+  error with its Monte Carlo standard error at $10^6$ paths.
+\end{frame}
+
+\begin{frame}[fragile]{C++: a reproducible RNG layer for \texttt{qlib}}
+\begin{lstlisting}[language=C++]
+#include <cstdint>
+#include <random>
+
+double inv_normal_cdf(double u);   // own implementation (e.g. Wichura AS241)
+
+// std::mt19937_64's output sequence is fixed by the C++ standard; the
+// std::*_distribution algorithms are not. Do the transforms yourself.
+class Rng {
+    std::mt19937_64 eng_;
+public:
+    explicit Rng(std::uint64_t seed) : eng_(seed) {}
+    double uniform() { return ((eng_() >> 11) + 0.5) * 0x1.0p-53; } // in (0,1)
+    double normal()  { return inv_normal_cdf(uniform()); }
+    void skip(unsigned long long k) { eng_.discard(k); }          // stream offset
+};
+\end{lstlisting}
+  \small Tests: mean/variance/skew/kurtosis of $10^7$ normals; a Kolmogorov--Smirnov test;
+  identical bits from a fixed seed on two compilers (JÄ ``Pseudo-random numbers'',
+  ``Non-uniform variates''; Duffy ch.\ 26).
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Applying the ordinary chain rule: $\dd(W^2)=2W\,\dd W+\dd t$, not $2W\,\dd W$.
+    \item Evaluating integrands at the right end or midpoint in simulation code: that silently
+      computes a Stratonovich integral.
+    \item Assuming every It\^o integral has mean zero: needs
+      $\mathbb{E}\int\Delta^2\,\dd t<\infty$.
+    \item Dropping the cross term $\dd X\,\dd Y$ when both processes load on correlated BMs.
+    \item Confusing $\alpha$ (mean growth) with $\alpha-\tfrac12\sigma^2$ (growth of $\ln S$).
+    \item Relying on \texttt{std::normal\_distribution} for bitwise-reproducible runs across
+      compilers.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Folder:} \texttt{Labs/lab-04-ito-calculus/}\\[2pt]
+  \textbf{Python, plus C++ RNG layer:}
+  (a) check $\int W\,\dd W=(W_T^2-T)/2$ and the It\^o isometry numerically; show left-point (It\^o)
+  and midpoint (Stratonovich) Riemann sums converging to different limits.
+  (b) C++: a seeded, reproducible RNG layer (\texttt{std::mt19937\_64} plus inverse-normal).\\[2pt]
+  \textbf{Measurable output:}
+  \begin{itemize}
+    \item a table of the It\^o--Stratonovich gap against $T/2$;
+    \item isometry error below 1\% at $10^6$ paths;
+    \item RNG passes basic moment and KS tests, with bitwise-identical streams from a fixed seed.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{Readings}
+  \small
+  \begin{itemize}
+    \reading{Shreve II, ch.\ 4 Stochastic Calculus (4.1--4.4, 4.6) + Solution Manual ch.\ 4}{core}
+    \reading{Arguin, ch.\ 5 It\^o Calculus; ch.\ 6 Multivariate It\^o Calculus}{core}
+    \reading{\O ksendal, ch.\ 3 It\^o Integrals; ch.\ 4 The It\^o Formula and the Martingale Representation Theorem}{supporting}
+    \reading{Steele ch.\ 6--8; Klebaner ch.\ 4}{supporting}
+    \reading{Hull (9th Global ed.), ch.\ 14 Wiener processes and It\^o's lemma}{intuition}
+    \reading{Karatzas \& Shreve, ch.\ 3}{advanced}
+    \reading{J\"ackel, ``Pseudo-random numbers'', ``Non-uniform variates''; Duffy ch.\ 26}{C++ lab}
+    \reading{Haugh, IEOR E4707 notes ``Stochastic Calculus''}{model course}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Compute $\mathbb{E}R_n$ and $\mathbb{E}L_n$ for the right- and left-point sums exactly.
+    \item Prove the It\^o isometry for a simple integrand with two intervals.
+    \item Use It\^o--Doeblin to find $\dd(W^3)$ and deduce $\mathbb{E}\int_0^TW^2\,\dd W$.
+    \item Show that $e^{\sigma W(t)-\sigma^2t/2}$ satisfies $\dd Z=\sigma Z\,\dd W$.
+    \item Compute $\operatorname{Cov}(R(s),R(t))$ for the OU process.
+    \item Two stocks load on $W_1$ and $W_3=\rho W_1+\sqrt{1-\rho^2}W_2$. Write $\dd(S_1S_2)$.
+    \item Why is $\int\operatorname{sign}(W)\,\dd W$ a Brownian motion?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item It\^o integral: left-point sums; martingale; isometry
+      $\mathbb{E}(\int\Delta\,\dd W)^2=\mathbb{E}\int\Delta^2\,\dd t$; $[I,I]=\int\Delta^2\,\dd t$.
+    \item $\int_0^TW\,\dd W=\tfrac12W(T)^2-\tfrac12T$: the $-\tfrac12T$ is quadratic variation.
+    \item It\^o--Doeblin: Taylor to second order with $\dd W\,\dd W=\dd t$.
+    \item Explicit solutions: GBM (lognormal), OU (Gaussian).
+    \item Multi-d: product rule with a cross term; correlation via Cholesky; L\'evy
+      characterises BM by quadratic variation.
+  \end{itemize}
+  \keyidea{Next class turns the formula around: given $\dd X=\beta\,\dd t+\gamma\,\dd W$, the
+  function $g(t,x)=\mathbb{E}[h(X(T))\mid X(t)=x]$ solves a PDE (Feynman--Kac).}
+\end{frame}
+
+\end{document}

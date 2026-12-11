@@ -1,0 +1,398 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 02 --- Conditional Expectation, Martingales, State Prices, and the Implied Risk-Free Rate}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\newcommand{\Pt}{\widetilde{\mathbb{P}}}
+\newcommand{\Et}{\widetilde{\mathbb{E}}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\G}{\mathcal{G}}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous (Class 01):} replication on the binomial tree; $\tilde p$ as a pricing device;
+      American exercise by backward induction.
+    \item \textbf{This class:} the measure-theoretic language behind the tree --- information as
+      $\sigma$-algebras, conditional expectation, martingales, change of measure, state prices ---
+      and the first \emph{model-free} result: the risk-free rate implied by option prices.
+    \item \textbf{Next (Class 03):} Brownian motion as the limit of the scaled random walk, and how
+      to build its paths.
+    \item \textbf{Model course:} Haugh IEOR E4706 block 2 (martingale pricing in discrete time:
+      numeraires, EMMs, FTAPs) and block 1 (put--call parity); IEOR E4707 T1.
+    \item \textbf{Theory spine:} Shreve I ch.\ 2, 3, 5; Shreve II ch.\ 1--2.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Read a filtration as ``what is known at time $n$'' and check measurability.
+    \item State the definition of $\mathbb{E}[X\mid\G]$ and prove its five main properties.
+    \item Interpret $\mathbb{E}[X\mid\G]$ as an $L^2$ projection.
+    \item Recognise martingales, sub- and supermartingales; build the Radon--Nikodym process $Z_n$.
+    \item Price with the state-price density $\zeta=Z/(1+r)^N$ and check it on the tree.
+    \item Derive put--call parity and the box spread by static replication.
+    \item Estimate the discount factor $D(T)$ and the implied rate from an option chain.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Probability spaces and information}
+  \begin{itemize}
+    \item $(\Omega,\F,\mathbb{P})$: $\F$ is a $\sigma$-algebra (contains $\emptyset$, closed under
+      complements and countable unions); $\mathbb{P}$ is countably additive with $\mathbb{P}(\Omega)=1$.
+    \item \textbf{Filtration} $\F_0\subseteq\F_1\subseteq\cdots\subseteq\F$: the information
+      available at each time. A process is \textbf{adapted} if $X_n$ is $\F_n$-measurable.
+    \item \textbf{Coin-toss space} (Shreve I, 2.1): $\Omega=\{H,T\}^N$, $\F_n$ = sets determined by
+      the first $n$ tosses. E.g.\ $\F_1=\{\emptyset,\Omega,A_H,A_T\}$ with
+      $A_H=\{\omega_1=H\}$.
+    \item $\sigma(X)$: the smallest $\sigma$-algebra making $X$ measurable --- ``what you learn by
+      observing $X$''.
+    \item Expectation is the Lebesgue integral $\mathbb{E}X=\int_\Omega X\,\mathrm{d}\mathbb{P}$
+      (Shreve II, 1.3); on a finite $\Omega$ it is the familiar weighted sum.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Change of measure (Shreve II, 1.6)}
+  \begin{block}{Theorem (Shreve II, 1.6.1)}
+    Let $Z\ge 0$ a.s.\ with $\mathbb{E}Z=1$. Then $\Pt(A)=\int_A Z\,\mathrm{d}\mathbb{P}$ defines a
+    probability measure and $\Et X=\mathbb{E}[XZ]$. If $Z>0$ a.s., then $\Pt\sim\mathbb{P}$
+    (same null sets) and $\mathbb{E}Y=\Et[Y/Z]$.
+  \end{block}
+  \begin{itemize}
+    \item $Z=\mathrm{d}\Pt/\mathrm{d}\mathbb{P}$ is the \textbf{Radon--Nikodym derivative}; the
+      Radon--Nikodym theorem gives its existence whenever $\Pt\sim\mathbb{P}$.
+    \item \textbf{Example} (Shreve II, 1.6): $X\sim\mathcal{N}(0,1)$ under $\mathbb{P}$,
+      $\theta\in\mathbb{R}$, $Z=e^{-\theta X-\theta^2/2}$. Then $Y=X+\theta\sim\mathcal{N}(0,1)$ under
+      $\Pt$:
+      \[
+        \Pt(Y\le b)=\int_{-\infty}^{b-\theta}\! e^{-\theta x-\theta^2/2}\,\frac{e^{-x^2/2}}{\sqrt{2\pi}}\,\mathrm{d}x
+        =\int_{-\infty}^{b-\theta}\!\frac{e^{-(x+\theta)^2/2}}{\sqrt{2\pi}}\,\mathrm{d}x=\Phi(b).
+      \]
+    \item This one-line computation is Girsanov's theorem in one dimension (Class 06).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Conditional expectation: definition}
+  \begin{block}{Definition (Shreve II, 2.3.1)}
+    Let $X$ be integrable and $\G\subseteq\F$. $\mathbb{E}[X\mid\G]$ is any random variable that
+    \begin{enumerate}
+      \item is $\G$-measurable, and
+      \item satisfies \emph{partial averaging}: $\displaystyle\int_A\mathbb{E}[X\mid\G]\,\mathrm{d}\mathbb{P}=\int_A X\,\mathrm{d}\mathbb{P}$ for all $A\in\G$.
+    \end{enumerate}
+  \end{block}
+  \begin{itemize}
+    \item Existence: $\nu(A)=\int_A X\,\mathrm{d}\mathbb{P}$ on $\G$ is absolutely continuous w.r.t.\
+      $\mathbb{P}|_\G$; Radon--Nikodym gives the density. Uniqueness holds a.s.
+    \item On coin-toss space: $\mathbb{E}_n[X](\omega_1\dots\omega_n)=\sum_{\omega_{n+1}\dots\omega_N}
+      p^{\#H}q^{\#T}\,X(\omega_1\dots\omega_N)$ --- average over the unknown tosses only.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Properties (Shreve II, Theorem 2.3.2) and why they hold}
+  \small
+  \begin{enumerate}
+    \item \textbf{Linearity:} $\mathbb{E}[aX+bY\mid\G]=a\mathbb{E}[X\mid\G]+b\mathbb{E}[Y\mid\G]$ ---
+      the right side is $\G$-measurable and partial-averages correctly.
+    \item \textbf{Taking out what is known:} $X$ $\G$-measurable $\Rightarrow\mathbb{E}[XY\mid\G]=X\,\mathbb{E}[Y\mid\G]$.
+      Check on indicators $X=\mathbf{1}_B$, $B\in\G$: $\int_A\mathbf{1}_B\mathbb{E}[Y\mid\G]=\int_{A\cap B}Y$;
+      extend by linearity and limits.
+    \item \textbf{Tower:} $\mathcal{H}\subseteq\G\Rightarrow\mathbb{E}\bigl[\mathbb{E}[X\mid\G]\mid\mathcal{H}\bigr]=\mathbb{E}[X\mid\mathcal{H}]$.
+      For $A\in\mathcal{H}\subseteq\G$ both sides integrate to $\int_A X$.
+    \item \textbf{Independence:} $X$ independent of $\G\Rightarrow\mathbb{E}[X\mid\G]=\mathbb{E}X$.
+      $\int_A X=\mathbb{E}[X\mathbf{1}_A]=\mathbb{E}X\,\mathbb{P}(A)$.
+    \item \textbf{Conditional Jensen:} $\varphi$ convex $\Rightarrow\mathbb{E}[\varphi(X)\mid\G]\ge\varphi(\mathbb{E}[X\mid\G])$.
+      Write $\varphi=\sup_k(a_kx+b_k)$ and use linearity on each line.
+  \end{enumerate}
+  \keyidea{Independence lemma (Shreve II, 2.3.4): if $X$ is $\G$-measurable and $Y$ independent of
+  $\G$, then $\mathbb{E}[f(X,Y)\mid\G]=g(X)$ with $g(x)=\mathbb{E}f(x,Y)$. This is how every Markov
+  computation in the course is done.}
+\end{frame}
+
+\begin{frame}{Conditional expectation as an orthogonal projection}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \small
+      For $X\in L^2(\F)$, $L^2(\G)$ is a closed subspace. Then
+      \[
+        \mathbb{E}[X\mid\G]=\operatorname*{arg\,min}_{Y\in L^2(\G)}\mathbb{E}\,(X-Y)^2,
+      \]
+      characterised by orthogonality of the error:
+      \[
+        \mathbb{E}\bigl[(X-\mathbb{E}[X\mid\G])\,Y\bigr]=0\quad\forall\,Y\in L^2(\G).
+      \]
+      Taking $Y=\mathbf{1}_A$ recovers partial averaging. Consequence:
+      $\operatorname{Var}X=\mathbb{E}\operatorname{Var}(X\mid\G)+\operatorname{Var}\mathbb{E}[X\mid\G]$
+      (Arguin 4.2).
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=1.0]
+        \fill[accent!10] (-0.3,-0.6) -- (3.6,-0.6) -- (4.4,0.6) -- (0.5,0.6) -- cycle;
+        \node[font=\scriptsize,accent] at (3.4,-0.35) {$L^2(\G)$};
+        \coordinate (O) at (0.8,0);
+        \coordinate (P) at (2.8,0);
+        \coordinate (X) at (2.8,2.3);
+        \draw[-Latex,thick] (O) -- (X) node[above] {$X$};
+        \draw[-Latex,thick,accent] (O) -- (P) node[below right,font=\scriptsize] {$\mathbb{E}[X\mid\G]$};
+        \draw[dashed,warn,thick] (P) -- (X) node[midway,right,font=\scriptsize] {error};
+        \draw (2.6,0) -- (2.6,0.2) -- (2.8,0.2);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \vspace{0.3em}
+  \small Practical reading: regression on $\G$-measurable features is an estimate of
+  $\mathbb{E}[X\mid\G]$ --- exactly what Longstaff--Schwartz does in Class 07.
+\end{frame}
+
+\begin{frame}{Martingales}
+  \begin{block}{Definition}
+    An adapted, integrable $(M_n)$ is a \textbf{martingale} if $\mathbb{E}_n[M_{n+1}]=M_n$;
+    a \textbf{supermartingale} if $\le$; a \textbf{submartingale} if $\ge$.
+  \end{block}
+  \begin{itemize}
+    \item By the tower property $\mathbb{E}_n[M_m]=M_n$ for all $m\ge n$, so $\mathbb{E}M_m=M_0$.
+    \item Symmetric random walk $M_n=\sum_{j\le n}X_j$; also $M_n^2-n$ and
+      $e^{\sigma M_n}\bigl(\tfrac{2}{e^\sigma+e^{-\sigma}}\bigr)^n$ (Shreve I, 5.2).
+    \item \textbf{Binomial model:} $\Et_n\bigl[\tfrac{S_{n+1}}{(1+r)^{n+1}}\bigr]
+      =\tfrac{S_n}{(1+r)^{n+1}}(\tilde pu+\tilde qd)=\tfrac{S_n}{(1+r)^n}$ because
+      $\tilde pu+\tilde qd=1+r$.
+    \item Discounted self-financing wealth is then a $\Pt$-martingale whatever $\Delta_n$ is
+      (Shreve I, 2.4) --- so no strategy turns zero into a sure profit.
+    \item Jensen: if $M$ is a martingale and $\varphi$ convex, $\varphi(M_n)$ is a submartingale.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Radon--Nikodym process and state prices (Shreve I, ch.\ 3)}
+  \small
+  \begin{itemize}
+    \item Finite $\Omega$, $\mathbb{P}(\omega)>0$: $Z(\omega)=\Pt(\omega)/\mathbb{P}(\omega)$,
+      $Z_n=\mathbb{E}_n[Z]$ is a $\mathbb{P}$-martingale.
+    \item \textbf{Lemma (Shreve I, 3.2):} for $\F_m$-measurable $Y$ and $n\le m$,
+      \[
+        \Et_n[Y]=\frac{1}{Z_n}\,\mathbb{E}_n[Z_mY].
+      \]
+    \item \textbf{State-price density:} $\zeta(\omega)=Z(\omega)/(1+r)^N$. Then
+      \[
+        V_0=\Et\Bigl[\frac{V_N}{(1+r)^N}\Bigr]=\mathbb{E}[\zeta V_N]=\sum_\omega
+        \underbrace{\zeta(\omega)\mathbb{P}(\omega)}_{\text{state price}}V_N(\omega).
+      \]
+    \item $\zeta(\omega)\mathbb{P}(\omega)$ is the time-0 price of the Arrow--Debreu security paying 1
+      in state $\omega$ only. Same idea in continuous time: pricing kernel / stochastic discount factor.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked example: state prices on the two-period tree}
+  \small
+  Class 01 tree ($u=2$, $d=\tfrac12$, $r=\tfrac14$, $\tilde p=\tfrac12$); take real $p=\tfrac23$.
+  \begin{center}
+  \begin{tabular}{lcccc}
+    \toprule
+    $\omega$ & $\mathbb{P}(\omega)$ & $\Pt(\omega)$ & $Z(\omega)$ & $\zeta(\omega)=Z/1.5625$\\
+    \midrule
+    $HH$ & $4/9$ & $1/4$ & $9/16$ & $0.36$\\
+    $HT$, $TH$ & $2/9$ each & $1/4$ each & $9/8$ & $0.72$\\
+    $TT$ & $1/9$ & $1/4$ & $9/4$ & $1.44$\\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  European put $K=5$: $V_2=(0,1,1,4)$.
+  \[
+    \mathbb{E}[\zeta V_2]=\tfrac49(0.36)(0)+2\cdot\tfrac29(0.72)(1)+\tfrac19(1.44)(4)=0.32+0.64=0.96,
+  \]
+  matching the tree value $0.96$ from Class 01. Note $\zeta$ is \emph{largest in the bad state}
+  $TT$: insurance against crashes is expensive.
+\end{frame}
+
+\begin{frame}{Put--call parity: a model-free no-arbitrage relation}
+  \begin{itemize}
+    \item European call $C$ and put $P$, same $K$, $T$; underlying with forward $F(0,T)$;
+      zero-coupon bond price (discount factor) $D(T)$.
+    \item Payoff identity: $(S_T-K)^+-(K-S_T)^+=S_T-K$.
+    \item Long call + short put = long forward at $K$. Its value is $D(T)\bigl(F(0,T)-K\bigr)$, so
+      \[
+        \boxed{\,C-P=D(T)\bigl(F(0,T)-K\bigr)\,}\qquad\bigl(=S_0e^{-qT}-Ke^{-rT}\text{ with yield }q\bigr).
+      \]
+    \item \textbf{Proof by static replication:} if $C-P>D(T)(F-K)$, sell call, buy put, go long the
+      forward: zero payoff at $T$, positive cash today. Reverse otherwise.
+    \item No model for $S$ was used: holds for \emph{European} options under any dynamics
+      (Hull 11.4).
+  \end{itemize}
+  \pitfall{American options (e.g.\ on SPY) satisfy only inequalities (Hull 11.4). Use European
+  index options (SPX) for implied rates.}
+\end{frame}
+
+\begin{frame}{Reading $D(T)$ and $F$ off the chain: parity regression}
+  \small
+  For a fixed expiry $T$ and strikes $K_1,\dots,K_m$ with mid prices:
+  \[
+    y_i:=C(K_i)-P(K_i)=\underbrace{D(T)F}_{a}-\underbrace{D(T)}_{b}\,K_i+\varepsilon_i .
+  \]
+  \begin{itemize}
+    \item OLS (or WLS with weights $\propto$ 1/(bid--ask)$^2$) of $y$ on $(1,-K)$ gives $\hat a,\hat b$.
+    \item Implied discount factor $\hat D=\hat b$; implied forward $\hat F=\hat a/\hat b$; continuously
+      compounded implied rate
+      \[
+        \hat r(T)=-\frac{\ln\hat b}{T},\qquad \operatorname{se}(\hat r)\approx\frac{\operatorname{se}(\hat b)}{T\,\hat b}\ \ \text{(delta method)}.
+      \]
+    \item Dividends never need to be modelled: they sit inside $F$.
+    \item Repeat across expiries $\Rightarrow$ an implied zero curve $T\mapsto\hat r(T)$ with error bars.
+    \item Sanity check: $\hat F$ must lie inside the band implied by the bid/ask of
+      $C-P$ at the near-ATM strike.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Box spreads}
+  \begin{columns}[T]
+    \begin{column}{0.53\textwidth}
+      \small
+      Strikes $K_1<K_2$, same expiry (Hull 12.3):
+      \begin{itemize}
+        \item bull call spread: $+C(K_1)-C(K_2)$
+        \item bear put spread: $+P(K_2)-P(K_1)$
+      \end{itemize}
+      Payoff of the sum $=K_2-K_1$ in \emph{every} state. Hence
+      \[
+        B=C_1-C_2+P_2-P_1=D(T)(K_2-K_1),
+      \]
+      \[
+        r_{\text{box}}(T)=-\frac1T\ln\frac{B}{K_2-K_1}.
+      \]
+      Equivalently: the difference of two parity relations --- $F$ cancels.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.55cm,y=0.55cm,font=\scriptsize]
+        \draw[-Latex] (0,0) -- (8,0) node[right] {$S_T$};
+        \draw[-Latex] (0,-0.5) -- (0,4.6);
+        \draw[accent,thick] (0,0) -- (2.5,0) -- (5.5,3) -- (7.8,3);
+        \draw[ok,thick] (0,3.1) -- (2.5,3.1) -- (5.5,0.05) -- (7.8,0.05);
+        \draw[warn,very thick] (0,3.6) -- (7.8,3.6);
+        \node[accent] at (6.6,2.5) {call spread};
+        \node[ok] at (1.7,2.5) {put spread};
+        \node[warn] at (4,4.1) {sum $=K_2-K_1$};
+        \draw (2.5,0.1) -- (2.5,-0.1) node[below] {$K_1$};
+        \draw (5.5,0.1) -- (5.5,-0.1) node[below] {$K_2$};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \vspace{0.3em}
+  \small \textbf{Illustrative numbers (not market data):} $K_2-K_1=1000$ index points, $T=0.5$,
+  box mid $=976.0$ $\Rightarrow$ $D=0.976$, $r_{\text{box}}=-\ln(0.976)/0.5=4.86\%$ (cont.\ comp.).
+\end{frame}
+
+\begin{frame}{Comparing implied rates with Treasury bills and SOFR}
+  \begin{itemize}
+    \item \textbf{Convert conventions first.} Option-implied: continuous, ACT/365 year fraction.
+      SOFR compounded in arrears: ACT/360 simple over the period. T-bill: discount or
+      bond-equivalent yield. Map each to a discount factor $D(T)$, then to one convention.
+    \item \textbf{Report spreads in bp:} $10^4\,(\hat r_{\text{box}}-r_{\text{T-bill}})$ and
+      $10^4\,(\hat r_{\text{box}}-r_{\text{SOFR}})$ per expiry.
+    \item \textbf{Why a spread exists:} box spreads are a form of secured borrowing/lending at the
+      clearing house; the implied rate reflects funding, margin and tax treatment, not only the
+      ``risk-free'' rate. Hull Business Snapshot 12.1 (``Losing Money with Box Spreads'') shows what
+      happens with American-style boxes.
+    \item Data: Cboe delayed quotes or \texttt{yfinance} snapshot for SPX; Treasury par yields;
+      NY Fed SOFR (Markets Data API).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Python: parity regression and box rates for one expiry}
+\begin{lstlisting}[language=Python]
+import numpy as np, pandas as pd
+
+def implied_rate(chain: pd.DataFrame, T: float):
+    """chain: columns K, call_mid, put_mid (one expiry, European)."""
+    y = (chain.call_mid - chain.put_mid).to_numpy()
+    X = np.column_stack([np.ones(len(chain)), -chain.K.to_numpy()])
+    coef, res, *_ = np.linalg.lstsq(X, y, rcond=None)
+    a, b = coef
+    s2 = res[0] / (len(y) - 2)
+    se_b = np.sqrt(s2 * np.linalg.inv(X.T @ X)[1, 1])
+    return dict(D=b, F=a / b, r=-np.log(b) / T, se_r=se_b / (T * b))
+
+def box_rates(chain, T):
+    c = chain.sort_values("K").reset_index(drop=True)
+    i, j = np.triu_indices(len(c), k=1)                  # all strike pairs
+    B = c.call_mid[i].values - c.call_mid[j].values + c.put_mid[j].values - c.put_mid[i].values
+    return -np.log(B / (c.K[j].values - c.K[i].values)) / T
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Treating $\mathbb{E}[X\mid\G]$ as a number: it is a $\G$-measurable \emph{random variable}.
+    \item Forgetting integrability: martingale and tower arguments need $\mathbb{E}|X|<\infty$.
+    \item Mixing measures: $\Et_n[Y]\ne\mathbb{E}_n[ZY]$; the correct formula divides by $Z_n$.
+    \item Using American options (SPY) in parity; ignoring early exercise biases $\hat D$.
+    \item Stale or non-synchronous quotes: deep ITM/OTM strikes with wide spreads dominate OLS ---
+      weight or trim them.
+    \item Comparing a continuously compounded implied rate with an ACT/360 simple SOFR number
+      without converting.
+    \item Using all strike pairs for boxes and ignoring that they are highly correlated
+      (not independent observations).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Folder:} \texttt{Labs/lab-02-probability-martingales-implied-rate/}\\[2pt]
+  \textbf{Python:} estimate the risk-free rate implied by SPX options.
+  (a) Put--call-parity regression $C-P=D(T)(F-K)$ across strikes for each expiry: a discount
+  factor and a forward. (b) Box-spread rates from pairs of strikes. (c) Compare with Treasury
+  bill/par yields (Treasury site) and compounded SOFR (NY Fed API).
+  Data: Cboe/\texttt{yfinance} snapshot of SPX European options; Treasury; NY Fed.\\[2pt]
+  \textbf{Measurable output:}
+  \begin{itemize}
+    \item an implied zero curve (by expiry) with standard errors;
+    \item a table of spreads in bp against T-bills and SOFR;
+    \item a check that the implied forward lies within the bid/ask band.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{Readings}
+  \small
+  \begin{itemize}
+    \reading{Shreve I, ch.\ 2 Probability Theory on Coin Toss Space; ch.\ 3 State Prices; ch.\ 5 Random Walk}{core}
+    \reading{Shreve II, ch.\ 1 General Probability Theory (1.6 Change of Measure); ch.\ 2 Information and Conditioning}{core}
+    \reading{Arguin, ch.\ 1; ch.\ 4 Martingales (4.2 projection)}{supporting}
+    \reading{Klebaner ch.\ 2; Steele ch.\ 2; Karatzas--Shreve ch.\ 1}{reference}
+    \reading{Hull (9th Global ed.), ch.\ 11 Properties of stock options (11.4); ch.\ 12 (12.3 spreads)}{parity/box}
+    \reading{Natenberg ch.\ 14 Synthetics, ch.\ 15 Option Arbitrage}{parity/box}
+    \reading{Passarelli ch.\ 6 Put-Call Parity and Synthetics; ch.\ 9 (``Building a Box'')}{parity/box}
+    \reading{Haugh, IEOR E4707 notes ``Martingale Pricing in Discrete-Time Models''}{model course}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item On $\{H,T\}^3$, list the atoms of $\F_2$. Is $S_3$ $\F_2$-measurable?
+    \item Prove the tower property from the partial-averaging definition.
+    \item Show that $M_n^2-n$ is a martingale for the symmetric random walk.
+    \item Why must $\zeta$ be larger in bad states for a risk-averse market?
+    \item Derive put--call parity with a continuous dividend yield $q$.
+    \item Your regression gives $\hat F$ outside the ATM bid/ask band. List three causes.
+    \item Why can the box rate differ from the T-bill rate without an arbitrage?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item $\sigma$-algebras encode information; adapted = known at the time.
+    \item $\mathbb{E}[X\mid\G]$: $\G$-measurable + partial averaging; equivalently, the $L^2$
+      projection. Linearity, taking out what is known, tower, independence, Jensen.
+    \item Discounted prices are martingales under $\Pt$; $Z=\mathrm{d}\Pt/\mathrm{d}\mathbb{P}$
+      and $\zeta=Z/(1+r)^N$ convert between the two measures.
+    \item Put--call parity and box spreads are model-free: they reveal $D(T)$ and $F(0,T)$ from
+      option quotes alone.
+  \end{itemize}
+  \keyidea{The implied rate is a \emph{market} quantity: compare it with T-bills and SOFR
+  in a common convention and explain the spread, rather than assuming ``$r$''.}
+\end{frame}
+
+\end{document}

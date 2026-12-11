@@ -1,0 +1,389 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 01 --- No-Arbitrage in Discrete Time: the Binomial Model and American Exercise}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\newcommand{\Pt}{\widetilde{\mathbb{P}}}
+\newcommand{\Et}{\widetilde{\mathbb{E}}}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous:} none --- this is the entry point. Assumed: probability at the level of
+      random variables and expectations, Python, a working C++ compiler.
+    \item \textbf{This class:} replication, the risk-neutral measure as a pricing device,
+      backward induction, optimal stopping for American options, convergence to Black--Scholes.
+    \item \textbf{Next (Class 02):} the probability behind the tree --- $\sigma$-algebras,
+      conditional expectation, martingales, state prices --- plus the market's own
+      risk-free rate from put--call parity and box spreads.
+    \item \textbf{Model course:} Haugh, IEOR E4706 \emph{Foundations of Financial Engineering}
+      (block 1: options, put--call parity, binomial) and IEOR E4707 T1 (discrete-time
+      martingale pricing).
+    \item \textbf{Theory spine:} Shreve I, ch.\ 1 and ch.\ 4.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  By the end of this class you can:
+  \begin{enumerate}
+    \item State the no-arbitrage condition $0<d<1+r<u$ and prove it is necessary.
+    \item Derive the replicating portfolio $(X_0,\Delta_0)$ in the one-period model.
+    \item Run the multi-period replication recursion and read off $\Delta_n$ at every node.
+    \item Explain why $\tilde p$ is a pricing device, not a forecast.
+    \item Price an American put by backward induction with the exercise test at each node.
+    \item Parameterise a CRR tree from $\sigma$ and explain its $O(1/N)$ odd/even convergence.
+    \item Implement a European/American tree engine in Python and C++.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Motivation: why start with a coin toss?}
+  \begin{itemize}
+    \item Every idea of continuous-time pricing already appears here, without measure theory:
+      \begin{itemize}
+        \item replication $\Rightarrow$ the price is \emph{forced} by no-arbitrage;
+        \item the hedge ratio is a \emph{difference quotient} (it becomes $\partial V/\partial S$);
+        \item discounted prices are martingales under one special measure.
+      \end{itemize}
+    \item American exercise is a clean optimal-stopping problem on a finite tree.
+    \item The tree is also a \emph{numerical method}: still the default for American
+      equity options with discrete dividends.
+  \end{itemize}
+  \keyidea{A derivative price is not an expected payoff under ``real'' probabilities. It is
+  the cost of a self-financing portfolio that reproduces the payoff in every state.}
+\end{frame}
+
+\begin{frame}{The one-period model and no-arbitrage}
+  \begin{itemize}
+    \item Times $0,1$. Stock $S_0$; at time 1: $S_1(H)=uS_0$ or $S_1(T)=dS_0$, with $0<d<u$.
+    \item Money market: one unit at time 0 grows to $1+r$.
+    \item \textbf{Arbitrage:} portfolio with $X_0=0$, $X_1\ge 0$ in every state and
+      $\mathbb{P}(X_1>0)>0$.
+  \end{itemize}
+  \begin{block}{Theorem (Shreve I, 1.1)}
+    The one-period model admits no arbitrage if and only if $0<d<1+r<u$.
+  \end{block}
+  \textbf{Necessity.} If $d\ge 1+r$: borrow $S_0$, buy one share; at time 1 hold
+  $S_1-(1+r)S_0\ge (d-(1+r))S_0\ge 0$, strictly positive in state $H$ --- arbitrage.
+  If $u\le 1+r$: short the share, invest $S_0$; payoff $(1+r)S_0-S_1\ge 0$, $>0$ in state $T$.
+\end{frame}
+
+\begin{frame}{Replication in one period: the derivation}
+  Start with wealth $X_0$, buy $\Delta_0$ shares, put the rest $X_0-\Delta_0S_0$ in the bank:
+  \[
+    X_1 = \Delta_0 S_1 + (1+r)(X_0-\Delta_0 S_0).
+  \]
+  Require $X_1(H)=V_1(H)$ and $X_1(T)=V_1(T)$. Subtracting the two equations:
+  \[
+    \Delta_0 = \frac{V_1(H)-V_1(T)}{S_1(H)-S_1(T)} \qquad\text{(delta-hedging formula)}.
+  \]
+  Multiply the $H$ equation by $\tilde p$, the $T$ equation by $\tilde q=1-\tilde p$, and choose
+  $\tilde p$ to kill the $\Delta_0$ term, i.e.\ $S_0=\frac{1}{1+r}[\tilde p uS_0+\tilde q dS_0]$:
+  \[
+    \tilde p=\frac{1+r-d}{u-d},\quad \tilde q=\frac{u-1-r}{u-d},\qquad
+    X_0 = V_0 = \frac{1}{1+r}\bigl[\tilde p\,V_1(H)+\tilde q\,V_1(T)\bigr].
+  \]
+  No-arbitrage $\Leftrightarrow 0<\tilde p<1$: $\tilde p,\tilde q$ form a probability measure.
+\end{frame}
+
+\begin{frame}{Worked example (Shreve I, ch.\ 1 numbers)}
+  \begin{columns}[T]
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}[x=3.4cm,y=1.5cm,
+          nd/.style={draw=accent,rounded corners,fill=accent!8,font=\small,align=center}]
+        \node[nd] (a) at (0,0) {$S_0=4$\\$V_0=1.20$};
+        \node[nd] (h) at (1,1) {$S_1=8$\\$V_1=3$};
+        \node[nd] (t) at (1,-1) {$S_1=2$\\$V_1=0$};
+        \draw[-Latex] (a) -- node[above,sloped,font=\scriptsize]{$\tilde p=\tfrac12$} (h);
+        \draw[-Latex] (a) -- node[below,sloped,font=\scriptsize]{$\tilde q=\tfrac12$} (t);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \small
+      $u=2$, $d=\tfrac12$, $r=\tfrac14$; call with $K=5$.
+      \begin{itemize}
+        \item $\tilde p=\dfrac{1.25-0.5}{2-0.5}=\tfrac12$.
+        \item $\Delta_0=\dfrac{3-0}{8-2}=\tfrac12$ share.
+        \item $V_0=\dfrac{0.5\cdot 3+0.5\cdot 0}{1.25}=1.20$.
+        \item Check: borrow $\tfrac12\cdot4-1.20=0.80$; at $T$: $\tfrac12\cdot 2-0.80\cdot1.25=0$;
+          at $H$: $4-1=3$. \textcolor{ok}{Replicated.}
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \small Note: the real probability $p$ of $H$ never entered.
+\end{frame}
+
+\begin{frame}{Multi-period replication (Shreve I, Theorem 1.2.2)}
+  \small
+  $N$-period model, $\omega=\omega_1\cdots\omega_N$, payoff $V_N(\omega)$. Define backward
+  \[
+    V_n(\omega_1\dots\omega_n)=\frac{1}{1+r}\bigl[\tilde p\,V_{n+1}(\omega_1\dots\omega_nH)
+      +\tilde q\,V_{n+1}(\omega_1\dots\omega_nT)\bigr],
+  \]
+  \[
+    \Delta_n(\omega_1\dots\omega_n)=\frac{V_{n+1}(\omega_1\dots\omega_nH)-V_{n+1}(\omega_1\dots\omega_nT)}
+      {S_{n+1}(\omega_1\dots\omega_nH)-S_{n+1}(\omega_1\dots\omega_nT)}.
+  \]
+  With $X_0=V_0$ and the wealth equation $X_{n+1}=\Delta_nS_{n+1}+(1+r)(X_n-\Delta_nS_n)$,
+  \[
+    X_N(\omega)=V_N(\omega)\quad\text{for all } \omega .
+  \]
+  \textbf{Proof:} induction --- each node is a one-period model, so the one-period argument gives
+  $X_{n+1}=V_{n+1}$ on both children whenever $X_n=V_n$.
+  \keyidea{Unrolling the recursion: $V_n=\Et_n\!\left[\dfrac{V_N}{(1+r)^{N-n}}\right]$ ---
+  the risk-neutral pricing formula. Discounted $S_n$ and $X_n$ are $\Pt$-martingales.}
+\end{frame}
+
+\begin{frame}{Two periods: European put, $K=5$}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}[x=2.3cm,y=0.95cm,
+          nd/.style={draw=accent,rounded corners,fill=accent!8,font=\scriptsize,align=center}]
+        \node[nd] (a) at (0,0) {$4$\\$0.96$};
+        \node[nd] (h) at (1,1.4) {$8$\\$0.40$};
+        \node[nd] (t) at (1,-1.4) {$2$\\$2.00$};
+        \node[nd] (hh) at (2,2.8) {$16$\\$0$};
+        \node[nd] (ht) at (2,0) {$4$\\$1$};
+        \node[nd] (tt) at (2,-2.8) {$1$\\$4$};
+        \draw[-Latex] (a)--(h); \draw[-Latex] (a)--(t);
+        \draw[-Latex] (h)--(hh); \draw[-Latex] (h)--(ht);
+        \draw[-Latex] (t)--(ht); \draw[-Latex] (t)--(tt);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \small
+      Node: $S_n$ / $V_n$. Discount $\tfrac{1}{1+r}=0.8$, $\tilde p=\tilde q=\tfrac12$.
+      \begin{itemize}
+        \item $V_1(H)=0.8(0.5\cdot0+0.5\cdot1)=0.40$
+        \item $V_1(T)=0.8(0.5\cdot1+0.5\cdot4)=2.00$
+        \item $V_0=0.8(0.5\cdot0.40+0.5\cdot2.00)=0.96$
+        \item $\Delta_0=\dfrac{0.40-2.00}{8-2}=-0.267$
+      \end{itemize}
+      The tree \emph{recombines} ($ud=du$): $n+1$ nodes at step $n$, so cost $O(N^2)$, not $O(2^N)$.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{American derivatives (Shreve I, ch.\ 4)}
+  \begin{itemize}
+    \item Intrinsic value $G_n$ (put: $G_n=(K-S_n)^+$). Holder may exercise at any $n\le N$.
+    \item \textbf{Stopping time:} $\tau:\Omega\to\{0,\dots,N,\infty\}$ with $\{\tau=n\}$ decided by
+      $\omega_1\dots\omega_n$ only --- no peeking at future tosses.
+    \item \textbf{American algorithm:} $V_N=\max(G_N,0)$ and
+      \[
+        V_n=\max\Bigl\{G_n,\ \tfrac{1}{1+r}\bigl[\tilde pV_{n+1}(\cdot H)+\tilde qV_{n+1}(\cdot T)\bigr]\Bigr\}.
+      \]
+  \end{itemize}
+  \begin{block}{Theorem (Shreve I, 4.4)}
+    $V_n=\displaystyle\max_{\tau\in\mathcal{S}_n}\Et_n\!\left[\mathbf{1}_{\{\tau\le N\}}
+      \frac{G_\tau}{(1+r)^{\tau-n}}\right]$,
+    where $\mathcal{S}_n$ are stopping times with values in $\{n,\dots,N,\infty\}$.
+    The optimal rule is $\tau^*=\min\{n: V_n=G_n\}$.
+  \end{block}
+\end{frame}
+
+\begin{frame}{American put on the same tree}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}[x=2.3cm,y=0.95cm,
+          nd/.style={draw=accent,rounded corners,fill=accent!8,font=\scriptsize,align=center},
+          ex/.style={draw=warn,very thick,rounded corners,fill=warn!10,font=\scriptsize,align=center}]
+        \node[nd] (a) at (0,0) {$4$\\$1.36$};
+        \node[nd] (h) at (1,1.4) {$8$\\$0.40$};
+        \node[ex] (t) at (1,-1.4) {$2$\\$\mathbf{3.00}$};
+        \node[nd] (hh) at (2,2.8) {$16$\\$0$};
+        \node[nd] (ht) at (2,0) {$4$\\$1$};
+        \node[nd] (tt) at (2,-2.8) {$1$\\$4$};
+        \draw[-Latex] (a)--(h); \draw[-Latex] (a)--(t);
+        \draw[-Latex] (h)--(hh); \draw[-Latex] (h)--(ht);
+        \draw[-Latex] (t)--(ht); \draw[-Latex] (t)--(tt);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \small
+      \begin{itemize}
+        \item Node $T$: continuation $2.00$, intrinsic $5-2=3$ $\Rightarrow$
+          \textcolor{warn}{exercise}, $V_1(T)=3$.
+        \item Node $H$: $\max(0,\,0.40)=0.40$.
+        \item Root: $\max\{1,\ 0.8(0.5\cdot0.40+0.5\cdot3)\}=1.36$.
+        \item Early-exercise premium $1.36-0.96=0.40$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Structure of the American price}
+  \begin{itemize}
+    \item \textbf{Supermartingale:} $\bigl(V_n/(1+r)^n\bigr)$ is a $\Pt$-supermartingale that dominates
+      the discounted intrinsic value; it is the \emph{smallest} such (Snell envelope).
+    \item \textbf{Hedging with consumption:} the seller replicates with $\Delta_n$ as before but may
+      withdraw $C_n=V_n-\frac{1}{1+r}[\tilde pV_{n+1}(H)+\tilde qV_{n+1}(T)]\ge 0$ when the holder
+      fails to exercise optimally.
+    \item \textbf{American call, no dividends:} never exercise early. For $g$ convex with
+      $g(0)=0$ (so $g(\lambda x)\le\lambda g(x)$, $\lambda\in[0,1]$) and Jensen:
+      $\tfrac{1}{1+r}\Et_n[g(S_{n+1})]\ge\Et_n\bigl[g(\tfrac{S_{n+1}}{1+r})\bigr]
+      \ge g\bigl(\Et_n[\tfrac{S_{n+1}}{1+r}]\bigr)=g(S_n)$. The discounted intrinsic value is a
+      submartingale, so stopping early never helps (Shreve I, 4.5).
+    \item \textbf{With dividends} the argument fails: calls may be exercised just before ex-dates.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{From trees to Black--Scholes: CRR parameterisation}
+  \small
+  Maturity $T$, $N$ steps, $\Delta t=T/N$. Match the variance of log-returns:
+  \[
+    u=e^{\sigma\sqrt{\Delta t}},\quad d=1/u,\quad
+    \tilde p=\frac{e^{(r-q)\Delta t}-d}{u-d}\quad(\text{dividend yield }q;\ \text{Hull 13.7--13.8, 21.1}).
+  \]
+  \begin{itemize}
+    \item $\ln(S_N/S_0)$ is a sum of $N$ i.i.d.\ $\pm\sigma\sqrt{\Delta t}$ steps with mean
+      $(r-q-\tfrac12\sigma^2)T+O(\Delta t)$ and variance $\sigma^2T+O(\Delta t)$. By the CLT it tends
+      to $\mathcal{N}\bigl((r-q-\tfrac12\sigma^2)T,\sigma^2T\bigr)$ and the tree price tends to
+      Black--Scholes (Hull ch.\ 13 appendix).
+    \item Error is $O(1/N)$ but \textbf{oscillates}: the strike sits at a different place
+      relative to the terminal nodes for odd and even $N$.
+    \item Example ($S_0=K=100$, $r=5\%$, $\sigma=20\%$, $T=1$; $C_{BS}=10.4506$): tree error
+      $-0.0400$ ($N=50$), $+0.0344$ ($N=51$), $-0.0020$ ($N=1000$), $-0.0010$ ($N=2000$).
+  \end{itemize}
+  \small Alternatives: Jarrow--Rudd ($\tilde p=\tfrac12$, drift in $u,d$); Leisen--Reimer
+  (smooth convergence, Hull 21.4).
+\end{frame}
+
+\begin{frame}[fragile]{Python: one engine for European and American}
+\begin{lstlisting}[language=Python]
+import numpy as np
+
+def crr(S0, K, T, r, sigma, N, q=0.0, put=False, american=False):
+    dt = T / N
+    u = np.exp(sigma * np.sqrt(dt)); d = 1 / u
+    p = (np.exp((r - q) * dt) - d) / (u - d); disc = np.exp(-r * dt)
+    payoff = (lambda S: np.maximum(K - S, 0)) if put else (lambda S: np.maximum(S - K, 0))
+    S = S0 * u ** np.arange(N, -N - 1, -2)          # terminal nodes, top to bottom
+    V = payoff(S)
+    for n in range(N, 0, -1):
+        S = S0 * u ** np.arange(n - 1, -n, -2)      # nodes at step n-1
+        V = disc * (p * V[:-1] + (1 - p) * V[1:])
+        if american:
+            V = np.maximum(V, payoff(S))            # exercise test
+    return V[0]
+
+print(crr(100, 100, 1, 0.05, 0.2, 2000))                          # 10.4496
+print(crr(100, 100, 1, 0.05, 0.2, 2000, put=True, american=True)) # 6.0900
+\end{lstlisting}
+  \small The American put ($6.0900$) exceeds the European put from parity ($5.5735$).
+\end{frame}
+
+\begin{frame}[fragile]{C++ sketch for \texttt{qlib}: the backward sweep}
+\begin{lstlisting}[language=C++]
+// Prices a vanilla on a CRR tree. Payoff is any callable double(double).
+template <class Payoff>
+double crr_price(double S0, double T, double r, double q, double sigma,
+                 int N, Payoff g, bool american) {
+    const double dt = T / N, u = std::exp(sigma * std::sqrt(dt)), d = 1.0 / u;
+    const double p = (std::exp((r - q) * dt) - d) / (u - d), disc = std::exp(-r * dt);
+    std::vector<double> V(N + 1);
+    for (int j = 0; j <= N; ++j) V[j] = g(S0 * std::pow(u, N - 2 * j));
+    for (int n = N - 1; n >= 0; --n)
+        for (int j = 0; j <= n; ++j) {
+            V[j] = disc * (p * V[j] + (1 - p) * V[j + 1]);    // in place, O(N) memory
+            if (american) V[j] = std::max(V[j], g(S0 * std::pow(u, n - 2 * j)));
+        }
+    return V[0];
+}
+\end{lstlisting}
+  \small In the lab: replace \texttt{std::pow} in the inner loop by a running product, add a
+  unit test against the closed form, and time $N=10^4$.
+\end{frame}
+
+\begin{frame}{Dividends in a tree (Hull 21.3)}
+  \begin{itemize}
+    \item \textbf{Continuous yield $q$:} use $e^{(r-q)\Delta t}$ in $\tilde p$ (previous slides).
+    \item \textbf{Known dividend yield $\delta$ at $t_k$:} multiply all nodes after $t_k$ by
+      $(1-\delta)$ --- the tree still recombines.
+    \item \textbf{Known cash dividend $D$:} subtracting $D$ at nodes breaks recombination
+      ($uS-D\ne$ the node reached from $dS-D$). Standard fix: build the tree on
+      $S^*=S-\text{PV(dividends)}$ with volatility $\sigma^*$ and add the PV back at each node.
+    \item The American call on a dividend payer is checked for exercise just before each ex-date.
+  \end{itemize}
+  \pitfall{A non-recombining tree with $N$ steps has $2^N$ leaves. Always check that your
+  dividend treatment keeps the lattice recombining.}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Treating $\tilde p$ as a forecast. It is whatever makes discounted $S$ a martingale;
+      the real $p$ affects nothing in the price.
+    \item Applying the exercise test with the \emph{undiscounted} continuation value, or comparing
+      at the wrong node (stock price of step $n$ with value of step $n+1$).
+    \item Calling a single tree run ``converged'': always look at a pair $N$, $N+1$ (odd/even
+      oscillation) or use Richardson extrapolation on even $N$ only.
+    \item $\tilde p\notin(0,1)$ when $\Delta t$ is large relative to $\sigma^2/(r-q)^2$: check it.
+    \item Assuming an American call is worth more than the European one with no dividends.
+    \item $O(2^N)$ code from recursion without memoisation.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Folder:} \texttt{Labs/lab-01-binomial-american/}\\[2pt]
+  \textbf{C++:} set up \texttt{qlib} (CMake + test runner) and a CRR / Jarrow--Rudd tree engine
+  for European and American calls and puts, with dividends. Data: none (synthetic), plus one
+  SPY spot/vol snapshot as a demo.\\[2pt]
+  \textbf{Measurable output:}
+  \begin{itemize}
+    \item European price within $10^{-3}$ of Black--Scholes at $N=2000$;
+    \item log--log convergence plot showing $O(1/N)$ with odd/even oscillation;
+    \item American-put early-exercise boundary plot $S^*(t)$;
+    \item unit tests pass in CI.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{Readings}
+  \begin{itemize}
+    \reading{Shreve I, ch.\ 1 The Binomial No-Arbitrage Pricing Model (+ Solution Manual)}{core}
+    \reading{Shreve I, ch.\ 4 American Derivative Securities}{core}
+    \reading{Hull (9th Global ed.), ch.\ 13 Binomial trees; ch.\ 21.1--21.4}{core}
+    \reading{Baxter \& Rennie, ch.\ 2 Discrete processes}{supporting}
+    \reading{Haugh, IEOR E4706/E4707 notes ``Martingale Pricing''}{model course}
+    \reading{Joshi et al., \emph{Quant Job Interview Questions}, ch.\ 2}{practice}
+    \reading{Armstrong ch.\ 1--6; Schl\"ogl ch.\ 3; Duffy ch.\ 11--12}{C++ lab}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Prove that $u\le 1+r$ admits an arbitrage. Which portfolio?
+    \item Why does the real probability $p$ not appear in $V_0$? Where would it appear?
+    \item Show that $\Delta_n$ is the same whether you derive it from $V$ or from $X$.
+    \item In the American put example, at which nodes is $C_n>0$ if the holder never exercises?
+    \item Why does the CRR tree oscillate between odd and even $N$ for an at-the-money call?
+    \item Give a dividend schedule under which an American call is exercised early.
+    \item What changes in the code to price a Bermudan option exercisable at steps $5,10,\dots$?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item No-arbitrage $\Leftrightarrow 0<d<1+r<u\Leftrightarrow \tilde p\in(0,1)$.
+    \item Replication fixes the price: $\Delta_n$ is a difference quotient, $V_n$ a discounted
+      $\tilde p$-average of the children.
+    \item $V_n=\Et_n[V_N]/(1+r)^{N-n}$: discounted prices are $\Pt$-martingales.
+    \item American value $=\max(\text{intrinsic},\text{continuation})$ at every node; equals the
+      sup over stopping times; discounted price is a supermartingale.
+    \item CRR trees converge to Black--Scholes at rate $O(1/N)$, with odd/even oscillation.
+  \end{itemize}
+  \keyidea{Next class gives the measure-theoretic language for all of this: filtrations,
+  conditional expectation, martingales and the Radon--Nikodym derivative
+  $\mathrm{d}\Pt/\mathrm{d}\mathbb{P}$.}
+\end{frame}
+
+\end{document}

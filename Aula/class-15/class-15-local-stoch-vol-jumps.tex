@@ -1,0 +1,284 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 15 --- Local Volatility, Stochastic Volatility and Jumps}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous:} Class 14 --- rates models. Class 06 (Black--Scholes, Greeks) and Class 11 (FX smile quoting) set up the problem: one $\sigma$ cannot fit the market.
+    \item \textbf{This class:} three ways to generate a smile --- local volatility (Dupire), stochastic volatility (Heston), jumps (Merton, Bates) --- with pricing by PDE, Fourier and Monte Carlo, and the model risk between them.
+    \item \textbf{Next:} Class 16 --- Bayesian calibration (the Heston posterior) and particle filters for latent volatility.
+    \item \textbf{Model course:} Haugh, IEOR E4707, T5 local and stochastic volatility (2 lectures) and T6 jump-diffusions (1 lecture); note ``Local/Stochastic Vol/Jumps''. NYU FRE-GY 6233 weeks 12--13 (jump-diffusion, Shreve II ch.\ 11).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Derive Dupire's formula from the forward Kolmogorov equation and write it in implied-variance form.
+    \item State the Heston model, its characteristic function, and price calls by Fourier inversion.
+    \item Simulate Heston with full-truncation Euler and know why naive Euler fails.
+    \item Price under Merton jump-diffusion as a Poisson mixture of Black--Scholes prices; extend Heston to Bates.
+    \item Compute the variance-swap strike in Heston and model-free.
+    \item Explain why LV and SV fitted to the same vanillas give different exotic prices.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Motivation: what a single $\sigma$ misses}
+  \begin{itemize}
+    \item Equity index smiles: downward skew, steepest at short maturities, flattening roughly like a power of $T$.
+    \item Black--Scholes is a \emph{quoting} device; a pricing model must reproduce the whole surface $\sigma_{\text{imp}}(K,T)$ \emph{and} plausible dynamics.
+    \item Three mechanisms:
+      \begin{itemize}
+        \item \textbf{Local vol}: $\sigma=\sigma(S,t)$, deterministic; fits any arbitrage-free surface exactly.
+        \item \textbf{Stochastic vol}: $\sigma_t$ has its own noise, correlated with $S$ (leverage $\Rightarrow$ skew).
+        \item \textbf{Jumps}: sudden moves produce steep short-dated skew that diffusions cannot.
+      \end{itemize}
+    \item Vanillas only see the marginal distributions of $S_T$; path-dependent products see the dynamics (forward smile).
+  \end{itemize}
+  \keyidea{Fitting today's smile is necessary, not sufficient. Exotics price the \emph{dynamics} of the smile.}
+\end{frame}
+
+\begin{frame}{Dupire's formula: derivation ($r=q=0$)}
+  Model $dS_t=\sigma(S_t,t)S_t\,dW_t$; density $p(S,T)$ of $S_T$; $C(K,T)=\int(S-K)^+p(S,T)\,dS$.
+  \begin{enumerate}
+    \item Breeden--Litzenberger: $\partial_KC=-\int_K^\infty p\,dS$, so $\partial_{KK}C=p(K,T)$.
+    \item Forward Kolmogorov (Fokker--Planck): $\partial_Tp=\tfrac12\partial_{SS}\big(\sigma^2S^2p\big)$.
+    \item Differentiate the price in $T$: $\partial_TC=\int(S-K)^+\,\tfrac12\partial_{SS}(\sigma^2S^2p)\,dS$.
+    \item Integrate by parts twice ($\partial_{SS}(S-K)^+=\delta(S-K)$, boundary terms vanish):
+      \[
+        \partial_TC=\tfrac12\sigma^2(K,T)K^2p(K,T)=\tfrac12\sigma^2(K,T)K^2\partial_{KK}C .
+      \]
+    \item With rates and dividends:
+      \[
+        \boxed{\;\sigma^2(K,T)=\frac{\partial_TC+(r-q)K\partial_KC+qC}{\tfrac12K^2\partial_{KK}C}\;}
+      \]
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Dupire in implied-variance form (Gatheral)}
+  Let $w(y,T)=\sigma_{\text{imp}}^2(K,T)\,T$ be total implied variance, $y=\ln(K/F_T)$. Then
+  \[
+    \sigma_{\text{loc}}^2(y,T)=\frac{\partial_Tw}{1-\dfrac yw\partial_yw+\dfrac14\Big(-\dfrac14-\dfrac1w+\dfrac{y^2}{w^2}\Big)(\partial_yw)^2+\dfrac12\partial_{yy}w} .
+  \]
+  \begin{itemize}
+    \item Numerator $\ge0$ $\iff$ no calendar arbitrage; denominator $>0$ $\iff$ no butterfly arbitrage (positive density).
+    \item Flat smile ($\partial_yw=0$): $\sigma_{\text{loc}}^2=\partial_Tw$, the forward variance.
+    \item Rule of thumb (short maturity): the local-vol skew is about \emph{twice} the implied-vol skew.
+    \item Practice: never differentiate raw quotes. Fit an arbitrage-free parametric surface (e.g.\ SVI) or a smooth price surface, then apply the formula.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Heston: the model}
+  \[
+    \begin{aligned}
+      dS_t&=(r-q)S_t\,dt+\sqrt{v_t}\,S_t\,dW^1_t,\\
+      dv_t&=\kappa(\theta-v_t)\,dt+\xi\sqrt{v_t}\,dW^2_t,\qquad d\langle W^1,W^2\rangle_t=\rho\,dt .
+    \end{aligned}
+  \]
+  \begin{itemize}
+    \item $v$ is a CIR process (Class 13): mean reversion $\kappa$, long-run variance $\theta$, vol of vol $\xi$; Feller $2\kappa\theta\ge\xi^2$ keeps $v>0$.
+    \item Parameter roles in the smile: $\rho<0$ $\to$ skew; $\xi$ $\to$ curvature (wings); $v_0$ $\to$ short-dated ATM level; $\theta$ $\to$ long-dated level; $\kappa$ $\to$ term structure speed.
+    \item $\mathbb E[v_t]=\theta+(v_0-\theta)e^{-\kappa t}$.
+    \item \textbf{Variance swap} (continuous monitoring): $K_{\text{var}}=\frac1T\int_0^T\mathbb E[v_t]\,dt=\theta+(v_0-\theta)\dfrac{1-e^{-\kappa T}}{\kappa T}$.
+    \item Model-free version (Gatheral ch.\ 11): $K_{\text{var}}=\dfrac{2e^{rT}}{T}\Big[\displaystyle\int_0^{F}\frac{P(K)}{K^2}dK+\int_F^\infty\frac{C(K)}{K^2}dK\Big]$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Heston characteristic function and Fourier pricing}
+  For $x_T=\ln S_T$, $\;\varphi(u)=\mathbb E[e^{iux_T}]=\exp\big(iu\,x_0+C(u,T)\,\theta+D(u,T)\,v_0\big)$, $x_0=\ln S_0+(r-q)T$, with
+  \[
+    \beta=\kappa-\rho\xi iu,\quad d=\sqrt{\beta^2+\xi^2(iu+u^2)},\quad g=\frac{\beta-d}{\beta+d},
+  \]
+  \[
+    D=\frac{\beta-d}{\xi^2}\,\frac{1-e^{-dT}}{1-ge^{-dT}},\qquad
+    C=\frac{\kappa}{\xi^2}\Big[(\beta-d)T-2\ln\frac{1-ge^{-dT}}{1-g}\Big].
+  \]
+  \begin{itemize}
+    \item This ``little trap'' form (Albrecher et al.) avoids the branch-cut discontinuity of the complex log.
+    \item Gil-Pelaez: $C_0=S_0e^{-qT}P_1-Ke^{-rT}P_2$ with
+      \[
+        P_2=\tfrac12+\tfrac1\pi\int_0^\infty\operatorname{Re}\frac{e^{-iu\ln K}\varphi(u)}{iu}du,\quad
+        P_1=\tfrac12+\tfrac1\pi\int_0^\infty\operatorname{Re}\frac{e^{-iu\ln K}\varphi(u-i)}{iu\,\varphi(-i)}du .
+      \]
+    \item $\varphi(-i)=\mathbb E[S_T]=S_0e^{(r-q)T}$; $P_1$ is the exercise probability under the stock measure (Class 10).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Code: Heston call by Fourier inversion}
+\begin{lstlisting}[language=Python]
+import numpy as np
+from scipy.integrate import quad
+def heston_cf(u, S0, T, r, q, v0, kappa, theta, xi, rho):
+    beta = kappa - rho * xi * 1j * u
+    d = np.sqrt(beta**2 + xi**2 * (1j * u + u**2))
+    g = (beta - d) / (beta + d); e = np.exp(-d * T)
+    D = (beta - d) / xi**2 * (1 - e) / (1 - g * e)
+    C = kappa / xi**2 * ((beta - d) * T - 2 * np.log((1 - g * e) / (1 - g)))
+    return np.exp(1j * u * (np.log(S0) + (r - q) * T) + C * theta + D * v0)
+def heston_call(K, S0, T, r, q, *p):
+    cf = lambda u: heston_cf(u, S0, T, r, q, *p)
+    f2 = lambda u: (np.exp(-1j * u * np.log(K)) * cf(u) / (1j * u)).real
+    f1 = lambda u: (np.exp(-1j * u * np.log(K)) * cf(u - 1j) / (1j * u * cf(-1j))).real
+    P1 = 0.5 + quad(f1, 1e-8, 200, limit=500)[0] / np.pi
+    P2 = 0.5 + quad(f2, 1e-8, 200, limit=500)[0] / np.pi
+    return S0 * np.exp(-q * T) * P1 - K * np.exp(-r * T) * P2
+\end{lstlisting}
+  {\small Check: $\xi\to0$, $v_0=\theta$ must give Black--Scholes with $\sigma=\sqrt\theta$. For speed in calibration: COS method or Carr--Madan FFT (Hilpisch ``Fourier-Based Option Pricing'').}
+\end{frame}
+
+\begin{frame}{Simulating Heston: full-truncation Euler}
+  Naive Euler lets $v$ go negative and $\sqrt v$ is then undefined. Full truncation (Lord--Koekkoek--van Dijk) uses $v^+=\max(v,0)$ in drift and diffusion:
+  \[
+    \begin{aligned}
+      v_{t+\Delta}&=v_t+\kappa(\theta-v_t^+)\Delta+\xi\sqrt{v_t^+\Delta}\,Z_2,\\
+      \ln S_{t+\Delta}&=\ln S_t+\big(r-q-\tfrac12v_t^+\big)\Delta+\sqrt{v_t^+\Delta}\,Z_1,\qquad Z_1=\rho Z_2+\sqrt{1-\rho^2}\,Z_\perp .
+    \end{aligned}
+  \]
+  \begin{itemize}
+    \item Simulate $\ln S$, not $S$ (exact for the $S$ step given $v$).
+    \item Bias is $O(\Delta)$ weakly but can be large when Feller is violated; Andersen's QE scheme is the production choice (paper not on disk).
+    \item Lab: Fourier vs MC agreement within 2 SE across strikes and maturities.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Code: full truncation in C++}
+\begin{lstlisting}[language=C++]
+// One Heston path; returns S_T. Z2, Zp: independent N(0,1) draws per step.
+double heston_path(double S0, double v0, double r, double q, double kappa,
+                   double theta, double xi, double rho, double T, int n,
+                   std::mt19937_64& g) {
+  std::normal_distribution<double> N01;
+  const double dt = T / n, sq = std::sqrt(dt), rc = std::sqrt(1 - rho * rho);
+  double x = std::log(S0), v = v0;
+  for (int i = 0; i < n; ++i) {
+    const double vp = std::max(v, 0.0), z2 = N01(g), z1 = rho * z2 + rc * N01(g);
+    x += (r - q - 0.5 * vp) * dt + std::sqrt(vp) * sq * z1;
+    v += kappa * (theta - vp) * dt + xi * std::sqrt(vp) * sq * z2;
+  }
+  return std::exp(x);
+}
+\end{lstlisting}
+  {\small Both updates use the same $v^+_t$ (the $x$ update reads \texttt{vp} before $v$ changes).}
+\end{frame}
+
+\begin{frame}{Merton jump-diffusion}
+  \[
+    \frac{dS_t}{S_{t-}}=(r-q-\lambda k)\,dt+\sigma\,dW_t+(J-1)\,dN_t,
+  \]
+  $N$ Poisson with intensity $\lambda$, $\;\ln J\sim N(\mu_J,\delta^2)$, $\;k=\mathbb E[J-1]=e^{\mu_J+\delta^2/2}-1$.
+  The drift $-\lambda k$ compensates the jumps so the discounted price is a martingale (Shreve II ch.\ 11).\\[2pt]
+  \textbf{Price by conditioning on the number of jumps} ($q=0$):
+  \begin{enumerate}
+    \item Given $N_T=n$: $\ln S_T$ is normal with variance $\sigma^2T+n\delta^2$ and mean shifted by $n\mu_J$.
+    \item With $\sigma_n^2=\sigma^2+n\delta^2/T$, $\;r_n=r-\lambda k+n\ln(1+k)/T$: $\;\mathbb E[S_T|n]=S_0e^{r_nT}$, so the conditional price is $e^{(r_n-r)T}C_{BS}(\sigma_n,r_n)=e^{-\lambda kT}(1+k)^nC_{BS}(\sigma_n,r_n)$.
+    \item Multiply by $e^{-\lambda T}(\lambda T)^n/n!$ and sum; with $\lambda'=\lambda(1+k)$:
+      \[
+        C=\sum_{n=0}^\infty\frac{e^{-\lambda'T}(\lambda'T)^n}{n!}\,C_{BS}(S_0,K,T,\sigma_n,r_n).
+      \]
+    \item Truncate when the Poisson weights are negligible.
+  \end{enumerate}
+  {\small Bates $=$ Heston $+$ Merton jumps: multiply $\varphi$ by $\exp\!\big(\lambda T(e^{iu\mu_J-u^2\delta^2/2}-1)-iu\lambda kT\big)$.}
+\end{frame}
+
+\begin{frame}{Smile shapes and smile dynamics}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{tikzpicture}[x=1.0cm,y=1.0cm]
+        \draw[->] (-2.6,0) -- (2.8,0) node[right] {\scriptsize $\ln(K/F)$};
+        \draw[->] (0,0) -- (0,3.4) node[above] {\scriptsize $\sigma_{\text{imp}}$};
+        \draw[gray, thick] (-2.5,1.2) -- (2.5,1.2) node[right, font=\scriptsize] {BS};
+        \draw[warn, thick] plot[smooth] coordinates {(-2.5,3.1) (-1.2,2.0) (0,1.45) (1.2,1.25) (2.5,1.35)};
+        \draw[accent, thick] plot[smooth] coordinates {(-2.5,2.1) (-1.2,1.75) (0,1.55) (1.2,1.45) (2.5,1.5)};
+        \node[warn, font=\scriptsize, anchor=west] at (-0.9,2.9) {short $T$ (jumps steepen)};
+        \node[accent, font=\scriptsize] at (1.4,1.95) {long $T$ (SV)};
+      \end{tikzpicture}
+      \par{\scriptsize Schematic shapes, not data.}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \item Diffusive SV: skew at short $T$ is finite; jumps make short-dated skew steep.
+        \item \textbf{Sticky strike} vs \textbf{sticky delta}: does the smile stay fixed in $K$ or move with $S$ as spot moves?
+        \item Local vol predicts that when $S$ falls, the smile shifts the ``wrong'' way relative to typical market behaviour (Hagan et al.\ 2002): hedges from LV are biased.
+        \item SV produces a forward smile that does not flatten out; LV's forward smile flattens.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Calibration and model risk}
+  \begin{itemize}
+    \item Objective: $\min_\vartheta\sum_iw_i\big(\sigma_{\text{model}}(K_i,T_i;\vartheta)-\sigma_{\text{mkt},i}\big)^2$ (vol errors), or price errors weighted by $1/\text{vega}^2$ (approximately the same).
+    \item Heston: 5 parameters, non-convex, flat directions ($\kappa$ vs $\xi$ trade off); multi-start or global search, then a local optimiser; report RMSE in vol points.
+    \item Constraints: $\kappa,\theta,\xi,v_0>0$, $|\rho|<1$; Feller often violated by market fits --- accept it and simulate carefully.
+    \item \textbf{Model risk experiment}: calibrate LV (Dupire) and SV (Heston) to the \emph{same} vanillas; price a barrier (e.g.\ down-and-out call) in both. The difference is a model-risk number, not a numerical error.
+    \item Local-stochastic vol (Bergomi ch.\ 12) mixes both: SV dynamics with a leverage function that refits vanillas exactly.
+  \end{itemize}
+  \pitfall{A barrier price that matches vanillas in two models but differs by much is telling you the vanillas do not determine it --- quote with a reserve, not a point.}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Dupire on raw, noisy prices: $\partial_{KK}C\approx0$ in the wings $\Rightarrow$ exploding or negative local variance.
+    \item Heston CF in the original Heston form: complex-log branch jumps for long $T$ $\Rightarrow$ wrong prices with no error message. Use the little-trap form.
+    \item Fourier integrals truncated too early or with an integrand singular at $u=0$ (start at a small positive $u$).
+    \item Naive Euler for $v$: negative variance, NaNs, or biased prices from absorbing at zero incorrectly.
+    \item Merton: forgetting the compensator $-\lambda k$ (prices then violate put--call parity with the forward).
+    \item Identifiability: $\lambda$, $\mu_J$, $\delta$ trade off with $\sigma$; fix one or use several maturities.
+    \item Calibrating in price space with equal weights: deep ITM options dominate.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Labs/lab-15-local-stoch-vol-jumps/} --- Python + C++.
+  \begin{itemize}
+    \item Calibrate Heston and Bates by Fourier pricing to one SPX smile snapshot (Hilpisch ``Model Calibration'').
+    \item Extract a Dupire surface.
+    \item Simulate Heston in C++ (full-truncation Euler; QE if Andersen 2008 is added) and price a barrier under LV vs SV with the same vanillas.
+    \item \textbf{Data:} SPX/SPY option-chain snapshot (Cboe delayed quotes or \texttt{yfinance}); rates from Class 12. No free historical option database was verified.
+  \end{itemize}
+  \textbf{Measurable output:} calibration RMSE in vol points; Fourier vs MC agreement within 2 SE; LV-vs-SV barrier price difference reported as a model-risk number.}
+\end{frame}
+
+\begin{frame}{Readings}
+  \begin{itemize}
+    \reading{Gatheral, \emph{The Volatility Surface}, ch.\ 1--3, ch.\ 5 (Adding Jumps), ch.\ 11 (Volatility Derivatives)}{main}
+    \reading{Bergomi, \emph{Stochastic Volatility Modeling}, ch.\ 2 (Local volatility), ch.\ 4--8, ch.\ 12 (LSV)}{main}
+    \reading{Derman--Miller--Park, ch.\ 14--17 (LV), ch.\ 19--21 (SV), ch.\ 22--23 (jumps)}{support}
+    \reading{Shreve II, ch.\ 11 (Jump Processes; 11.7); Klebaner, ch.\ 9; Arguin, 10.9}{theory}
+    \reading{Hull (9th Global), ch.\ 20 and 27.1--27.3}{practice}
+    \reading{Hilpisch, ``Fourier-Based Option Pricing'', ``Model Calibration'', ``General Model Framework''}{code}
+    \reading{Haugh, IEOR E4707 note ``Local/Stochastic Vol/Jumps''}{free}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Redo the Dupire derivation with $r\neq0$, $q\neq0$: where do the extra terms come from?
+    \item What does the implied-variance Dupire formula reduce to when the smile is flat in $y$?
+    \item Which Heston parameter would you change to steepen the 1-month skew without moving the 2-year level?
+    \item Compute the Heston variance-swap strike for $v_0=0.04$, $\theta=0.06$, $\kappa=2$, $T=1$.
+    \item Why does $P_1$ use $\varphi(u-i)/\varphi(-i)$?
+    \item Show that without the compensator, $\mathbb E[S_T]\neq S_0e^{(r-q)T}$ in Merton's model.
+    \item Why can two models with identical vanilla prices give different barrier prices?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item Dupire: $\sigma_{\text{loc}}^2=\big(\partial_TC+(r-q)K\partial_KC+qC\big)/\big(\tfrac12K^2\partial_{KK}C\big)$ --- exact fit, questionable dynamics.
+    \item Heston: CIR variance, correlation gives skew; closed-form CF (little trap) $\Rightarrow$ Fourier prices; full-truncation or QE simulation.
+    \item Merton: Poisson mixture of BS prices; Bates = Heston + jumps; jumps drive short-dated skew.
+    \item Variance swaps: $\theta+(v_0-\theta)(1-e^{-\kappa T})/(\kappa T)$ in Heston; a log-contract strip model-free.
+    \item Same vanillas, different exotics: model risk must be measured and reported.
+  \end{itemize}
+\end{frame}
+
+\end{document}

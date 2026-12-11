@@ -1,0 +1,311 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 14 --- Short-Rate, HJM and LMM Models; Caps, Swaptions and Vega Buckets}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous:} Class 12 (today's curve), Class 13 (estimation, Hull--White $\theta(t)$), Class 10 (forward measures).
+    \item \textbf{This class:} price interest-rate options. Market models (Black/Bachelier for caplets and swaptions), Hull--White (analytic bonds, trinomial tree), the HJM drift condition, the LIBOR/forward market model (LMM), calibration and vega buckets.
+    \item \textbf{Next:} Class 15 --- local and stochastic volatility, jumps (back to equity/FX smiles).
+    \item \textbf{Model courses:} Columbia IEOR E4724 (Capriotti), ``IR derivatives, HJM, short-rate models with practical calibration''; MIT 18.S096 (Fall 2013) session 24 on HJM; NYU FRE-GY 7851 \emph{Interest Rate Derivatives}.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Derive Black's caplet and swaption formulas from the forward and annuity measures; state the Bachelier versions.
+    \item Price zero-coupon bonds and bond options in Hull--White; build the Hull--White trinomial tree.
+    \item Derive the HJM no-arbitrage drift condition and recover Hull--White as a special case.
+    \item Write the LMM dynamics under the terminal and spot measures and simulate them with a predictor--corrector.
+    \item Calibrate to caplets and swaptions (Rebonato's approximation) and compute vega buckets.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Map of the models}
+  \centering
+  \begin{tikzpicture}[box/.style={draw=accent, thick, rounded corners, align=center, font=\footnotesize, text width=3.4cm, minimum height=1.0cm}, lab/.style={font=\scriptsize, align=center}]
+    \node[box] (mkt) at (0,0) {Market models\\ Black, Bachelier\\ per option};
+    \node[box] (sr) at (4.8,0) {Short-rate models\\ Vasicek, CIR, Hull--White};
+    \node[box] (hjm) at (9.6,0) {HJM\\ whole forward curve $f(t,T)$};
+    \node[box] (num) at (4.8,-2.3) {Numerics\\ trees, PDE, Monte Carlo};
+    \node[box] (lmm) at (9.6,-2.3) {LMM / swap market model\\ discrete forwards $L_i(t)$};
+    \draw[-{Latex}, thick] (sr) -- node[above, lab] {special\\ case} (hjm);
+    \draw[-{Latex}, thick] (hjm) -- node[right, lab] {discretise $T$} (lmm);
+    \draw[-{Latex}, thick] (sr) -- (num);
+    \draw[-{Latex}, thick] (lmm) -- (num);
+    \draw[-{Latex}, thick] (lmm.south) -- ++(0,-0.45) -| node[pos=0.25, below, lab] {LMM caplets reproduce Black's formula} (mkt.south);
+  \end{tikzpicture}
+  \par\medskip
+  \keyidea{Market models quote prices; term-structure models make the quotes mutually consistent, so exotics (Bermudans, callables) can be priced and hedged against them.}
+\end{frame}
+
+\begin{frame}{Black's caplet formula via the forward measure}
+  Caplet on the forward rate $L(t)=L(t;T_{i-1},T_i)$, accrual $\tau$, paying $\tau(L(T_{i-1})-K)^+$ at $T_i$.
+  \begin{enumerate}
+    \item $L(t)=\frac1\tau\big(P(t,T_{i-1})/P(t,T_i)-1\big)$ is a traded-asset ratio with numeraire $P(t,T_i)$ $\Rightarrow$ a martingale under $\mathbb Q^{T_i}$ (Class 10).
+    \item Pricing: $V_0=P(0,T_i)\,\mathbb E^{T_i}\big[\tau(L(T_{i-1})-K)^+\big]$.
+    \item Assume $dL=\sigma L\,dW^{T_i}$ (lognormal): the expectation is a Black--Scholes call with zero rate:
+      \[
+        \text{Cpl}=\tau P(0,T_i)\big[L_0N(d_1)-KN(d_2)\big],\quad d_{1,2}=\frac{\ln(L_0/K)\pm\frac12\sigma^2T_{i-1}}{\sigma\sqrt{T_{i-1}}}.
+      \]
+    \item \textbf{Bachelier} (normal, $dL=\sigma_N\,dW$; needed for low or negative rates):
+      \[
+        \text{Cpl}=\tau P(0,T_i)\big[(L_0-K)N(d)+\sigma_N\sqrt{T_{i-1}}\,n(d)\big],\quad d=\frac{L_0-K}{\sigma_N\sqrt{T_{i-1}}}.
+      \]
+  \end{enumerate}
+  {\small Backward-looking compounded SOFR caplets: the rate fixes over $[T_{i-1},T_i]$, so the option window extends to $T_i$ (Lyashenko--Mercurio 2019).}
+\end{frame}
+
+\begin{frame}{Swaptions via the annuity measure}
+  \begin{itemize}
+    \item Swap $T_0\to T_n$, annuity $A(t)=\sum_{i=1}^n\tau_iP(t,T_i)$, forward swap rate (single curve)
+      \[
+        S(t)=\frac{P(t,T_0)-P(t,T_n)}{A(t)} .
+      \]
+    \item $S$ is a ratio of a traded portfolio to the numeraire $A$ $\Rightarrow$ martingale under the annuity measure $\mathbb Q^A$.
+    \item Payer swaption payoff at $T_0$: $A(T_0)\,(S(T_0)-K)^+$. Pricing with numeraire $A$:
+      \[
+        V_0=A(0)\,\mathbb E^A\big[(S(T_0)-K)^+\big]=A(0)\big[S_0N(d_1)-KN(d_2)\big]\quad\text{(lognormal $S$)}.
+      \]
+    \item Caplets (each a single forward) and swaptions (a basket of forwards) are priced under \emph{different} measures: lognormal forwards and lognormal swap rates cannot both hold exactly --- the LMM must approximate swaption vols.
+    \item Multi-curve: replace $P(t,T_0)-P(t,T_n)$ by the PV of the projected floating leg; the annuity uses the OIS curve.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Hull--White: bonds and bond options}
+  $dr=(\theta(t)-ar)\,dt+\sigma\,dW$ under $\mathbb Q$, $\theta(t)$ fitted to today's curve (Class 13).
+  \begin{itemize}
+    \item Affine bond price: $P(t,T)=A(t,T)\,e^{-B(t,T)r(t)}$, $\quad B(t,T)=\dfrac{1-e^{-a(T-t)}}{a}$, with $A$ fixed by $P(0,\cdot)$.
+    \item European call (expiry $T$) on a zero-coupon bond maturing at $s>T$, strike $K$ (Hull ch.\ 31):
+      \[
+        c=P(0,s)N(h)-KP(0,T)N(h-\sigma_P),\qquad h=\frac1{\sigma_P}\ln\frac{P(0,s)}{P(0,T)K}+\frac{\sigma_P}2,
+      \]
+      \[
+        \sigma_P=\frac\sigma a\big(1-e^{-a(s-T)}\big)\sqrt{\frac{1-e^{-2aT}}{2a}} .
+      \]
+    \item A caplet is a put on a zero-coupon bond; a European swaption is an option on a coupon bond $=$ sum of zero-coupon bond options (Jamshidian's decomposition: find $r^\ast$ at which the coupon bond equals the strike).
+    \item One factor: all rates perfectly correlated; $a$ controls how fast vol decays along the curve.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Hull--White trinomial tree}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Stage 1}: tree for $x$, $dx=-ax\,dt+\sigma\,dW$, $x_0=0$:
+      $\Delta x=\sigma\sqrt{3\Delta t}$, node $(i,j)$ at $x=j\Delta x$.
+      Normal branching (up/mid/down to $j+1,j,j-1$):
+      \[
+        \begin{aligned}
+        p_u&=\tfrac16+\tfrac12\big(a^2j^2\Delta t^2-aj\Delta t\big),\\
+        p_m&=\tfrac23-a^2j^2\Delta t^2,\\
+        p_d&=\tfrac16+\tfrac12\big(a^2j^2\Delta t^2+aj\Delta t\big).
+        \end{aligned}
+      \]
+      Switch to downward/upward branching at $|j|>j_{\max}$, the smallest integer above $0.184/(a\Delta t)$, so probabilities stay positive.\\[3pt]
+      \textbf{Stage 2}: $r=x+\alpha_i$; choose $\alpha_i$ by forward induction on Arrow--Debreu prices so the tree reprices $P(0,(i+1)\Delta t)$ exactly.
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}[x=1.15cm,y=0.55cm, n/.style={circle, fill=accent, inner sep=1.6pt}]
+        \node[n] (a) at (0,0) {};
+        \foreach \j in {-1,0,1} \node[n] (b\j) at (1,\j) {};
+        \foreach \j in {-2,-1,0,1,2} \node[n] (c\j) at (2,\j) {};
+        \foreach \j in {-2,-1,0,1,2} \node[n] (d\j) at (3,\j) {};
+        \foreach \j in {-1,0,1} \draw[gray] (a) -- (b\j);
+        \foreach \i in {-1,0,1} { \foreach \k in {-1,0,1} { \pgfmathtruncatemacro{\t}{\i+\k} \draw[gray] (b\i) -- (c\t); } }
+        \foreach \i in {-1,0,1} { \foreach \k in {-1,0,1} { \pgfmathtruncatemacro{\t}{\i+\k} \draw[gray] (c\i) -- (d\t); } }
+        \draw[warn, thick] (c2) -- (d2); \draw[warn, thick] (c2) -- (d1); \draw[warn, thick] (c2) -- (d0);
+        \draw[warn, thick] (c-2) -- (d-2); \draw[warn, thick] (c-2) -- (d-1); \draw[warn, thick] (c-2) -- (d0);
+        \node[font=\scriptsize, warn, align=center] at (2.5,-3.4) {edge nodes branch inward\\ ($j_{\max}=2$ here)};
+        \node[font=\scriptsize] at (0,-0.6) {$(0,0)$};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{HJM: the drift condition}
+  Model the whole forward curve: $df(t,T)=\alpha(t,T)\,dt+\sigma(t,T)\cdot d\tilde W(t)$, $\;P(t,T)=e^{-\int_t^Tf(t,u)du}$, $R(t)=f(t,t)$.
+  \begin{enumerate}
+    \item Let $X(t)=-\int_t^Tf(t,u)du$. Then $dX=f(t,t)\,dt-\int_t^Tdf(t,u)\,du=\big(R-\alpha^\ast\big)dt-\sigma^\ast\cdot d\tilde W$, with $\alpha^\ast=\int_t^T\alpha(t,u)du$, $\sigma^\ast=\int_t^T\sigma(t,u)du$.
+    \item Itô: $dP=P\big(dX+\tfrac12dX\,dX\big)=P\big[(R-\alpha^\ast+\tfrac12|\sigma^\ast|^2)\,dt-\sigma^\ast\cdot d\tilde W\big]$.
+    \item Discounted bonds must be $\tilde{\mathbb P}$-martingales $\Rightarrow$ drift of $P$ is $R$ $\Rightarrow$ $\alpha^\ast(t,T)=\tfrac12|\sigma^\ast(t,T)|^2$ for all $T$.
+    \item Differentiate in $T$:
+      \[
+        \boxed{\;\alpha(t,T)=\sigma(t,T)\cdot\int_t^T\sigma(t,u)\,du\;}
+      \]
+  \end{enumerate}
+  \begin{itemize}
+    \item Under $\mathbb Q$ the drift is fixed by the volatility: \emph{only volatilities are modelled}.
+    \item Hull--White $=$ HJM with $\sigma(t,T)=\sigma e^{-a(T-t)}$ (Markovian in $r$). General $\sigma(t,T)$ gives non-Markovian $r$: simulate the curve (Glasserman 3.6).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The LIBOR / forward market model (LMM)}
+  Tenor $T_0<T_1<\dots<T_M$; forward $F_i(t)$ for $[T_{i-1},T_i]$, accrual $\tau_i$; $F_i$ is lognormal and driftless under $\mathbb Q^{T_i}$: $dF_i=\sigma_i(t)F_i\,dZ_i^{i}$, $d\langle Z_i,Z_j\rangle=\rho_{ij}dt$.
+  \begin{itemize}
+    \item Measure change between neighbours: $\dfrac{P(t,T_{i-1})}{P(t,T_i)}=1+\tau_iF_i(t)$, whose log-volatility is $\dfrac{\tau_i\sigma_iF_i}{1+\tau_iF_i}$ $\Rightarrow$ Girsanov shift.
+    \item Iterating (Brigo--Mercurio convention), under $\mathbb Q^{T_k}$:
+      \[
+        \frac{dF_i}{F_i}=
+        \begin{cases}
+          -\sigma_i\sum_{j=i+1}^{k}\dfrac{\rho_{ij}\tau_j\sigma_jF_j}{1+\tau_jF_j}\,dt+\sigma_i\,dZ_i, & i<k,\\[6pt]
+          \sigma_i\,dZ_i, & i=k,\\[2pt]
+          +\sigma_i\sum_{j=k+1}^{i}\dfrac{\rho_{ij}\tau_j\sigma_jF_j}{1+\tau_jF_j}\,dt+\sigma_i\,dZ_i, & i>k.
+        \end{cases}
+      \]
+    \item Terminal measure: $k=M$ (all drifts $\le0$). Spot-LIBOR measure (rolling bank account): $+\sigma_i\sum_{j=\beta(t)}^{i}(\cdots)$, $\beta(t)$ = index of the next reset.
+    \item Caplets on $F_i$ reprice Black exactly by construction (lab check within 2 SE).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Simulating the LMM: log-Euler with predictor--corrector}
+\begin{lstlisting}[language=Python]
+import numpy as np
+def lmm_step_terminal(F, tau, sig, rho_chol, rho, dt, rng):
+    """One step for all live forwards under the terminal measure. F, tau, sig: (M,)."""
+    Z = rho_chol @ rng.standard_normal(len(F))          # correlated shocks
+    def drift(Fv):
+        w = tau * sig * Fv / (1.0 + tau * Fv)            # tau_j sig_j F_j / (1 + tau_j F_j)
+        # mu_i = -sig_i * sum_{j>i} rho_ij w_j  (reverse cumulative sum)
+        return -sig * np.array([rho[i, i+1:] @ w[i+1:] for i in range(len(Fv))])
+    mu0 = drift(F)
+    F_pred = F * np.exp((mu0 - 0.5 * sig**2) * dt + sig * np.sqrt(dt) * Z)
+    mu = 0.5 * (mu0 + drift(F_pred))                     # corrector: average drifts
+    return F * np.exp((mu - 0.5 * sig**2) * dt + sig * np.sqrt(dt) * Z)
+\end{lstlisting}
+  \begin{itemize}\small
+    \item Log-Euler keeps $F>0$; the corrector reduces the drift-freezing bias at large steps (Jäckel ``Monte Carlo in the BGM/J framework''; Glasserman 3.7).
+    \item Discount payoffs with the terminal numeraire $P(t,T_M)$; Bermudan swaptions by Longstaff--Schwartz (Class 07) give a lower bound.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Calibration}
+  \begin{itemize}
+    \item \textbf{Caplets}: Black vol of caplet $i$ satisfies $\sigma_{\text{Black},i}^2T_{i-1}=\int_0^{T_{i-1}}\sigma_i(t)^2dt$. Piecewise-constant $\sigma_i(t)$ (e.g.\ time-homogeneous $\sigma_i(t)=\phi_i\,g(T_{i-1}-t)$) fits the caplet strip exactly.
+    \item \textbf{Swaptions} --- Rebonato's frozen-weights approximation: $S_{\alpha\beta}=\sum_iw_iF_i$ with $w_i=\tau_iP(0,T_i)/A(0)$ frozen at 0:
+      \[
+        \big(\sigma^{\text{Black}}_{\alpha\beta}\big)^2T_\alpha\approx\sum_{i,j=\alpha+1}^{\beta}\frac{w_iw_jF_i(0)F_j(0)\rho_{ij}}{S_{\alpha\beta}(0)^2}\int_0^{T_\alpha}\sigma_i(t)\sigma_j(t)\,dt .
+      \]
+    \item Correlation $\rho_{ij}$ (e.g.\ $\rho_{ij}=e^{-\beta|T_i-T_j|}$) drives swaption vs cap vol: lower correlation $\Rightarrow$ cheaper swaptions.
+    \item Hull--White: calibrate $(a,\sigma)$ or $\sigma(t)$ to a co-terminal swaption strip (the hedge instruments of a Bermudan).
+    \item Measure the fit as RMSE in bp of \emph{normal} vol.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Vega buckets}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item Vega bucket $(e,t)$ $=$ change in price when the market vol for expiry $e$, tenor $t$ moves by 1 bp (normal) or 1\% (Black), \emph{with recalibration}.
+        \item Bump-and-recalibrate: one recalibration per bucket; AAD through calibration uses the implicit function theorem (Class 08):
+          \[
+            \frac{\partial V}{\partial\boldsymbol\sigma^{\text{mkt}}}=\frac{\partial V}{\partial\boldsymbol\theta}\Big(\frac{\partial\mathbf c}{\partial\boldsymbol\theta}\Big)^{-1}.
+          \]
+        \item A Bermudan calibrated to the co-terminal strip loads on the co-terminal diagonal.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.55cm,y=0.55cm]
+        \foreach \e in {0,...,5} { \foreach \t in {0,...,5} {
+          \pgfmathsetmacro{\s}{(\e+\t==5) ? 70 : ((\e+\t==4 || \e+\t==6) ? 25 : 5)}
+          \fill[accent!\s] (\t,5-\e) rectangle ++(1,1);
+          \draw[white] (\t,5-\e) rectangle ++(1,1);
+        } }
+        \foreach \l [count=\i from 0] in {1y,2y,3y,4y,5y,6y} { \node[font=\tiny, left] at (0,5.5-\i) {\l}; \node[font=\tiny, below] at (\i+0.5,0) {\l}; }
+        \node[font=\scriptsize, rotate=90] at (-1.4,3) {expiry};
+        \node[font=\scriptsize] at (3,-1.2) {swap tenor};
+      \end{tikzpicture}
+      \par{\scriptsize Schematic: a 7y-final Bermudan, mass on the co-terminal anti-diagonal.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Code: Black and Bachelier caplets, HW bond check}
+\begin{lstlisting}[language=Python]
+import numpy as np
+from scipy.stats import norm
+def black_caplet(F, K, T, vol, tau, P_pay):
+    s = vol * np.sqrt(T); d1 = (np.log(F / K) + 0.5 * s * s) / s
+    return tau * P_pay * (F * norm.cdf(d1) - K * norm.cdf(d1 - s))
+def bachelier_caplet(F, K, T, nvol, tau, P_pay):
+    s = nvol * np.sqrt(T); d = (F - K) / s
+    return tau * P_pay * ((F - K) * norm.cdf(d) + s * norm.pdf(d))
+def hw_B(a, t, T):
+    return (1.0 - np.exp(-a * (T - t))) / a
+def hw_zcb_call(P0T, P0s, K, a, sigma, T, s):
+    sP = sigma / a * (1 - np.exp(-a * (s - T))) * np.sqrt((1 - np.exp(-2 * a * T)) / (2 * a))
+    h = np.log(P0s / (P0T * K)) / sP + 0.5 * sP
+    return P0s * norm.cdf(h) - K * P0T * norm.cdf(h - sP)
+\end{lstlisting}
+  {\small Lab: tree prices of zero-coupon bonds must match $P(0,T)$ to $10^{-8}$; tree bond options must converge to \texttt{hw\_zcb\_call}.}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Lognormal vols with low or negative rates: use Bachelier (normal) or shifted lognormal, and state which vol a quote is.
+    \item Discounting a caplet at $P(0,T_{i-1})$ instead of the payment date $P(0,T_i)$.
+    \item LMM drift sign and index errors: test that caplets reprice Black under \emph{every} measure you implement.
+    \item Frozen drift over long steps: bias; use predictor--corrector or small steps at early dates.
+    \item Hull--White mean reversion $a$ is poorly identified from caps alone; it controls the Bermudan's switch value --- calibrate to swaptions.
+    \item Vega buckets without recalibration measure model-parameter risk, not market-quote risk.
+    \item Single-curve swaption formulas in a multi-curve world.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Labs/lab-14-short-rate-hjm-lmm/} --- C++.
+  \begin{itemize}
+    \item A Hull--White trinomial tree (Pelsser 5.3) on the Class 12 curve, calibrated to a co-terminal swaption strip.
+    \item An LMM Monte Carlo (predictor--corrector) pricing caps and a Bermudan swaption by LSM.
+    \item Vega buckets by AAD (Class 08).
+    \item \textbf{Data:} Class 12 curve; textbook vol grids (Pelsser ch.\ 10, Jäckel ``Calibration to European swaptions'') --- no free vol source found.
+  \end{itemize}
+  \textbf{Measurable output:} HW tree ZCB prices match the analytic formula to $10^{-8}$; calibration RMSE in bp of normal vol; LMM caplets reprice Black within 2 SE; a Bermudan price lower bound (LSM); a vega-bucket heat map (expiry $\times$ tenor).}
+\end{frame}
+
+\begin{frame}{Readings}
+  \begin{itemize}
+    \reading{Shreve II, ch.\ 10 (10.3 HJM, 10.4 Forward LIBOR Model)}{theory}
+    \reading{Hull (9th Global), ch.\ 29 (Standard market models), ch.\ 31 (Models of the short rate), ch.\ 32 (HJM, LMM, and multiple zero curves)}{main}
+    \reading{Pelsser, ch.\ 4, ch.\ 5 (5.3 trinomial tree), ch.\ 8 (LIBOR and Swap Market Models), ch.\ 9, ch.\ 11}{main}
+    \reading{Glasserman, 3.3, 3.4, 3.6--3.7 (forward rate models)}{simulation}
+    \reading{J\"ackel, ``Monte Carlo in the BGM/J framework''}{simulation}
+    \reading{Jarrow, ch.\ 14--15; Henrard, ch.\ 7, App.\ A; Nawalkha et al., ch.\ 8}{support}
+    \reading{Baxter--Rennie, ch.\ 5; Schl\"ogl, ch.\ 8 (HJM in C++); Carreira--Brostowicz, ch.\ 7}{support}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Why is $L(t;T_{i-1},T_i)$ a martingale under $\mathbb Q^{T_i}$ but not under $\mathbb Q^{T_{i-1}}$?
+    \item Show that a caplet equals $(1+\tau K)$ puts on $P(T_{i-1},T_i)$ with strike $1/(1+\tau K)$.
+    \item Derive the HJM drift for $\sigma(t,T)=\sigma e^{-a(T-t)}$ and integrate it to get $f(t,T)$.
+    \item Check that the trinomial probabilities match the mean and variance of $\Delta x$ to first order.
+    \item Derive the LMM drift of $F_i$ under $\mathbb Q^{T_{i+1}}$ from the ratio $P(t,T_i)/P(t,T_{i+1})$.
+    \item Why can lognormal caplet and lognormal swaption models not both be exact?
+    \item What is the difference between a vega bucket with and without recalibration?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item Forward measure $\Rightarrow$ Black caplets; annuity measure $\Rightarrow$ Black swaptions; Bachelier for normal vols.
+    \item Hull--White: affine bonds, closed-form bond options, trinomial tree with Arrow--Debreu fitting.
+    \item HJM: $\alpha(t,T)=\sigma(t,T)\cdot\int_t^T\sigma(t,u)du$ --- under $\mathbb Q$ only volatilities are free.
+    \item LMM: driftless forwards under their own measure; drifts from successive Girsanov shifts; predictor--corrector simulation.
+    \item Calibration (caplets exactly, swaptions via Rebonato) and vega buckets with recalibration.
+  \end{itemize}
+\end{frame}
+
+\end{document}

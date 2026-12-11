@@ -1,0 +1,414 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 03 --- Brownian Motion and Path Construction}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\newcommand{\F}{\mathcal{F}}
+% Fixed pseudo-paths (80 steps on [0,1], generated once with numpy seeds 13, 29, 17)
+\newcommand{\pathA}{(0,0.00) (1,0.20) (2,-0.14) (3,-0.03) (4,-0.03) (5,0.12) (6,0.17) (7,0.37) (8,0.37) (9,0.32) (10,0.38) (11,0.43) (12,0.39) (13,0.36) (14,0.44) (15,0.52) (16,0.47) (17,0.42) (18,0.22) (19,0.41) (20,0.38) (21,0.53) (22,0.58) (23,0.80) (24,0.97) (25,1.01) (26,1.17) (27,1.07) (28,1.21) (29,1.04) (30,1.08) (31,1.20) (32,1.22) (33,1.18) (34,1.09) (35,1.05) (36,1.17) (37,1.27) (38,1.24) (39,1.10) (40,1.18) (41,1.02) (42,0.96) (43,0.87) (44,0.96) (45,0.98) (46,1.03) (47,1.07) (48,0.99) (49,1.05) (50,1.21) (51,1.20) (52,1.27) (53,1.26) (54,1.37) (55,1.45) (56,1.55) (57,1.59) (58,1.77) (59,1.73) (60,1.69) (61,1.63) (62,1.69) (63,1.62) (64,1.55) (65,1.63) (66,1.76) (67,1.83) (68,1.53) (69,1.42) (70,1.30) (71,1.17) (72,1.12) (73,1.32) (74,1.29) (75,1.21) (76,1.29) (77,1.29) (78,1.31) (79,1.23) (80,1.23)}
+\newcommand{\pathAtail}{(25,1.01) (26,1.17) (27,1.07) (28,1.21) (29,1.04) (30,1.08) (31,1.20) (32,1.22) (33,1.18) (34,1.09) (35,1.05) (36,1.17) (37,1.27) (38,1.24) (39,1.10) (40,1.18) (41,1.02) (42,0.96) (43,0.87) (44,0.96) (45,0.98) (46,1.03) (47,1.07) (48,0.99) (49,1.05) (50,1.21) (51,1.20) (52,1.27) (53,1.26) (54,1.37) (55,1.45) (56,1.55) (57,1.59) (58,1.77) (59,1.73) (60,1.69) (61,1.63) (62,1.69) (63,1.62) (64,1.55) (65,1.63) (66,1.76) (67,1.83) (68,1.53) (69,1.42) (70,1.30) (71,1.17) (72,1.12) (73,1.32) (74,1.29) (75,1.21) (76,1.29) (77,1.29) (78,1.31) (79,1.23) (80,1.23)}
+\newcommand{\pathB}{(0,0.00) (1,-0.04) (2,-0.04) (3,-0.06) (4,-0.08) (5,-0.07) (6,-0.09) (7,-0.06) (8,-0.07) (9,-0.00) (10,-0.08) (11,-0.12) (12,-0.21) (13,-0.40) (14,-0.65) (15,-0.64) (16,-0.73) (17,-0.82) (18,-0.88) (19,-0.84) (20,-0.77) (21,-0.70) (22,-0.59) (23,-0.26) (24,-0.23) (25,-0.21) (26,-0.45) (27,-0.64) (28,-0.40) (29,-0.09) (30,-0.04) (31,-0.05) (32,0.01) (33,-0.21) (34,-0.27) (35,-0.32) (36,-0.12) (37,-0.24) (38,-0.20) (39,-0.11) (40,0.01) (41,-0.04) (42,-0.12) (43,-0.36) (44,-0.23) (45,-0.10) (46,-0.16) (47,-0.13) (48,-0.29) (49,-0.31) (50,-0.23) (51,-0.28) (52,-0.28) (53,-0.15) (54,-0.08) (55,-0.15) (56,0.03) (57,0.23) (58,0.34) (59,0.40) (60,0.48) (61,0.58) (62,0.44) (63,0.56) (64,0.47) (65,0.49) (66,0.48) (67,0.53) (68,0.73) (69,0.79) (70,0.78) (71,0.85) (72,0.86) (73,0.68) (74,0.48) (75,0.42) (76,0.64) (77,0.61) (78,0.68) (79,0.82) (80,0.68)}
+\newcommand{\pathC}{(0,0.00) (1,0.12) (2,0.16) (3,0.10) (4,-0.04) (5,-0.25) (6,-0.25) (7,-0.34) (8,-0.44) (9,-0.46) (10,-0.47) (11,-0.72) (12,-0.62) (13,-0.85) (14,-0.64) (15,-0.57) (16,-0.63) (17,-0.48) (18,-0.47) (19,-0.40) (20,-0.38) (21,-0.26) (22,-0.14) (23,-0.24) (24,-0.31) (25,-0.27) (26,-0.30) (27,-0.55) (28,-0.33) (29,-0.57) (30,-0.80) (31,-0.94) (32,-0.88) (33,-0.68) (34,-0.71) (35,-0.75) (36,-0.73) (37,-0.77) (38,-0.76) (39,-0.89) (40,-0.84) (41,-0.80) (42,-1.07) (43,-1.08) (44,-1.06) (45,-1.00) (46,-1.09) (47,-1.24) (48,-1.35) (49,-1.29) (50,-1.38) (51,-1.47) (52,-1.34) (53,-1.43) (54,-1.53) (55,-1.54) (56,-1.52) (57,-1.40) (58,-1.50) (59,-1.67) (60,-1.69) (61,-1.61) (62,-1.78) (63,-1.83) (64,-1.80) (65,-1.77) (66,-1.77) (67,-1.79) (68,-1.88) (69,-1.99) (70,-1.86) (71,-1.98) (72,-1.85) (73,-1.99) (74,-1.67) (75,-1.86) (76,-1.68) (77,-1.78) (78,-1.80) (79,-1.80) (80,-1.88)}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous (Class 02):} filtrations, conditional expectation, martingales, change of
+      measure; implied rates from parity.
+    \item \textbf{This class:} Brownian motion (BM) as the limit of scaled random walks; its
+      Gaussian structure; quadratic variation; Markov property; first passage and the reflection
+      principle; the Brownian bridge; three ways to build discrete paths.
+    \item \textbf{Next (Class 04):} the It\^o integral against $\mathrm{d}W$ and the
+      It\^o--Doeblin formula --- both rest on $[W,W](T)=T$ from today.
+    \item \textbf{Model course:} Haugh IEOR E4707 T2 (stochastic calculus) and E4706 block 5;
+      NYU Courant (Goodman) Brownian-motion module; GL 3.1 for path construction.
+    \item \textbf{Theory spine:} Shreve II ch.\ 3 (3.1--3.7) and 4.7 (Brownian Bridge).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Derive BM as the limit of the scaled symmetric random walk.
+    \item State the definition of BM and its Gaussian-process characterisation ($\operatorname{Cov}=\min(s,t)$).
+    \item Prove $[W,W](T)=T$ and explain why paths have infinite first variation.
+    \item Use the Markov property and the exponential martingale.
+    \item Derive the first-passage distribution via the reflection principle.
+    \item Write the Brownian bridge law and fill in a path by bisection.
+    \item Build discrete paths by increments (Cholesky), bridge and PCA, and say why the choice
+      matters for quasi-Monte Carlo.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{From coin tosses to Brownian motion (Shreve II, 3.2)}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \small
+      $X_j=\pm1$ i.i.d.\ fair; $M_k=\sum_{j\le k}X_j$.
+      \begin{itemize}
+        \item Independent increments; $\mathbb{E}M_k=0$, $\operatorname{Var}M_k=k$.
+        \item Martingale; quadratic variation $[M,M]_k=\sum_{j\le k}(M_j-M_{j-1})^2=k$.
+        \item \textbf{Scaled walk:} $W^{(n)}(t)=\tfrac{1}{\sqrt n}M_{nt}$ for $nt\in\mathbb{Z}$,
+          linear in between.
+        \item \textbf{Theorem 3.2.1:} $W^{(n)}(t)\Rightarrow\mathcal{N}(0,t)$ (CLT; proved via
+          the m.g.f.\ $\cosh(u/\sqrt n)^{nt}\to e^{u^2t/2}$).
+        \item $[W^{(n)},W^{(n)}](t)=t$ exactly, for every path.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.32cm,y=0.42cm]
+        \draw[-Latex] (0,0) -- (17,0) node[right,font=\scriptsize] {$k$};
+        \draw[-Latex] (0,-2.5) -- (0,4.5) node[above,font=\scriptsize] {$M_k$};
+        \draw[accent,thick] (0,0) -- (1,1) -- (2,0) -- (3,-1) -- (4,0) -- (5,1) -- (6,2) -- (7,1)
+          -- (8,2) -- (9,1) -- (10,0) -- (11,1) -- (12,2) -- (13,3) -- (14,2) -- (15,3) -- (16,4);
+        \foreach \k in {4,8,12,16} \draw (\k,0.12) -- (\k,-0.12) node[below,font=\tiny] {\k};
+      \end{tikzpicture}\\[3pt]
+      {\scriptsize Tosses HTTHHHTHTTHHHTHH.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Definition and three sample paths}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{block}{Definition (Shreve II, 3.3.1)}
+        $W$ is a BM if $W(0)=0$, $t\mapsto W(t)$ is continuous, and for
+        $0=t_0<\dots<t_m$ the increments $W(t_{j+1})-W(t_j)$ are independent and
+        $\mathcal{N}(0,t_{j+1}-t_j)$.
+      \end{block}
+      \begin{itemize}
+        \item Equivalent: continuous Gaussian process, mean 0,
+          $\mathbb{E}[W(s)W(t)]=s\wedge t$.
+        \item Filtration $\F(t)$: $W(t)$ is $\F(t)$-measurable and $W(u)-W(t)$ is independent
+          of $\F(t)$ for $u>t$.
+        \item \textbf{Theorem 3.3.4:} BM is a martingale.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.075cm,y=0.85cm]
+        \draw[-Latex] (0,0) -- (86,0) node[right,font=\scriptsize] {$t$};
+        \draw[-Latex] (0,-2.2) -- (0,2.2);
+        \draw (80,0.08) -- (80,-0.08) node[below,font=\tiny] {$1$};
+        \draw[accent,thin] plot coordinates {\pathA};
+        \draw[ok,thin] plot coordinates {\pathB};
+        \draw[warn,thin] plot coordinates {\pathC};
+        \draw[gray,dashed] plot[domain=0:80,samples=40] (\x,{sqrt(\x/80)*1.96});
+        \draw[gray,dashed] plot[domain=0:80,samples=40] (\x,{-sqrt(\x/80)*1.96});
+      \end{tikzpicture}\\
+      {\scriptsize Three fixed pseudo-paths; dashed: $\pm1.96\sqrt t$.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Quadratic variation: $[W,W](T)=T$ (Shreve II, Theorem 3.4.3)}
+  \small
+  Partition $\Pi=\{0=t_0<\dots<t_n=T\}$, $\|\Pi\|=\max_j(t_{j+1}-t_j)$,
+  $Q_\Pi=\sum_j\bigl(W(t_{j+1})-W(t_j)\bigr)^2$. Write $D_j=W(t_{j+1})-W(t_j)$, $\delta_j=t_{j+1}-t_j$.
+  \begin{enumerate}
+    \item $\mathbb{E}D_j^2=\delta_j\ \Rightarrow\ \mathbb{E}Q_\Pi=\sum_j\delta_j=T$.
+    \item $\mathbb{E}D_j^4=3\delta_j^2\ \Rightarrow\ \operatorname{Var}(D_j^2)=3\delta_j^2-\delta_j^2=2\delta_j^2$.
+    \item Independence of increments:
+      $\operatorname{Var}Q_\Pi=\sum_j2\delta_j^2\le 2\|\Pi\|\,T\ \xrightarrow[\|\Pi\|\to0]{}\ 0$.
+  \end{enumerate}
+  Hence $Q_\Pi\to T$ in $L^2$ (and a.s.\ along a subsequence). Path by path, BM accumulates
+  quadratic variation at rate one per unit time.
+  \keyidea{Shorthand used all course: $\mathrm{d}W\,\mathrm{d}W=\mathrm{d}t$,\quad
+  $\mathrm{d}W\,\mathrm{d}t=0$,\quad $\mathrm{d}t\,\mathrm{d}t=0$.\quad
+  The first is not ``small squared is negligible'' --- it is the whole of It\^o calculus.}
+\end{frame}
+
+\begin{frame}{Consequences of nonzero quadratic variation}
+  \begin{itemize}
+    \item \textbf{Infinite first variation.} For continuous $f$,
+      $Q_\Pi\le\max_j|D_j|\cdot\sum_j|D_j|$. Continuity gives $\max_j|D_j|\to0$; if the first
+      variation $\sum_j|D_j|$ stayed bounded, $Q_\Pi\to0$, contradicting $[W,W](T)=T>0$.
+    \item So $\int_0^T h\,\mathrm{d}W$ cannot be a Riemann--Stieltjes integral path by path
+      $\Rightarrow$ It\^o's construction (Class 04).
+    \item Paths are nowhere differentiable (statement; Steele ch.\ 5, Karatzas--Shreve ch.\ 2).
+    \item \textbf{Volatility from data} (Shreve II, 3.4.3): for GBM
+      $S(t)=S(0)e^{\sigma W(t)+(\alpha-\sigma^2/2)t}$,
+      \[
+        \frac{1}{T_2-T_1}\sum_j\Bigl(\ln\frac{S(t_{j+1})}{S(t_j)}\Bigr)^2\ \longrightarrow\ \sigma^2,
+      \]
+      the drift does not matter in the limit --- the foundation of realised variance.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Markov property and the exponential martingale}
+  \begin{block}{Theorem (Shreve II, 3.5.1)}
+    For Borel $f$ and $0\le s\le t$: $\mathbb{E}[f(W(t))\mid\F(s)]=g(W(s))$, where
+    \[
+      g(x)=\mathbb{E}f\bigl(x+W(t)-W(s)\bigr)=\int_{\mathbb{R}}f(y)\,p(t-s,x,y)\,\mathrm{d}y,\qquad
+      p(\tau,x,y)=\frac{e^{-(y-x)^2/(2\tau)}}{\sqrt{2\pi\tau}} .
+    \]
+  \end{block}
+  \small Proof: $W(t)=W(s)+(W(t)-W(s))$, first term $\F(s)$-measurable, second independent;
+  apply the independence lemma (Class 02).
+  \begin{block}{Exponential martingale (Shreve II, Theorem 3.6.1)}
+    $Z(t)=\exp\bigl(\sigma W(t)-\tfrac12\sigma^2t\bigr)$ is a martingale:
+    $\mathbb{E}[Z(t)\mid\F(s)]=Z(s)\,\mathbb{E}\,e^{\sigma(W(t)-W(s))-\sigma^2(t-s)/2}=Z(s)$
+    since $\mathbb{E}e^{\sigma N(0,\tau)}=e^{\sigma^2\tau/2}$.
+  \end{block}
+\end{frame}
+
+\begin{frame}{First passage times (Shreve II, 3.6)}
+  \small
+  $\tau_m=\min\{t\ge0:W(t)=m\}$, $m>0$. Stop the exponential martingale at $t\wedge\tau_m$:
+  \[
+    1=Z(0)=\mathbb{E}\,\exp\bigl(\sigma W(t\wedge\tau_m)-\tfrac12\sigma^2(t\wedge\tau_m)\bigr).
+  \]
+  For $\sigma>0$ the integrand is bounded by $e^{\sigma m}$; let $t\to\infty$ (dominated convergence):
+  on $\{\tau_m<\infty\}$ it tends to $e^{\sigma m-\sigma^2\tau_m/2}$, on $\{\tau_m=\infty\}$ to $0$. So
+  \[
+    \mathbb{E}\bigl[\mathbf{1}_{\{\tau_m<\infty\}}e^{-\sigma^2\tau_m/2}\bigr]=e^{-\sigma m}.
+  \]
+  \begin{itemize}
+    \item $\sigma\downarrow0$: $\mathbb{P}(\tau_m<\infty)=1$ --- BM hits every level.
+    \item $\alpha=\sigma^2/2$: \textbf{Laplace transform} $\mathbb{E}e^{-\alpha\tau_m}=e^{-m\sqrt{2\alpha}}$
+      (Theorem 3.6.2).
+    \item Differentiate in $\alpha$ and let $\alpha\downarrow0$:
+      $\mathbb{E}\tau_m=\lim\frac{m}{\sqrt{2\alpha}}e^{-m\sqrt{2\alpha}}=\infty$. Finite a.s., infinite mean.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Reflection principle (Shreve II, 3.7)}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \small
+      For each path that hits $m$ before $t$ and ends at $W(t)\le w$ ($w\le m$), the path reflected
+      after $\tau_m$ ends at $2m-W(t)\ge 2m-w$. Same probability (strong Markov property):
+      \[
+        \mathbb{P}(\tau_m\le t,W(t)\le w)=\mathbb{P}(W(t)\ge 2m-w).
+      \]
+      With $w=m$:
+      \[
+        \mathbb{P}(\tau_m\le t)=2\,\mathbb{P}(W(t)\ge m)=2\bigl(1-\Phi(m/\sqrt t)\bigr).
+      \]
+      Running max $M(t)$: $\mathbb{P}(M(t)\ge m)=\mathbb{P}(\tau_m\le t)$.
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.075cm,y=0.95cm]
+        \draw[-Latex] (0,0) -- (86,0) node[right,font=\scriptsize] {$t$};
+        \draw[-Latex] (0,-0.4) -- (0,2.2);
+        \draw[dashed,gray] (0,1) -- (82,1) node[right,font=\scriptsize] {$m$};
+        \draw[accent,thin] plot coordinates {\pathA};
+        \begin{scope}[y=-0.95cm,yshift=1.9cm]
+          \draw[warn,thin] plot coordinates {\pathAtail};
+        \end{scope}
+        \draw[dotted] (25,0) node[below,font=\scriptsize] {$\tau_m$} -- (25,1.01);
+        \node[accent,font=\scriptsize] at (60,2.0) {$W$};
+        \node[warn,font=\scriptsize] at (66,-0.3) {reflected};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \small
+  Joint density (Theorem 3.7.3): $f_{M(t),W(t)}(m,w)=\dfrac{2(2m-w)}{t\sqrt{2\pi t}}
+  e^{-(2m-w)^2/(2t)}$, $w\le m$, $m>0$ --- the basis of barrier-option formulas (Shreve II, ch.\ 7).
+\end{frame}
+
+\begin{frame}{The Brownian bridge (Shreve II, 4.7)}
+  \small
+  \begin{itemize}
+    \item $X(t)=W(t)-\tfrac{t}{T}W(T)$, $0\le t\le T$: Gaussian, $X(0)=X(T)=0$,
+      $\operatorname{Cov}(X(s),X(t))=s\wedge t-\tfrac{st}{T}$.
+    \item \textbf{Conditional law} (what we simulate): for $s<t<u$,
+      \[
+        W(t)\mid\{W(s)=a,\,W(u)=b\}\ \sim\ \mathcal{N}\!\Bigl(a+\frac{t-s}{u-s}(b-a),\ \frac{(t-s)(u-t)}{u-s}\Bigr).
+      \]
+      Proof: $(W(s),W(t),W(u))$ is jointly Gaussian; apply the Gaussian conditioning formula
+      $\mu_1+\Sigma_{12}\Sigma_{22}^{-1}(x_2-\mu_2)$, $\Sigma_{11}-\Sigma_{12}\Sigma_{22}^{-1}\Sigma_{21}$.
+    \item The bridge is independent of $W(T)$ --- so $W(T)$ can be drawn \emph{first}, with one
+      normal, then the interior filled in.
+    \item Bonus for barriers: given endpoints $a,b<m$ over a step of length $\Delta$,
+      $\mathbb{P}(\max>m)=\exp\bigl(-2(m-a)(m-b)/\Delta\bigr)$ (GL 6.4) --- exact correction for
+      discrete monitoring.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Bridge construction by bisection}
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \small
+      $T=1$, $2^k$ steps:
+      \begin{enumerate}
+        \item $W(1)=Z_1$.
+        \item $W(\tfrac12)=\tfrac12W(1)+\tfrac12Z_2$ \;(variance $\tfrac14$).
+        \item $W(\tfrac14)=\tfrac12W(\tfrac12)+\sqrt{\tfrac18}Z_3$,\\
+              $W(\tfrac34)=\tfrac12(W(\tfrac12)+W(1))+\sqrt{\tfrac18}Z_4$.
+        \item Continue on each sub-interval.
+      \end{enumerate}
+      The first normals fix the coarse shape; later ones add ever smaller detail.
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.075cm,y=1.3cm]
+        \draw[-Latex] (0,0) -- (86,0) node[right,font=\scriptsize] {$t$};
+        \draw[-Latex] (0,-1.1) -- (0,1.1);
+        \draw[gray!60,thin] plot coordinates {\pathB};
+        \draw[accent,dashed] (0,0) -- (80,0.68);
+        \draw[ok,dashed] (0,0) -- (40,0.01) -- (80,0.68);
+        \draw[warn,thick] (0,0) -- (20,-0.77) -- (40,0.01) -- (60,0.48) -- (80,0.68);
+        \foreach \p in {(0,0),(80,0.68)} \fill[accent] \p circle (1.6pt);
+        \fill[ok] (40,0.01) circle (1.6pt);
+        \foreach \p in {(20,-0.77),(60,0.48)} \fill[warn] \p circle (1.6pt);
+        \node[font=\tiny,accent] at (86,0.9) {level 1};
+        \node[font=\tiny,ok] at (52,-0.25) {level 2};
+        \node[font=\tiny,warn] at (20,-1.0) {level 3};
+      \end{tikzpicture}\\
+      {\scriptsize Grey: the full path; coloured: first three bridge levels.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Three path builders, one law}
+  \small
+  Grid $t_i=i\,\Delta t$, $i=1..n$; covariance $C_{ij}=t_i\wedge t_j$. Every builder is
+  $W=A\,Z$ with $Z\sim\mathcal{N}(0,I_n)$ and $AA^\top=C$ --- same distribution, different $A$:
+  \begin{center}
+  \begin{tabular}{lll}
+    \toprule
+    Builder & $A$ & Cost per path\\
+    \midrule
+    Incremental & Cholesky factor $=\sqrt{\Delta t}\times$ lower-triangular ones & $O(n)$ (cumsum)\\
+    Brownian bridge & bisection weights (previous slide) & $O(n)$\\
+    PCA & $V\Lambda^{1/2}$ from $C=V\Lambda V^\top$ & $O(n^2)$ (dense)\\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item PCA maximises the variance carried by the first $k$ normals. Continuum limit
+      (Karhunen--Lo\`eve): $W(t)=\sum_{k\ge1}\sqrt{\lambda_k}\,e_k(t)Z_k$,
+      $e_k(t)=\sqrt{2/T}\sin\bigl((k-\tfrac12)\pi t/T\bigr)$, $\lambda_k=\dfrac{T^2}{(k-\frac12)^2\pi^2}$.
+    \item Share of $\int_0^T\operatorname{Var}W(t)\,\mathrm{d}t=T^2/2$ in the first term:
+      $\lambda_1/(T^2/2)=8/\pi^2\approx0.81$.
+    \item Irrelevant for plain MC; decisive for quasi-Monte Carlo (Class 09), where early coordinates
+      are better distributed.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Python: the three builders}
+\begin{lstlisting}[language=Python]
+import numpy as np
+
+def incremental(Z, T):                       # Z: (paths, n)
+    n = Z.shape[1]; return np.cumsum(Z * np.sqrt(T / n), axis=1)
+
+def bridge(Z, T):                            # n must be a power of 2
+    p, n = Z.shape; W = np.zeros((p, n + 1)); W[:, n] = np.sqrt(T) * Z[:, 0]
+    k, h = 1, n
+    while h > 1:
+        for left in range(0, n, h):          # fill midpoints of each [left, left+h]
+            m, r = left + h // 2, left + h
+            sd = np.sqrt((h // 2) * (h - h // 2) / h * T / n)
+            W[:, m] = 0.5 * (W[:, left] + W[:, r]) + sd * Z[:, k]; k += 1
+        h //= 2
+    return W[:, 1:]
+
+def pca(Z, T):
+    n = Z.shape[1]; t = T * np.arange(1, n + 1) / n
+    lam, V = np.linalg.eigh(np.minimum.outer(t, t)); idx = lam.argsort()[::-1]
+    return Z @ (V[:, idx] * np.sqrt(lam[idx])).T
+\end{lstlisting}
+  \small Check: \texttt{np.cov(W.T)} against \texttt{np.minimum.outer(t, t)} for each builder.
+\end{frame}
+
+\begin{frame}{Discretely monitored maxima}
+  \begin{itemize}
+    \item Simulating on a grid misses excursions between grid points: the discrete maximum
+      is biased \emph{low}, so a simulated up-and-out option is priced too \emph{high}.
+    \item Two fixes:
+      \begin{itemize}
+        \item \textbf{Bridge crossing probability} per step,
+          $p_j=\exp\bigl(-2(m-W_j)(m-W_{j+1})/\Delta t\bigr)$, and multiply survival by $1-p_j$ (exact).
+        \item \textbf{Continuity correction} (Broadie--Glasserman--Kou): a discretely monitored
+          barrier $m$ behaves like a continuous one at $m\,e^{\pm\beta\sigma\sqrt{\Delta t}}$,
+          $\beta=-\zeta(\tfrac12)/\sqrt{2\pi}\approx0.5826$ (sign: shift away from the start).
+      \end{itemize}
+    \item Lab test: $\mathbb{P}(\max_{t\le T}W>a)$ from simulation vs.\ $2(1-\Phi(a/\sqrt T))$,
+      with and without correction.
+  \end{itemize}
+  \pitfall{Reporting a ``converged'' barrier price that is still dominated by monitoring bias:
+  shrinking the MC standard error does nothing for a bias of order $\sqrt{\Delta t}$.}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item $\operatorname{Var}W(t)=t$, so the standard deviation is $\sqrt t$: scaling increments by
+      $\Delta t$ instead of $\sqrt{\Delta t}$ is the most common bug.
+    \item Confusing quadratic variation (pathwise limit) with variance (an expectation): they
+      coincide for BM, not for general processes.
+    \item Using $\mathbb{E}\tau_m$ as a ``typical'' hitting time: it is infinite.
+    \item Reflecting at the wrong time: the reflection starts at $\tau_m$, a stopping time,
+      which is what makes it legal (strong Markov).
+    \item Bridge with non-dyadic grids: the variance formula uses the actual sub-interval lengths.
+    \item Comparing builders by plain-MC variance: they have the same law, so they must agree.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Folder:} \texttt{Labs/lab-03-brownian-motion-paths/}\\[2pt]
+  \textbf{Python $\to$ C++:} implement three path builders (incremental/Cholesky, Brownian bridge,
+  PCA) behind one \texttt{PathGenerator} interface and check them against theory. Data: none.
+  These builders feed straight into the QMC unit.\\[2pt]
+  \textbf{Measurable output:}
+  \begin{itemize}
+    \item empirical covariance within 1\% of $\min(s,t)$;
+    \item realised QV error falling as $n^{-1/2}$;
+    \item $\mathbb{P}(\max W>a)$ from simulation within 3 standard errors of
+      $2(1-\Phi(a/\sqrt T))$ (with a discrete-monitoring correction, GL 6.4);
+    \item plots of the variance captured by the first $k$ PCA vs.\ bridge components.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{Readings}
+  \small
+  \begin{itemize}
+    \reading{Shreve II, ch.\ 3 Brownian Motion (3.1--3.7); 4.7 Brownian Bridge}{core}
+    \reading{Arguin, ch.\ 2 Gaussian Processes; ch.\ 3 Properties of Brownian Motion}{core}
+    \reading{Glasserman, 3.1 Brownian Motion (random walk, bridge, PCA); 6.4 (barrier correction)}{simulation}
+    \reading{Klebaner ch.\ 3; Steele ch.\ 3 and ch.\ 5 (Richness of Paths)}{supporting}
+    \reading{Baxter \& Rennie, ch.\ 3}{supporting}
+    \reading{Karatzas \& Shreve, ch.\ 2}{advanced}
+    \reading{Haugh, IEOR E4707 notes ``Stochastic Calculus''}{model course}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Show that $\operatorname{Cov}(W(s),W(t))=s\wedge t$ from the increment definition.
+    \item Why does $\operatorname{Var}Q_\Pi\to0$ require independence of increments?
+    \item Prove that $W(t)^2-t$ is a martingale.
+    \item Derive $\mathbb{P}(M(t)\ge m)$ and the density of $\tau_m$.
+    \item Derive the conditional mean and variance of $W(t)$ given $W(s)$ and $W(u)$.
+    \item Why is $W(T)$ independent of the bridge $W(t)-\tfrac tTW(T)$?
+    \item The three builders give identical plain-MC prices. Why then does the choice matter?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item BM = limit of scaled random walks; Gaussian process with covariance $s\wedge t$;
+      a martingale and a Markov process.
+    \item $[W,W](T)=T$: infinite first variation, $\mathrm{d}W\,\mathrm{d}W=\mathrm{d}t$, realised
+      variance estimates $\sigma^2$.
+    \item Exponential martingale $\Rightarrow$ Laplace transform of $\tau_m$; reflection
+      $\Rightarrow\mathbb{P}(M(t)\ge m)=2\mathbb{P}(W(t)\ge m)$.
+    \item Bridge: conditional Gaussian interpolation; also the exact barrier-crossing probability.
+    \item Incremental, bridge and PCA builders share the law but distribute variance differently
+      across the normals.
+  \end{itemize}
+  \keyidea{Next class: because $\mathrm{d}W\,\mathrm{d}W=\mathrm{d}t$, the chain rule picks up a
+  second-order term --- the It\^o--Doeblin formula.}
+\end{frame}
+
+\end{document}

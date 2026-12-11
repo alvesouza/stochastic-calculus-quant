@@ -1,0 +1,420 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 05 --- SDEs, Discretisation, Feynman--Kac, PDEs and the American Free Boundary}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Et}{\widetilde{\mathbb{E}}}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous (Class 04):} It\^o integral, It\^o--Doeblin, GBM and OU solved by hand.
+    \item \textbf{This class:} stochastic differential equations (existence, uniqueness, Markov
+      property); generators and Kolmogorov equations; Feynman--Kac and the Black--Scholes--Merton
+      PDE; Euler and Milstein schemes; Crank--Nicolson; the American put as a free-boundary /
+      complementarity problem.
+    \item \textbf{Next (Class 06):} Girsanov's theorem gives the measure under which the
+      Feynman--Kac expectation is the price; then closed-form and higher-order Greeks.
+    \item \textbf{Model course:} Haugh IEOR E4707 T2--T3 and E4703 block 5 (SDE simulation);
+      NYU FRE-GY 6233 week 6 (PDE approach, Shreve II ch.\ 6) and week 9 (American option by finite
+      differences).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item State existence/uniqueness conditions for an SDE and the Markov property of its solution.
+    \item Write the generator and the backward and forward Kolmogorov equations.
+    \item Prove Feynman--Kac (plain and discounted) and derive the BSM PDE from it.
+    \item Compute the BSM call price as a Feynman--Kac expectation.
+    \item Derive Euler--Maruyama and Milstein; distinguish strong from weak order.
+    \item Discretise the BSM PDE with Crank--Nicolson and solve it with the Thomas algorithm.
+    \item Formulate the American put as a linear complementarity problem and solve it by PSOR.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Stochastic differential equations (Shreve II, 6.2)}
+  \small
+  \[
+    \dd X(u)=\beta(u,X(u))\,\dd u+\gamma(u,X(u))\,\dd W(u),\qquad X(t)=x .
+  \]
+  A (strong) solution is an adapted process with
+  $X(T)=x+\int_t^T\beta(u,X(u))\,\dd u+\int_t^T\gamma(u,X(u))\,\dd W(u)$.
+  \begin{block}{Existence and uniqueness (\O ksendal, Theorem 5.2.1)}
+    If $|\beta(t,x)|+|\gamma(t,x)|\le C(1+|x|)$ (linear growth) and
+    $|\beta(t,x)-\beta(t,y)|+|\gamma(t,x)-\gamma(t,y)|\le D|x-y|$ (Lipschitz), and
+    $\mathbb{E}X(t)^2<\infty$, there is a unique continuous solution with
+    $\mathbb{E}\int|X|^2<\infty$.
+  \end{block}
+  \begin{itemize}
+    \item GBM and OU satisfy both conditions. CIR ($\gamma=\sigma\sqrt x$) is not Lipschitz at $0$;
+      Yamada--Watanabe-type results still give uniqueness (\O ksendal, Karatzas--Shreve ch.\ 5).
+    \item \textbf{Markov property} (Shreve II, 6.3): for Borel $h$,
+      $\mathbb{E}[h(X(T))\mid\F(t)]=g(t,X(t))$ with $g(t,x)=\mathbb{E}^{t,x}h(X(T))$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Three SDEs you must know}
+  \small
+  \begin{center}
+  \begin{tabular}{lll}
+    \toprule
+    Model & SDE & Solution / law\\
+    \midrule
+    GBM & $\dd S=\alpha S\,\dd t+\sigma S\,\dd W$ & $S(t)=S(0)e^{\sigma W(t)+(\alpha-\sigma^2/2)t}$, lognormal\\
+    OU/Vasicek & $\dd R=(\alpha-\beta R)\,\dd t+\sigma\,\dd W$ & Gaussian (Class 04)\\
+    CIR & $\dd R=(\alpha-\beta R)\,\dd t+\sigma\sqrt{R}\,\dd W$ & scaled non-central $\chi^2$\\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \textbf{CIR mean by It\^o} (Shreve II, 4.4.3 Examples): $\dd(e^{\beta t}R)=e^{\beta t}(\alpha\,\dd t+\sigma\sqrt R\,\dd W)$;
+  take expectations (the It\^o integral has mean zero):
+  \[
+    \mathbb{E}R(t)=e^{-\beta t}R(0)+\frac{\alpha}{\beta}\bigl(1-e^{-\beta t}\bigr).
+  \]
+  \begin{itemize}
+    \item Same mean as Vasicek, but $R\ge0$; it stays strictly positive if the \textbf{Feller
+      condition} $2\alpha\ge\sigma^2$ holds.
+    \item Variance follows by applying It\^o to $e^{2\beta t}R^2$ --- an exercise in the book.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Generator and Kolmogorov equations}
+  \small
+  \textbf{Generator} of $\dd X=\beta\,\dd t+\gamma\,\dd W$ (time-homogeneous for simplicity):
+  \[
+    \mathcal{A}f(x)=\beta(x)f'(x)+\tfrac12\gamma(x)^2f''(x)
+    =\lim_{t\downarrow0}\frac{\mathbb{E}^xf(X(t))-f(x)}{t}.
+  \]
+  It\^o--Doeblin gives \emph{Dynkin's formula}:
+  $\mathbb{E}^xf(X(t))=f(x)+\mathbb{E}^x\int_0^t\mathcal{A}f(X(s))\,\dd s$.
+  \begin{itemize}
+    \item \textbf{Backward} equation: $g(t,x)=\mathbb{E}^{t,x}h(X(T))$ satisfies
+      $g_t+\mathcal{A}g=0$, $g(T,\cdot)=h$ --- a PDE in the \emph{starting} point.
+    \item \textbf{Forward} (Fokker--Planck) equation for the transition density $p(t,x;T,y)$
+      in the \emph{end} point:
+      \[
+        \partial_Tp=-\partial_y\bigl(\beta(y)p\bigr)+\tfrac12\partial_{yy}\bigl(\gamma(y)^2p\bigr).
+      \]
+    \item BM: $\mathcal{A}=\tfrac12\partial_{xx}$; both equations reduce to the heat equation,
+      solved by the Gaussian kernel $p(\tau,x,y)$ of Class 03.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Feynman--Kac (Shreve II, 6.4)}
+  \begin{block}{Theorem}
+    Let $g(t,x)=\mathbb{E}^{t,x}h(X(T))$ for the SDE above (with $\mathbb{E}^{t,x}|h(X(T))|<\infty$).
+    Then
+    \[
+      g_t(t,x)+\beta(t,x)g_x(t,x)+\tfrac12\gamma(t,x)^2g_{xx}(t,x)=0,\qquad g(T,x)=h(x).
+    \]
+  \end{block}
+  \small\textbf{Proof} (assuming $g$ is $C^{1,2}$):
+  \begin{enumerate}
+    \item Markov + tower: $g(t,X(t))=\mathbb{E}[h(X(T))\mid\F(t)]$ is a martingale.
+    \item It\^o--Doeblin:
+      $\dd g(t,X)=\bigl[g_t+\beta g_x+\tfrac12\gamma^2g_{xx}\bigr]\dd t+\gamma g_x\,\dd W$.
+    \item A martingale has no $\dd t$ term, so the bracket vanishes along every path, hence at
+      every $(t,x)$ that $X$ can visit.
+  \end{enumerate}
+  \keyidea{Martingale $\Leftrightarrow$ zero drift $\Leftrightarrow$ PDE. This three-line argument
+  reappears for every pricing PDE in the course.}
+\end{frame}
+
+\begin{frame}{Discounted Feynman--Kac and the BSM PDE}
+  \small
+  \textbf{Discounted version (Shreve II, 6.4):}
+  $f(t,x)=\mathbb{E}^{t,x}\bigl[e^{-r(T-t)}h(X(T))\bigr]$ solves
+  \[
+    f_t+\beta f_x+\tfrac12\gamma^2f_{xx}=rf,\qquad f(T,x)=h(x).
+  \]
+  (Same proof: $e^{-rt}f(t,X(t))$ is a martingale; $\dd(e^{-rt}f)=e^{-rt}[-rf+f_t+\dots]\dd t+\dots$)
+  \begin{itemize}
+    \item Under the risk-neutral measure (Class 06), $\dd S=rS\,\dd t+\sigma S\,\dd\widetilde W$:
+      $\beta=rx$, $\gamma=\sigma x$. The price $c(t,x)=\Et^{t,x}[e^{-r(T-t)}(S(T)-K)^+]$ satisfies
+      \[
+        \boxed{\ c_t+rxc_x+\tfrac12\sigma^2x^2c_{xx}=rc\ },\qquad c(T,x)=(x-K)^+ .
+      \]
+    \item \textbf{Cross-check by hedging} (Shreve II, 4.5): portfolio $X$ with $\Delta=c_x$
+      shares; $\dd(e^{-rt}X)=e^{-rt}\Delta\sigma S\,\dd W+\dots$ and
+      $\dd(e^{-rt}c)=e^{-rt}[-rc+c_t+\alpha Sc_x+\tfrac12\sigma^2S^2c_{xx}]\dd t+e^{-rt}\sigma Sc_x\,\dd W$.
+      Equating the $\dd t$ terms gives the same PDE --- and $\alpha$ cancels.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Solving it: the BSM formula as an expectation}
+  \small
+  Under the pricing measure, $S(T)=x\exp\bigl(-\sigma\sqrt\tau\,Y+(r-\tfrac12\sigma^2)\tau\bigr)$,
+  $\tau=T-t$, $Y\sim\mathcal{N}(0,1)$. Exercise $\Leftrightarrow S(T)>K\Leftrightarrow Y<d_-$, where
+  \[
+    d_\pm=\frac{\ln(x/K)+(r\pm\tfrac12\sigma^2)\tau}{\sigma\sqrt\tau}.
+  \]
+  Then
+  \[
+    c=\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{d_-}xe^{-\sigma\sqrt\tau y-\frac12\sigma^2\tau}e^{-y^2/2}\,\dd y
+      -Ke^{-r\tau}\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{d_-}e^{-y^2/2}\,\dd y .
+  \]
+  Complete the square, $-\sigma\sqrt\tau y-\tfrac12\sigma^2\tau-\tfrac12y^2=-\tfrac12(y+\sigma\sqrt\tau)^2$,
+  substitute $z=y+\sigma\sqrt\tau$:
+  \[
+    \boxed{\ c(t,x)=x\,N(d_+)-Ke^{-r\tau}N(d_-)\ }
+  \]
+  \small Plug back into the PDE as a check --- or let the lab's PDE solver reproduce it numerically.
+\end{frame}
+
+\begin{frame}{Euler--Maruyama and Milstein}
+  \small
+  Grid $t_n=n\Delta t$, $\Delta W_n\sim\mathcal{N}(0,\Delta t)$ i.i.d.
+  \[
+    \text{Euler: }\ \hat X_{n+1}=\hat X_n+\beta(\hat X_n)\Delta t+\gamma(\hat X_n)\Delta W_n .
+  \]
+  \textbf{Milstein from the It\^o--Taylor expansion.} Over one step,
+  $X_{n+1}=X_n+\int\beta\,\dd s+\int\gamma(X_s)\,\dd W_s$. Expand the integrand with It\^o:
+  $\gamma(X_s)\approx\gamma(X_n)+\gamma'(X_n)\gamma(X_n)(W_s-W_{t_n})$. The new term is
+  \[
+    \gamma\gamma'\int_{t_n}^{t_{n+1}}(W_s-W_{t_n})\,\dd W_s=\tfrac12\gamma\gamma'\bigl(\Delta W_n^2-\Delta t\bigr)
+  \]
+  (the $\int W\,\dd W$ result of Class 04), giving
+  \[
+    \text{Milstein: }\ \hat X_{n+1}=\hat X_n+\beta\Delta t+\gamma\Delta W_n+\tfrac12\gamma\gamma'\bigl(\Delta W_n^2-\Delta t\bigr).
+  \]
+  GBM: $\hat S_{n+1}=\hat S_n\bigl(1+\alpha\Delta t+\sigma\Delta W_n+\tfrac12\sigma^2(\Delta W_n^2-\Delta t)\bigr)$.
+\end{frame}
+
+\begin{frame}{Strong vs.\ weak convergence (Glasserman 6.1)}
+  \begin{itemize}
+    \item \textbf{Strong order $\gamma$:}
+      $\mathbb{E}\bigl|X(T)-\hat X_N\bigr|\le C\,\Delta t^{\gamma}$ --- pathwise accuracy, relevant
+      when the path itself matters (path-dependent payoffs, pathwise Greeks, multilevel MC).
+    \item \textbf{Weak order $\beta$:}
+      $\bigl|\mathbb{E}f(X(T))-\mathbb{E}f(\hat X_N)\bigr|\le C\,\Delta t^{\beta}$ for smooth $f$ ---
+      accuracy of prices.
+    \item Under smoothness conditions: Euler strong $\tfrac12$, weak $1$; Milstein strong $1$,
+      weak $1$.
+    \item Measuring strong error needs the \emph{same} Brownian increments for exact and
+      approximate solutions (GBM: exact solution from $\sum\Delta W_n$).
+    \item Measuring weak error needs many paths: the bias is easily swamped by MC noise --- use a
+      payoff with a known expectation and report the bias with its standard error.
+  \end{itemize}
+  \pitfall{Euler for CIR can produce $\hat R<0$ and then $\sqrt{\hat R}$ fails. \emph{Full
+  truncation} (Lord, Koekkoek and van Dijk): use $\hat R^+=\max(\hat R,0)$ inside drift and
+  diffusion, $\hat R_{n+1}=\hat R_n+(\alpha-\beta\hat R_n^+)\Delta t+\sigma\sqrt{\hat R_n^+}\Delta W_n$.}
+\end{frame}
+
+\begin{frame}[fragile]{Python: measuring strong order for GBM}
+\begin{lstlisting}[language=Python]
+import numpy as np
+
+mu, sig, T, X0, P = 0.05, 0.4, 1.0, 1.0, 50_000
+rng = np.random.default_rng(5)
+for n in [8, 16, 32, 64, 128, 256]:
+    dt = T / n
+    dW = rng.standard_normal((P, n)) * np.sqrt(dt)
+    exact = X0 * np.exp((mu - 0.5 * sig**2) * T + sig * dW.sum(axis=1))
+    xe = np.full(P, X0); xm = np.full(P, X0)
+    for k in range(n):
+        xe = xe * (1 + mu * dt + sig * dW[:, k])
+        xm = xm * (1 + mu * dt + sig * dW[:, k] + 0.5 * sig**2 * (dW[:, k]**2 - dt))
+    print(n, np.mean(np.abs(xe - exact)), np.mean(np.abs(xm - exact)))
+# fit log(error) on log(dt): slopes should come out near 0.5 (Euler) and 1.0 (Milstein)
+\end{lstlisting}
+  \small Same $\Delta W$ for all three solutions --- that is what makes this a \emph{strong} error.
+\end{frame}
+
+\begin{frame}{Finite differences for the BSM PDE: Crank--Nicolson}
+  \begin{columns}[T]
+    \begin{column}{0.62\textwidth}
+      \small
+      Time to expiry $\tau$: $V_\tau=\tfrac12\sigma^2S^2V_{SS}+rSV_S-rV=:\mathcal{L}V$.
+      Grid $S_i=i\Delta S$, $\tau_n=n\Delta\tau$. Central differences:
+      \[
+        (\mathcal{L}V)_i=\alpha_iV_{i-1}+\beta_iV_i+\gamma_iV_{i+1}\ \ \text{with}
+      \]
+      \[
+        \alpha_i=\tfrac12(\sigma^2i^2-ri),\ \beta_i=-(\sigma^2i^2+r),\ \gamma_i=\tfrac12(\sigma^2i^2+ri).
+      \]
+      Crank--Nicolson averages explicit and implicit steps:
+      \[
+        \bigl(I-\tfrac{\Delta\tau}{2}\mathcal{L}_h\bigr)V^{n+1}=\bigl(I+\tfrac{\Delta\tau}{2}\mathcal{L}_h\bigr)V^n,
+      \]
+      a tridiagonal solve per step; error $O(\Delta\tau^2+\Delta S^2)$, unconditionally stable.
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.8cm,y=1.0cm,font=\scriptsize]
+        \foreach \i in {0,...,4} \draw[gray!40] (\i,0) -- (\i,2.2);
+        \foreach \n in {0,1,2} \draw[gray!40] (-0.2,\n) -- (4.2,\n);
+        \foreach \i in {1,2,3} \fill[accent] (\i,0) circle (2.5pt);
+        \foreach \i in {1,2,3} \fill[warn] (\i,1) circle (2.5pt);
+        \draw[accent,thick] (1,0) -- (3,0); \draw[warn,thick] (1,1) -- (3,1);
+        \draw[-Latex] (4.5,0) -- (4.5,1.6) node[above] {$\tau$};
+        \node[below] at (1,-0.1) {$i\!-\!1$}; \node[below] at (2,-0.1) {$i$};
+        \node[below] at (3,-0.1) {$i\!+\!1$};
+        \node[left] at (-0.2,0) {$n$}; \node[left] at (-0.2,1) {$n\!+\!1$};
+      \end{tikzpicture}\\[3pt]
+      {\scriptsize CN couples three known values (blue) to three unknowns (red).}
+    \end{column}
+  \end{columns}
+  \small Boundaries (call): $V_0=0$; $V_{I}=S_{\max}-Ke^{-r\tau}$. Payoff kink: take 2--4 fully
+  implicit steps first (Rannacher) to stop CN oscillations in $\Gamma$.
+\end{frame}
+
+\begin{frame}[fragile]{C++: the Thomas algorithm}
+\begin{lstlisting}[language=C++]
+#include <vector>
+// Solves a[i]*x[i-1] + b[i]*x[i] + c[i]*x[i+1] = d[i], i = 0..n-1 (a[0], c[n-1] unused).
+// O(n), no pivoting: safe for the diagonally dominant CN matrices of the BSM PDE.
+std::vector<double> thomas(std::vector<double> a, std::vector<double> b,
+                           const std::vector<double>& c, std::vector<double> d) {
+    const std::size_t n = d.size();
+    for (std::size_t i = 1; i < n; ++i) {          // forward elimination
+        const double w = a[i] / b[i - 1];
+        b[i] -= w * c[i - 1];
+        d[i] -= w * d[i - 1];
+    }
+    std::vector<double> x(n);
+    x[n - 1] = d[n - 1] / b[n - 1];
+    for (std::size_t i = n - 1; i-- > 0;) x[i] = (d[i] - c[i] * x[i + 1]) / b[i];
+    return x;
+}
+\end{lstlisting}
+  \small CN row $i$: $a_i=-\tfrac{\Delta\tau}{2}\alpha_i$, $b_i=1-\tfrac{\Delta\tau}{2}\beta_i$,
+  $c_i=-\tfrac{\Delta\tau}{2}\gamma_i$; right side from $(I+\tfrac{\Delta\tau}{2}\mathcal{L}_h)V^n$.
+\end{frame}
+
+\begin{frame}{The American put: free boundary (Shreve II, ch.\ 8)}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \small
+      $v(t,x)=\max_\tau\Et\bigl[e^{-r(\tau-t)}(K-S(\tau))^+\mid S(t)=x\bigr]$. There is a boundary
+      $L(t)$ with
+      \begin{itemize}
+        \item $x\le L(t)$: $v=K-x$ (exercise region);
+        \item $x>L(t)$: $v_t+rxv_x+\tfrac12\sigma^2x^2v_{xx}=rv$ (continuation);
+        \item smooth pasting: $v_x(t,L(t))=-1$.
+      \end{itemize}
+      \textbf{Perpetual put} (Shreve II, 8.3): time drops out, the ODE is solved by $x^{-2r/\sigma^2}$,
+      and $L_*=\dfrac{2rK}{2r+\sigma^2}$. Finite expiry (8.4): no closed form.
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}[x=1.0cm,y=0.9cm,font=\scriptsize]
+        \draw[-Latex] (0,0) -- (4.6,0) node[right] {$t$};
+        \draw[-Latex] (0,0) -- (0,3.6) node[above] {$S$};
+        \fill[warn!12] (0,0) -- (0,1.5) .. controls (2.5,1.6) and (3.7,2.1) .. (4,3) -- (4,0) -- cycle;
+        \draw[warn,very thick] (0,1.5) .. controls (2.5,1.6) and (3.7,2.1) .. (4,3);
+        \draw[dashed] (4,0) node[below] {$T$} -- (4,3.4);
+        \draw[dotted] (0,3) node[left] {$K$} -- (4,3);
+        \node[warn] at (2.3,0.7) {exercise};
+        \node[accent] at (1.6,2.8) {continue};
+        \node[warn] at (2.6,2.15) {$L(t)$};
+      \end{tikzpicture}\\
+      {\scriptsize Sketch: $L(t)\uparrow K$ as $t\uparrow T$.}
+    \end{column}
+  \end{columns}
+  \vspace{0.3em}
+  \small \textbf{Linear complementarity form:} with $g=(K-x)^+$ and
+  $\mathcal{L}_{BS}v=v_t+rxv_x+\tfrac12\sigma^2x^2v_{xx}-rv$:\quad
+  $\mathcal{L}_{BS}v\le0,\ \ v\ge g,\ \ (\mathcal{L}_{BS}v)(v-g)=0$.
+\end{frame}
+
+\begin{frame}{Solving the discrete LCP: PSOR and Brennan--Schwartz}
+  \small
+  Each CN step becomes: find $V$ with $AV\ge b$, $V\ge g$, $(AV-b)^\top(V-g)=0$.
+  \begin{itemize}
+    \item \textbf{Projected SOR:} sweep $i=1,\dots,I-1$,
+      \[
+        y_i=\frac{b_i-a_iV_{i-1}^{(k+1)}-c_iV_{i+1}^{(k)}}{d_i},\qquad
+        V_i^{(k+1)}=\max\Bigl(g_i,\ V_i^{(k)}+\omega\bigl(y_i-V_i^{(k)}\bigr)\Bigr),
+      \]
+      $1<\omega<2$; stop when $\|V^{(k+1)}-V^{(k)}\|_\infty<\varepsilon$. Warm-start from the
+      previous time step.
+    \item \textbf{Brennan--Schwartz:} for the put (single boundary, exercise region at low $S$),
+      a Thomas-type sweep with the projection applied during back-substitution solves the LCP
+      directly in $O(I)$.
+    \item Read the boundary off the grid: $L(\tau_n)=\max\{S_i:V_i^n=g_i\}$.
+    \item Target: agree with the Class 01 tree to $10^{-3}$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Feynman--Kac without integrability/growth conditions: the PDE can have other solutions.
+    \item Mixing strong and weak orders when choosing a scheme: Milstein does not improve
+      weak order for prices.
+    \item Strong-error experiments that draw \emph{new} normals for the exact solution.
+    \item Euler on CIR without truncation or reflection: negative variance, NaNs.
+    \item Crank--Nicolson on a kinked payoff: spurious oscillations in $\Delta$ and $\Gamma$ near
+      the strike (use Rannacher steps, put the strike on or midway between nodes).
+    \item $S_{\max}$ too small, or the wrong far-field boundary: errors leak inward.
+    \item PSOR with $\omega$ untuned or a loose tolerance: the price converges to the wrong
+      American value without warning.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Folder:} \texttt{Labs/lab-05-sdes-pdes-feynman-kac/}\\[2pt]
+  \textbf{C++:} (a) Euler and Milstein for GBM and CIR (full truncation), with strong and weak
+  errors measured. (b) A Crank--Nicolson solver for Black--Scholes and an American put solved by
+  PSOR or Brennan--Schwartz (Duffy ch.\ 20--21; Schl\"ogl ch.\ 5). Data: none.\\[2pt]
+  \textbf{Measurable output:}
+  \begin{itemize}
+    \item fitted convergence slopes (strong: Euler $\approx0.5$, Milstein $\approx1.0$;
+      weak: Euler $\approx1.0$);
+    \item Crank--Nicolson price error $O(\Delta t^2+\Delta S^2)$ on a log--log plot;
+    \item American put matching the Unit 1 tree to $10^{-3}$.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{Readings}
+  \small
+  \begin{itemize}
+    \reading{Shreve II, ch.\ 6 Connections with Partial Differential Equations (6.2--6.4, 6.6)}{core}
+    \reading{Shreve II, ch.\ 8 American Derivative Securities (8.3--8.4)}{core}
+    \reading{Arguin, ch.\ 7 It\^o Processes and SDEs (7.4); ch.\ 8 Markov property, Kolmogorov, Feynman--Kac}{core}
+    \reading{Glasserman, ch.\ 6 Discretization Methods}{simulation}
+    \reading{J\"ackel, ``Process driven sampling'' (strong vs.\ weak; Euler/Milstein)}{simulation}
+    \reading{\O ksendal ch.\ 5, 7, 8, 10; Steele ch.\ 9, 11, 15}{supporting}
+    \reading{Hull (9th Global ed.), 21.8 Finite difference methods}{numerics}
+    \reading{Duffy ch.\ 20--21; Schl\"ogl ch.\ 5; Karatzas \& Shreve ch.\ 4--5}{C++ / advanced}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Which hypothesis of the existence theorem fails for CIR, and why does it matter for
+      numerics?
+    \item Write the generator of the OU process and verify the backward equation for
+      $g(t,x)=\mathbb{E}^{t,x}R(T)$.
+    \item In the Feynman--Kac proof, where is the Markov property used?
+    \item Show that the drift $\alpha$ cancels in the hedging derivation of the BSM PDE.
+    \item Derive the Milstein correction for $\dd X=\sigma\sqrt{X}\,\dd W$.
+    \item Why can CN be unconditionally stable yet produce oscillating Greeks?
+    \item Derive $L_*=2rK/(2r+\sigma^2)$ from smooth pasting for the perpetual put.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item Lipschitz + linear growth $\Rightarrow$ unique strong solution, which is Markov.
+    \item Conditional expectations of SDE functionals solve backward PDEs: martingale
+      $\Leftrightarrow$ zero drift (Feynman--Kac); discounting adds $-rf$.
+    \item BSM PDE from Feynman--Kac and from hedging; the call price is a Gaussian integral.
+    \item Euler: strong $\tfrac12$ / weak $1$. Milstein adds $\tfrac12\gamma\gamma'(\Delta W^2-\Delta t)$
+      for strong order $1$.
+    \item Crank--Nicolson + Thomas for European; LCP + PSOR / Brennan--Schwartz for American.
+  \end{itemize}
+  \keyidea{Next class: why the drift is $r$ in the pricing measure. Girsanov's theorem turns
+  $\alpha$ into $r$ by changing the measure, not the paths.}
+\end{frame}
+
+\end{document}

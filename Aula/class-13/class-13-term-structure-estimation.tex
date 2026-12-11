@@ -1,0 +1,318 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 13 --- Term-Structure Estimation}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous:} Class 12 --- exact-fit curve bootstrapping, multi-curve, DI1, key-rate risk.
+    \item \textbf{This class:} \emph{smooth} parametric curves (Nelson--Siegel, Svensson), their dynamics (Diebold--Li), and the statistics of short-rate models (Vasicek and CIR by exact MLE; state-space form and the Kalman filter).
+    \item \textbf{Next:} Class 14 --- arbitrage-free term-structure models (Hull--White, HJM, LMM) for pricing options.
+    \item \textbf{Later:} Class 16 redoes the Vasicek/CIR estimation the Bayesian way and replaces the Kalman filter by a particle filter.
+    \item \textbf{Model courses:} Columbia IEOR E4724 (Capriotti), short-rate models ``with practical calibration''; Haugh IEOR E4706 block (3) term-structure lattice models and calibration.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item Derive the Nelson--Siegel yield curve from its forward curve and interpret the three factors.
+    \item Fit NS/Svensson by profiled least squares and benchmark against the Fed GSW curve.
+    \item Run the Diebold--Li two-step forecast and test it against a random walk (Diebold--Mariano).
+    \item Write a dynamic factor model in state-space form and derive the Kalman filter and its likelihood.
+    \item Estimate Vasicek exactly (AR(1) OLS $=$ MLE) and CIR with the non-central $\chi^2$ density.
+    \item Distinguish $\mathbb P$-parameters (time series) from $\mathbb Q$-parameters (cross-section), and fit Hull--White $\theta(t)$.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Motivation: two different questions}
+  \begin{itemize}
+    \item \textbf{Exact fit (Class 12)}: reprice traded instruments to 0.01 bp; used for pricing and hedging.
+    \item \textbf{Smooth fit (this class)}: a few parameters that summarise the whole curve; used for
+      \begin{itemize}
+        \item relative-value analysis (which bond is cheap against the fitted curve),
+        \item macro and risk factors (level, slope, curvature),
+        \item forecasting and scenario generation,
+        \item benchmarks: the Fed's GSW curve (Svensson) and ANBIMA's ETTJ (Svensson) for Brazil.
+      \end{itemize}
+    \item \textbf{Short-rate estimation}: how does the overnight rate (SOFR, \texteuro STR, CDI) move under $\mathbb P$? Inputs for risk and for Bayesian work (Class 16).
+  \end{itemize}
+  \keyidea{Parsimony is the point: a smooth curve should \emph{not} reprice every bond; residuals are information (or noise).}
+\end{frame}
+
+\begin{frame}{Nelson--Siegel: from forward to yield}
+  Forward curve (maturity $\tau$):
+  \[
+    f(\tau)=\beta_1+\beta_2e^{-\lambda\tau}+\beta_3\,\lambda\tau\,e^{-\lambda\tau}.
+  \]
+  Yield $y(\tau)=\frac1\tau\int_0^\tau f(s)\,ds$. Term by term:
+  \begin{enumerate}
+    \item $\frac1\tau\int_0^\tau e^{-\lambda s}ds=\dfrac{1-e^{-\lambda\tau}}{\lambda\tau}$.
+    \item $\int_0^\tau\lambda s\,e^{-\lambda s}ds=\dfrac{1-e^{-\lambda\tau}}{\lambda}-\tau e^{-\lambda\tau}$ (by parts), so $\frac1\tau\int_0^\tau\lambda se^{-\lambda s}ds=\dfrac{1-e^{-\lambda\tau}}{\lambda\tau}-e^{-\lambda\tau}$.
+  \end{enumerate}
+  \[
+    \boxed{\,y(\tau)=\beta_1+\beta_2\,\frac{1-e^{-\lambda\tau}}{\lambda\tau}+\beta_3\left(\frac{1-e^{-\lambda\tau}}{\lambda\tau}-e^{-\lambda\tau}\right)}
+  \]
+  Limits: $y(0^+)=\beta_1+\beta_2$ (short rate), $y(\infty)=\beta_1$ (long rate). So $\beta_1$ = level, $-\beta_2$ = slope (long $-$ short), $\beta_3$ = curvature.
+\end{frame}
+
+\begin{frame}{Nelson--Siegel factor loadings}
+  \centering
+  \begin{tikzpicture}[x=0.075cm,y=3.6cm]
+    \draw[->] (0,0) -- (126,0) node[right] {\scriptsize $\tau$ (months)};
+    \draw[->] (0,0) -- (0,1.15) node[above] {\scriptsize loading};
+    \foreach \x in {0,30,60,90,120} \draw (\x,0.02) -- (\x,-0.02) node[below] {\scriptsize \x};
+    \foreach \y in {0.5,1} \draw (1.5,\y) -- (-1.5,\y) node[left] {\scriptsize \y};
+    \draw[accent, thick] (0,1) -- (120,1) node[right, font=\scriptsize] {level};
+    \draw[ok, thick, domain=0.5:120, samples=80] plot (\x, {(1-exp(-0.0609*\x))/(0.0609*\x)}); \node[ok, font=\scriptsize] at (24,0.72) {slope};
+    \draw[warn, thick, domain=0.5:120, samples=80] plot (\x, {(1-exp(-0.0609*\x))/(0.0609*\x)-exp(-0.0609*\x)}); \node[warn, font=\scriptsize] at (62,0.36) {curvature};
+    \draw[dashed, gray] (29.5,0) -- (29.5,0.30);
+  \end{tikzpicture}
+  \par\smallskip
+  {\small $\lambda=0.0609$ per month (Diebold--Li 2006): the curvature loading peaks near 30 months. Fixing $\lambda$ makes the model \emph{linear} in $\beta$.}
+\end{frame}
+
+\begin{frame}{Svensson and fitting in practice}
+  \begin{itemize}
+    \item \textbf{Svensson}: add a second hump,
+      \[
+        y(\tau)=\text{NS}(\tau)+\beta_4\left(\frac{1-e^{-\lambda_2\tau}}{\lambda_2\tau}-e^{-\lambda_2\tau}\right).
+      \]
+      Used by the Fed GSW curve (Gürkaynak--Sack--Wright) and ANBIMA's ETTJ.
+    \item \textbf{Profiled least squares}: for fixed $\lambda$ (or $\lambda_1,\lambda_2$), $y=X(\lambda)\beta+\varepsilon$ is linear:
+      \[
+        \hat\beta(\lambda)=(X^\top X)^{-1}X^\top y,\qquad \hat\lambda=\arg\min_\lambda\|y-X(\lambda)\hat\beta(\lambda)\|^2 \text{ (1-D grid)}.
+      \]
+    \item \textbf{What to fit}: Treasury \emph{par} yields are coupon-bond yields. Either bootstrap zeros first (Class 12) and fit zeros, or fit bond prices directly with weights $\approx 1/\text{duration}$ (which turns price errors into yield errors).
+    \item Svensson is ill-conditioned when $\lambda_1\approx\lambda_2$ (collinear humps): constrain or grid-search with a gap.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Diebold--Li: dynamic Nelson--Siegel}
+  \begin{enumerate}
+    \item \textbf{Step 1 (cross-section)}: each date $t$, fix $\lambda$ and run OLS of $y_t(\tau_j)$ on the loadings $\Rightarrow\hat\beta_t=(\hat\beta_{1t},\hat\beta_{2t},\hat\beta_{3t})$.
+    \item \textbf{Step 2 (time series)}: fit AR(1) to each factor, $\hat\beta_{i,t+1}=c_i+\gamma_i\hat\beta_{it}+\eta_{i,t+1}$ (or a VAR(1)).
+    \item \textbf{Forecast} $h$ steps: $\hat\beta_{i,t+h|t}=\hat c_i\sum_{k=0}^{h-1}\hat\gamma_i^k+\hat\gamma_i^h\hat\beta_{it}$, then
+      \[
+        \hat y_{t+h|t}(\tau)=X(\tau;\lambda)\,\hat\beta_{t+h|t}.
+      \]
+    \item \textbf{Benchmark}: random walk $\hat y_{t+h|t}=y_t$. Compare out-of-sample RMSE by maturity and horizon (1, 6, 12 months).
+    \item \textbf{Diebold--Mariano}: loss differential $d_t=e_{1t}^2-e_{2t}^2$;
+      \[
+        \text{DM}=\frac{\bar d}{\sqrt{\widehat{\text{LRV}}(d)/T}}\;\overset{a}{\sim}\;N(0,1),
+      \]
+      with a HAC (Newey--West) long-run variance because $h$-step errors overlap.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{State-space form}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Measurement:} $y_t=X(\lambda)\beta_t+\varepsilon_t$, $\;\varepsilon_t\sim N(0,H)$\\[4pt]
+      \textbf{Transition:} $\beta_t-\mu=A(\beta_{t-1}-\mu)+\eta_t$, $\;\eta_t\sim N(0,Q)$\\[6pt]
+      \begin{itemize}
+        \item $y_t$: $N$ observed yields; $\beta_t$: 3 latent factors.
+        \item Linear and Gaussian $\Rightarrow$ the Kalman filter gives the \emph{exact} likelihood: one-step MLE of $(\lambda,\mu,A,Q,H)$ jointly.
+        \item Same template for affine short-rate models: $y_t(\tau)=a(\tau)+b(\tau)r_t+\varepsilon_t$ with latent $r_t$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[st/.style={circle, draw=accent, thick, minimum size=0.95cm, font=\small}, ob/.style={rectangle, draw=ok, thick, fill=ok!10, minimum size=0.8cm, font=\small}]
+        \node[st] (b1) at (0,0) {$\beta_{t-1}$};
+        \node[st] (b2) at (2.0,0) {$\beta_t$};
+        \node[st] (b3) at (4.0,0) {$\beta_{t+1}$};
+        \node[ob] (y1) at (0,-1.8) {$y_{t-1}$};
+        \node[ob] (y2) at (2.0,-1.8) {$y_t$};
+        \node[ob] (y3) at (4.0,-1.8) {$y_{t+1}$};
+        \draw[-{Latex}, thick] (b1) -- node[above, font=\scriptsize] {$A$} (b2);
+        \draw[-{Latex}, thick] (b2) -- node[above, font=\scriptsize] {$A$} (b3);
+        \foreach \i in {1,2,3} \draw[-{Latex}, thick] (b\i) -- node[right, font=\scriptsize] {$X$} (y\i);
+        \node[font=\scriptsize, accent] at (2.0,0.9) {latent (filtered)};
+        \node[font=\scriptsize, ok] at (2.0,-2.6) {observed};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Kalman filter recursions}
+  Given $\beta_{t-1|t-1}$ and $P_{t-1|t-1}$:
+  \begin{enumerate}
+    \item \textbf{Predict}: $\beta_{t|t-1}=\mu+A(\beta_{t-1|t-1}-\mu)$, $\quad P_{t|t-1}=AP_{t-1|t-1}A^\top+Q$.
+    \item \textbf{Innovation}: $v_t=y_t-X\beta_{t|t-1}$, $\quad F_t=XP_{t|t-1}X^\top+H$.
+    \item \textbf{Gain}: $K_t=P_{t|t-1}X^\top F_t^{-1}$.
+    \item \textbf{Update}: $\beta_{t|t}=\beta_{t|t-1}+K_tv_t$, $\quad P_{t|t}=(I-K_tX)P_{t|t-1}$.
+  \end{enumerate}
+  \textbf{Why}: given $y_{1:t-1}$, $(\beta_t,y_t)$ is jointly Gaussian with
+  \[
+    \begin{pmatrix}\beta_t\\y_t\end{pmatrix}\sim N\!\left(\begin{pmatrix}\beta_{t|t-1}\\X\beta_{t|t-1}\end{pmatrix},\begin{pmatrix}P_{t|t-1}&P_{t|t-1}X^\top\\XP_{t|t-1}&F_t\end{pmatrix}\right);
+  \]
+  conditioning a Gaussian on $y_t$ gives mean $\beta_{t|t-1}+P X^\top F_t^{-1}v_t$ and covariance $P-PX^\top F_t^{-1}XP$ --- exactly steps 3--4.
+\end{frame}
+
+\begin{frame}{The likelihood: prediction-error decomposition}
+  \begin{itemize}
+    \item Factor the joint density: $p(y_{1:T})=\prod_{t=1}^Tp(y_t\,|\,y_{1:t-1})$.
+    \item Each factor is Gaussian with mean $X\beta_{t|t-1}$ and covariance $F_t$, i.e.\ $v_t\sim N(0,F_t)$:
+      \[
+        \ln L(\vartheta)=-\frac12\sum_{t=1}^T\Big(N\ln2\pi+\ln\det F_t+v_t^\top F_t^{-1}v_t\Big).
+      \]
+    \item Maximise over $\vartheta=(\lambda,\mu,A,Q,H)$ numerically; parameterise $Q,H$ through Cholesky factors or logs to keep them positive definite.
+    \item Initialise at the stationary distribution: $\beta_{0|0}=\mu$, $\operatorname{vec}P_{0|0}=(I-A\otimes A)^{-1}\operatorname{vec}Q$.
+    \item \textbf{Lab check}: on a small sample, $\ln L$ must match the brute-force Gaussian likelihood of the stacked vector $(y_1,\dots,y_T)$ to $10^{-8}$.
+    \item Smoother (Rauch--Tung--Striebel) gives $\beta_{t|T}$ for plots and for EM.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Code: Kalman filter log-likelihood}
+\begin{lstlisting}[language=Python]
+import numpy as np
+def kalman_loglik(Y, X, mu, A, Q, H):
+    """Y: (T, N) yields; X: (N, k) loadings. Returns log-likelihood and filtered states."""
+    T, N = Y.shape; k = len(mu)
+    b = mu.copy()
+    P = np.linalg.solve(np.eye(k*k) - np.kron(A, A), Q.ravel()).reshape(k, k)
+    ll, out = 0.0, np.empty((T, k))
+    for t in range(T):
+        b = mu + A @ (b - mu);  P = A @ P @ A.T + Q              # predict
+        v = Y[t] - X @ b;       F = X @ P @ X.T + H              # innovation
+        Fi = np.linalg.inv(F);  K = P @ X.T @ Fi                 # gain
+        b = b + K @ v;          P = P - K @ X @ P                # update
+        ll -= 0.5 * (N*np.log(2*np.pi) + np.linalg.slogdet(F)[1] + v @ Fi @ v)
+        out[t] = b
+    return ll, out
+\end{lstlisting}
+  {\small The prediction at $t=0$ starts from the stationary moments (the filter's prior for $\beta_0$). For production: Cholesky solves instead of \texttt{inv}, and the Joseph form for $P$.}
+\end{frame}
+
+\begin{frame}{Vasicek: exact MLE is OLS on an AR(1)}
+  $dr=\kappa(\theta-r)\,dt+\sigma\,dW$. Solving the linear SDE (Class 05):
+  \[
+    r_{t+\Delta}\,|\,r_t\sim N\!\Big(\theta+(r_t-\theta)e^{-\kappa\Delta},\;\frac{\sigma^2}{2\kappa}\big(1-e^{-2\kappa\Delta}\big)\Big).
+  \]
+  \begin{enumerate}
+    \item This is an AR(1): $r_{t+\Delta}=a+b\,r_t+\epsilon$, with $b=e^{-\kappa\Delta}$, $a=\theta(1-b)$, $\operatorname{Var}\epsilon=s^2=\sigma^2(1-b^2)/(2\kappa)$.
+    \item Conditional Gaussian likelihood in $(a,b,s^2)$ $\Rightarrow$ MLE $=$ OLS for $(a,b)$ and $\hat s^2=\text{RSS}/n$.
+    \item Invert (invariance of MLE):
+      \[
+        \hat\kappa=-\frac{\ln\hat b}{\Delta},\qquad\hat\theta=\frac{\hat a}{1-\hat b},\qquad\hat\sigma^2=\frac{2\hat\kappa\,\hat s^2}{1-\hat b^2}.
+      \]
+    \item Standard errors by the delta method from the OLS covariance of $(\hat a,\hat b)$.
+  \end{enumerate}
+  {\small Small-sample bias: with daily data $\hat b$ is close to 1 and biased down, so $\hat\kappa$ is biased \emph{up}; $\hat\theta$ is very imprecise. Report intervals, not just points.}
+\end{frame}
+
+\begin{frame}{CIR: exact likelihood with the non-central $\chi^2$}
+  $dr=\kappa(\theta-r)\,dt+\sigma\sqrt r\,dW$, Feller condition $2\kappa\theta\ge\sigma^2$ keeps $r>0$.
+  \begin{itemize}
+    \item Transition: with $c=\dfrac{2\kappa}{\sigma^2(1-e^{-\kappa\Delta})}$,
+      \[
+        2c\,r_{t+\Delta}\,\big|\,r_t\;\sim\;\chi'^2\Big(\text{df}=\frac{4\kappa\theta}{\sigma^2},\;\text{nc}=2c\,r_te^{-\kappa\Delta}\Big).
+      \]
+    \item Log-likelihood: $\sum_t\big[\ln(2c)+\ln f_{\chi'^2}(2c\,r_{t+\Delta};\text{df},\text{nc}_t)\big]$.
+    \item Starting values: OLS on the Euler discretisation $\dfrac{r_{t+\Delta}-r_t}{\sqrt{r_t}}=\dfrac{\kappa\theta\Delta}{\sqrt{r_t}}-\kappa\Delta\sqrt{r_t}+\sigma\sqrt\Delta\,\epsilon_t$.
+    \item The Bessel function in the density overflows for large arguments: use \texttt{scipy.stats.ncx2.logpdf}, which handles it.
+  \end{itemize}
+  \pitfall{Overnight rates (SOFR, \texteuro STR, CDI) are step functions set by central-bank meetings, not diffusions. Expect fat-tailed, clustered residuals and poorly identified $\kappa$; weekly or monthly sampling and a regime view help.}
+\end{frame}
+
+\begin{frame}[fragile]{Code: Vasicek and CIR estimation}
+\begin{lstlisting}[language=Python]
+import numpy as np
+from scipy.stats import ncx2
+from scipy.optimize import minimize
+
+def vasicek_mle(r, dt):
+    x, y = r[:-1], r[1:]
+    b, a = np.polyfit(x, y, 1)                     # OLS = exact MLE
+    s2 = np.mean((y - a - b * x) ** 2)
+    kappa = -np.log(b) / dt
+    return kappa, a / (1 - b), np.sqrt(2 * kappa * s2 / (1 - b * b))
+
+def cir_negloglik(p, r, dt):
+    k, th, sig = np.exp(p)                         # positivity by log-parameters
+    c = 2 * k / (sig**2 * (1 - np.exp(-k * dt)))
+    df, nc = 4 * k * th / sig**2, 2 * c * r[:-1] * np.exp(-k * dt)
+    return -np.sum(np.log(2 * c) + ncx2.logpdf(2 * c * r[1:], df, nc))
+# fit = minimize(cir_negloglik, np.log(start), args=(r, dt), method="Nelder-Mead")
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{$\mathbb P$ versus $\mathbb Q$, and Hull--White $\theta(t)$}
+  \begin{itemize}
+    \item Time series of $r_t$ identifies $\mathbb P$-parameters. Prices identify $\mathbb Q$-parameters. With a constant market price of risk $\lambda_r$, Vasicek under $\mathbb Q$ has $\theta^{\mathbb Q}=\theta-\lambda_r\sigma/\kappa$; $\kappa$ and $\sigma$ are shared.
+    \item Affine yields (Shreve II 6.5, 10.2): $P(t,T)=e^{-A(\tau)-B(\tau)r_t}$, Vasicek $B(\tau)=\dfrac{1-e^{-\kappa\tau}}{\kappa}$; so $y(\tau)=\dfrac{A(\tau)+B(\tau)r_t}{\tau}$, linear in $r_t$ $\Rightarrow$ Kalman-ready.
+    \item A constant-parameter Vasicek cannot fit today's curve. \textbf{Hull--White}: $dr=(\theta(t)-ar)\,dt+\sigma\,dW$ with
+      \[
+        \theta(t)=\frac{\partial f(0,t)}{\partial t}+a\,f(0,t)+\frac{\sigma^2}{2a}\big(1-e^{-2at}\big),
+      \]
+      fitted exactly to the Class 12 forward curve $f(0,t)$. (Pricing use: Class 14.)
+    \item $\theta(t)$ needs $\partial f/\partial t$: a flat-forward curve gives Dirac spikes --- use a smooth interpolator for this purpose.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Fitting NS to par yields as if they were zero yields.
+    \item Free $\lambda$ in every cross-section: the factors lose their interpretation and their time series become noisy. Fix $\lambda$ for Diebold--Li.
+    \item Comparing forecast RMSEs without a DM test (or with non-HAC variance for $h>1$).
+    \item Kalman: non-positive-definite $Q$ or $H$ during optimisation; use Cholesky or log parameterisations.
+    \item Vasicek $\hat\kappa$ from daily data near a unit root: huge uncertainty; report intervals.
+    \item Mixing $\mathbb P$-estimates into pricing formulas (or $\mathbb Q$-calibrated parameters into risk forecasts).
+    \item CIR with data at zero (or negative rates, \texteuro STR 2019--2022): the CIR likelihood is undefined there.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Labs/lab-13-term-structure-estimation/} --- Python.
+  \begin{itemize}
+    \item (a) NS and Svensson fits to daily Treasury par yields, benchmarked against the \textbf{Fed GSW} Svensson yields and \textbf{ANBIMA ETTJ}.
+    \item (b) Diebold--Li two-step and one-step (Kalman) estimation with 1/6/12-month forecasts.
+    \item (c) Vasicek and CIR by exact MLE on SOFR, \texteuro STR and CDI (BCB SGS); Hull--White $\theta(t)$ fitted to the Class 12 curve.
+    \item (d) Bayesian NS: Gibbs sampler for the factor VAR (Greenberg ch.\ 7--8).
+  \end{itemize}
+  \textbf{Measurable output:} in-sample fitting RMSE in bp against GSW; out-of-sample forecast RMSE vs random walk (DM test reported); Vasicek/CIR estimates with asymptotic SEs; Kalman log-likelihood matching a brute-force Gaussian likelihood to $10^{-8}$; posterior bands for NS factors.}
+\end{frame}
+
+\begin{frame}{Readings}
+  \begin{itemize}
+    \reading{Nawalkha--Soto--Beliaeva, ch.\ 3 (Estimation of the Term Structure), ch.\ 10 (PCA)}{main}
+    \reading{Jarrow, ch.\ 17 (Parameter Estimation), ch.\ 5 (Evolution of the Term Structure)}{main}
+    \reading{Shreve II, 6.5 (Interest Rate Models), 10.2 (Affine-Yield Models)}{theory}
+    \reading{Klebaner, ch.\ 12 (Bonds, Rates, and Options); Pelsser, ch.\ 3 (Vasicek)}{support}
+    \reading{\O ksendal, ch.\ 6 (The Filtering Problem: Kalman--Bucy)}{filtering}
+    \reading{Greenberg, ch.\ 10 (Time Series); Koop--Poirier--Tobias, ch.\ 17--18}{Bayes/TS}
+    \reading{Diebold \& Li (2006), J.\ Econometrics --- paper, not on disk}{paper}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Derive $y(\tau)$ for Svensson's second hump from its forward-curve term.
+    \item Why does fixing $\lambda$ turn NS fitting into OLS? What is lost?
+    \item Show that the Kalman update is the conditional mean of a joint Gaussian.
+    \item Write the Vasicek AR(1) mapping and invert it for $(\kappa,\theta,\sigma)$.
+    \item What happens to $\hat\kappa$ and its standard error as $\Delta\to0$ with a fixed time span?
+    \item Why is $\mathbb Q$-$\theta$ not identified from the time series of $r_t$ alone?
+    \item Why does a flat-forward curve give a useless $\theta(t)$ in Hull--White?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item NS: $y=\beta_1+\beta_2L_2(\tau)+\beta_3L_3(\tau)$ from a forward curve with exponential terms; level, slope, curvature. Svensson adds a hump.
+    \item Diebold--Li: cross-sectional OLS with fixed $\lambda$, AR(1) factors, forecasts judged by DM against a random walk.
+    \item State space + Kalman filter $\Rightarrow$ exact Gaussian likelihood via prediction-error decomposition.
+    \item Vasicek MLE $=$ AR(1) OLS; CIR MLE via the non-central $\chi^2$.
+    \item $\mathbb P$ from time series, $\mathbb Q$ from prices; Hull--White $\theta(t)$ reproduces today's curve.
+  \end{itemize}
+\end{frame}
+
+\end{document}

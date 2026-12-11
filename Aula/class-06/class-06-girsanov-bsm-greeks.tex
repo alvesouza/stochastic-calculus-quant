@@ -1,0 +1,402 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../_preamble.tex}
+\title{Class 06 --- Girsanov, Risk-Neutral Pricing, Black--Scholes--Merton and Higher-Order Greeks}
+\subtitle{Stochastic Calculus for Quantitative Finance and Derivatives}
+\author{Self-study course}
+\date{}
+
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Pt}{\widetilde{\mathbb{P}}}
+\newcommand{\Et}{\widetilde{\mathbb{E}}}
+\newcommand{\Wt}{\widetilde{W}}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Where this sits}
+  \begin{itemize}
+    \item \textbf{Previous (Class 05):} Feynman--Kac turns $\Et[e^{-r\tau}h(S_T)]$ into the BSM PDE ---
+      but \emph{which} measure makes the drift $r$?
+    \item \textbf{This class:} Girsanov's theorem; the risk-neutral measure; martingale
+      representation and hedging; the fundamental theorems; BSM with dividends; closed-form Greeks
+      up to vanna, volga, charm and speed; discrete-hedging P\&L.
+    \item \textbf{Next (Class 07):} when no closed form exists --- Monte Carlo prices and
+      Monte Carlo Greeks (finite differences, pathwise, likelihood ratio).
+    \item \textbf{Model course:} Haugh IEOR E4707 T3 ``Black--Scholes, Greeks, volatility surface''
+      (notes ``Black-Scholes and the Volatility Surface''); E4706 block 6; NYU FRE-GY 6233 weeks 4--5.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Learning goals}
+  \begin{enumerate}
+    \item State Girsanov's theorem and prove it via L\'evy's characterisation.
+    \item Construct $\Pt$ from the market price of risk and show discounted prices are
+      $\Pt$-martingales.
+    \item Derive the hedge from martingale representation; state both FTAPs.
+    \item Derive the BSM formula with a dividend yield.
+    \item Derive $\Delta,\Gamma,\mathcal{V},\Theta,\rho$ and the second-order Greeks vanna, volga,
+      charm, speed in closed form.
+    \item Explain the gamma--theta trade-off and the $N^{-1/2}$ law of discrete hedging.
+    \item Implement and test the Greeks against finite differences.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Motivation: from $\alpha$ to $r$}
+  \small
+  Under the real-world measure $\mathbb{P}$: $\dd S=\alpha S\,\dd t+\sigma S\,\dd W$, money market
+  $\dd B=rB\,\dd t$, discount process $D=1/B$. By the product rule,
+  \[
+    \dd(DS)=\sigma DS\Bigl[\underbrace{\frac{\alpha-r}{\sigma}}_{\Theta}\dd t+\dd W\Bigr]
+    =\sigma DS\,\bigl[\Theta\,\dd t+\dd W\bigr].
+  \]
+  \begin{itemize}
+    \item $\Theta=(\alpha-r)/\sigma$ is the \textbf{market price of risk} (excess return per unit of
+      volatility).
+    \item If $\Wt(t)=W(t)+\int_0^t\Theta\,\dd u$ were a Brownian motion under some measure, then
+      $\dd(DS)=\sigma DS\,\dd\Wt$ would be a martingale --- exactly what pricing needs.
+    \item Class 02 already did this for a single normal: $Z=e^{-\theta X-\theta^2/2}$ makes
+      $X+\theta$ standard normal. Girsanov does it for the whole path.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Girsanov's theorem (Shreve II, 5.2.3)}
+  \begin{block}{Theorem}
+    Let $\Theta$ be adapted and
+    \[
+      Z(t)=\exp\Bigl(-\int_0^t\Theta\,\dd W-\tfrac12\int_0^t\Theta^2\,\dd u\Bigr),\qquad
+      \Wt(t)=W(t)+\int_0^t\Theta(u)\,\dd u .
+    \]
+    Assume $\mathbb{E}\int_0^T\Theta^2Z^2\,\dd u<\infty$, so that $Z$ is a martingale with
+    $\mathbb{E}Z(T)=1$. Define $\Pt(A)=\int_AZ(T)\,\dd\mathbb{P}$. Then $\Wt$ is a Brownian motion
+    under $\Pt$ on $[0,T]$.
+  \end{block}
+  \begin{itemize}
+    \item A sufficient condition in practice: Novikov, $\mathbb{E}\exp\bigl(\tfrac12\int_0^T\Theta^2\,\dd u\bigr)<\infty$
+      (\O ksendal ch.\ 8); trivially true for bounded $\Theta$.
+    \item Only the \emph{drift} changes. Volatility, quadratic variation and null sets are the same
+      under $\mathbb{P}$ and $\Pt$.
+    \item Multidimensional version: $\Theta\in\mathbb{R}^d$, $Z=\exp(-\int\Theta\cdot\dd W-\tfrac12\int\|\Theta\|^2)$
+      (Shreve II, 5.4.1).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Proof sketch}
+  \small
+  \textbf{Step 1 (Lemma 5.2.2).} For $\F(t)$-measurable $Y$ and $s\le t$:
+  $\Et[Y\mid\F(s)]=\frac{1}{Z(s)}\mathbb{E}[YZ(t)\mid\F(s)]$ --- the continuous-time version of
+  Class 02's lemma. So $M$ is a $\Pt$-martingale iff $MZ$ is a $\mathbb{P}$-martingale.\\[4pt]
+  \textbf{Step 2.} $\dd Z=-\Theta Z\,\dd W$ (It\^o on the exponential). Product rule:
+  \[
+    \dd(\Wt Z)=\Wt\,\dd Z+Z\,\dd\Wt+\dd\Wt\,\dd Z
+    =-\Wt\Theta Z\,\dd W+Z\,\dd W+Z\Theta\,\dd t-\Theta Z\,\dd t
+    =(1-\Theta\Wt)Z\,\dd W .
+  \]
+  No $\dd t$ term: $\Wt Z$ is a $\mathbb{P}$-martingale, so $\Wt$ is a $\Pt$-martingale.\\[4pt]
+  \textbf{Step 3.} $\Wt$ is continuous with $[\Wt,\Wt](t)=[W,W](t)=t$ (adding a $\dd t$ term
+  does not change quadratic variation, and quadratic variation is a pathwise quantity, the same
+  under equivalent measures).\\[4pt]
+  \textbf{Step 4.} L\'evy's characterisation (Class 04): $\Wt$ is a $\Pt$-Brownian motion. $\square$
+\end{frame}
+
+\begin{frame}{Risk-neutral pricing (Shreve II, 5.2.2--5.2.4)}
+  \small
+  With $\Theta=(\alpha-r)/\sigma$ and $\Pt$ from Girsanov:
+  \[
+    \dd S=rS\,\dd t+\sigma S\,\dd\Wt,\qquad \dd(DS)=\sigma DS\,\dd\Wt .
+  \]
+  \begin{itemize}
+    \item Self-financing portfolio with $\Delta$ shares:
+      $\dd X=\Delta\,\dd S+r(X-\Delta S)\,\dd t$, so $\dd(DX)=\Delta\,\dd(DS)=\Delta\sigma DS\,\dd\Wt$:
+      \textbf{discounted wealth is a $\Pt$-martingale} for every strategy.
+    \item If $X(T)=V(T)$ a.s., then $D(t)X(t)=\Et[D(T)V(T)\mid\F(t)]$, giving the
+      \textbf{risk-neutral pricing formula}
+      \[
+        V(t)=\Et\Bigl[e^{-\int_t^TR(u)\,\dd u}\,V(T)\Bigm|\F(t)\Bigr].
+      \]
+    \item This is the expectation that Feynman--Kac (Class 05) turns into a PDE.
+  \end{itemize}
+  \keyidea{$\Pt$ is a computational device equivalent to $\mathbb{P}$. Prices are identical
+  whatever $\alpha$ is; only $\sigma$ (quadratic variation) survives the change of measure.}
+\end{frame}
+
+\begin{frame}{Hedging and the fundamental theorems}
+  \small
+  \textbf{Martingale representation (Shreve II, 5.3.1--5.3.2).} If $\F$ is generated by $W$,
+  then $D(t)V(t)=V(0)+\int_0^t\widetilde\Gamma(u)\,\dd\Wt(u)$ for some adapted
+  $\widetilde\Gamma$. Matching with $\dd(DX)=\Delta\sigma DS\,\dd\Wt$:
+  \[
+    \Delta(t)=\frac{\widetilde\Gamma(t)}{\sigma(t)D(t)S(t)} .
+  \]
+  \textbf{Fundamental theorems (Shreve II, 5.4):}
+  \begin{enumerate}
+    \item If a risk-neutral measure exists, there is no arbitrage.
+      (Discounted wealth is a $\Pt$-martingale; $X(0)=0$, $X(T)\ge0$ forces $X(T)=0$ a.s.)
+    \item A market with a risk-neutral measure is \textbf{complete} iff that measure is unique.
+  \end{enumerate}
+  With $m$ stocks and $d$ Brownian motions, $\Pt$ exists iff the \emph{market price of risk
+  equations} $\alpha_i-R=\sum_{j=1}^d\sigma_{ij}\Theta_j$, $i=1..m$, have a solution;
+  uniqueness needs as many independent traded risks as Brownian motions.
+\end{frame}
+
+\begin{frame}{The BSM formula with a dividend yield (Shreve II, 5.5.2)}
+  \small
+  Continuous yield $q$: under $\Pt$, $\dd S=(r-q)S\,\dd t+\sigma S\,\dd\Wt$, so with
+  $\tau=T-t$, $Y\sim\mathcal{N}(0,1)$ independent of $\F(t)$,
+  \[
+    S(T)=S(t)\exp\bigl(-\sigma\sqrt\tau\,Y+(r-q-\tfrac12\sigma^2)\tau\bigr).
+  \]
+  The Gaussian integral of Class 05 (independence lemma, completing the square) gives
+  \[
+    \boxed{\ c(t,x)=xe^{-q\tau}N(d_+)-Ke^{-r\tau}N(d_-),\qquad
+    d_\pm=\frac{\ln(x/K)+(r-q\pm\tfrac12\sigma^2)\tau}{\sigma\sqrt\tau}\ }
+  \]
+  and the put from parity, $p=c-xe^{-q\tau}+Ke^{-r\tau}=Ke^{-r\tau}N(-d_-)-xe^{-q\tau}N(-d_+)$.
+  \begin{itemize}
+    \item $N(d_-)=\Pt(S(T)>K)$: risk-neutral exercise probability.
+    \item $N(d_+)$: the same probability under the measure with the stock as num\'eraire
+      (Class 10).
+    \item The PDE becomes $c_t+(r-q)xc_x+\tfrac12\sigma^2x^2c_{xx}=rc$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{First-order Greeks and the key identity}
+  \small
+  \textbf{Identity.} $\ln\dfrac{\varphi(d_-)}{\varphi(d_+)}=\dfrac{d_+^2-d_-^2}{2}=\dfrac{(d_+-d_-)(d_++d_-)}{2}
+  =\ln\dfrac xK+(r-q)\tau$, hence
+  \[
+    xe^{-q\tau}\varphi(d_+)=Ke^{-r\tau}\varphi(d_-).
+  \]
+  \textbf{Delta.} $\partial_xd_+=\partial_xd_-$, so differentiating $c$:
+  \[
+    \Delta=e^{-q\tau}N(d_+)+\bigl[xe^{-q\tau}\varphi(d_+)-Ke^{-r\tau}\varphi(d_-)\bigr]\partial_xd_+
+    =e^{-q\tau}N(d_+) .
+  \]
+  The same cancellation gives all the others (call; $\Theta$ in calendar time $t$):
+  \begin{center}
+  \begin{tabular}{lll}
+    \toprule
+    $\Gamma=\dfrac{e^{-q\tau}\varphi(d_+)}{x\sigma\sqrt\tau}$ & $\mathcal{V}=\partial_\sigma c=xe^{-q\tau}\varphi(d_+)\sqrt\tau$ &
+    $\rho=\partial_rc=K\tau e^{-r\tau}N(d_-)$\\[6pt]
+    \multicolumn{3}{l}{$\Theta=\partial_tc=-\dfrac{xe^{-q\tau}\varphi(d_+)\sigma}{2\sqrt\tau}-rKe^{-r\tau}N(d_-)+qxe^{-q\tau}N(d_+)$}\\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Theta, gamma and the P\&L of a delta hedge}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \small
+      The PDE rewritten in Greeks:
+      \[
+        \Theta+(r-q)x\Delta+\tfrac12\sigma^2x^2\Gamma=rc .
+      \]
+      \textbf{Hedged P\&L} ($q=0$): hold $c$, short $\Delta=c_x$ shares, finance at $r$. Over
+      $\dd t$, by It\^o and the PDE,
+      \[
+        \dd c-\Delta\,\dd S-r(c-\Delta S)\,\dd t=\tfrac12\Gamma S^2\Bigl[\Bigl(\frac{\dd S}{S}\Bigr)^2-\sigma^2\dd t\Bigr].
+      \]
+      Long gamma earns when realised variance exceeds implied; theta is the rent paid for it
+      (Passarelli ch.\ 13 ``gamma scalping'').
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.058cm,y=55cm,font=\scriptsize]
+        \draw[-Latex] (60,0) -- (145,0) node[right] {$S$};
+        \draw[-Latex] (60,0) -- (60,0.046) node[above] {$\Gamma$};
+        \draw[accent,thick] plot[domain=60:140,samples=60]
+          (\x,{exp(-0.5*((ln(\x/100)+0.07)/0.2)^2)/sqrt(2*pi)/(\x*0.2)});
+        \draw[warn,thick] plot[domain=60:140,samples=80]
+          (\x,{exp(-0.5*((ln(\x/100)+0.0175)/0.1)^2)/sqrt(2*pi)/(\x*0.1)});
+        \draw (100,0.001) -- (100,-0.001) node[below] {$K$};
+        \node[accent] at (128,0.016) {$\tau=1$};
+        \node[warn] at (118,0.036) {$\tau=0.25$};
+      \end{tikzpicture}\\
+      {\scriptsize $\Gamma$ for $K=100$, $\sigma=20\%$, $r=5\%$: concentrates at the strike as $\tau\downarrow0$.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Second-order Greeks: derivations}
+  \small
+  Use $\partial_\sigma d_+=-d_-/\sigma$, $\partial_\sigma d_-=-d_+/\sigma$,
+  $\partial_\tau d_+=\dfrac{2(r-q)\tau-d_-\sigma\sqrt\tau}{2\tau\sigma\sqrt\tau}$,
+  $\varphi'(z)=-z\varphi(z)$.
+  \begin{itemize}
+    \item \textbf{Vanna} $=\partial_\sigma\Delta=\partial_x\mathcal{V}$:\quad
+      $e^{-q\tau}\varphi(d_+)\,\partial_\sigma d_+=-e^{-q\tau}\varphi(d_+)\,\dfrac{d_-}{\sigma}$.
+    \item \textbf{Volga} (vomma) $=\partial_\sigma\mathcal{V}$:\quad
+      $xe^{-q\tau}\sqrt\tau\,\varphi(d_+)(-d_+)\partial_\sigma d_+=\mathcal{V}\,\dfrac{d_+d_-}{\sigma}$.
+    \item \textbf{Speed} $=\partial_x\Gamma$:\quad
+      $-\dfrac{\Gamma}{x}\Bigl(1+\dfrac{d_+}{\sigma\sqrt\tau}\Bigr)$.
+    \item \textbf{Charm} $=\partial_t\Delta=-\partial_\tau\Delta$ (calendar time):
+      \[
+        qe^{-q\tau}N(d_+)-e^{-q\tau}\varphi(d_+)\,\frac{2(r-q)\tau-d_-\sigma\sqrt\tau}{2\tau\sigma\sqrt\tau}.
+      \]
+  \end{itemize}
+  Use: vanna/volga drive smile risk and the Vanna--Volga method (Class 11); charm is the
+  overnight delta drift; speed tells how fast a gamma hedge goes stale.
+\end{frame}
+
+\begin{frame}{Worked numbers}
+  \small
+  Call, $x=K=100$, $\tau=1$, $r=5\%$, $q=0$, $\sigma=20\%$: $d_+=0.35$, $d_-=0.15$.
+  \begin{center}
+  \begin{tabular}{lrl}
+    \toprule
+    Quantity & Value & Units / convention\\
+    \midrule
+    Price $c$ & $10.4506$ & \\
+    $\Delta$ & $0.6368$ & per unit of $S$\\
+    $\Gamma$ & $0.018762$ & per unit of $S$, squared\\
+    $\mathcal{V}$ & $37.524$ & per unit of $\sigma$ ($0.3752$ per vol point)\\
+    $\Theta$ & $-6.414$ & per year ($\approx-0.0176$ per calendar day)\\
+    $\rho$ & $53.232$ & per unit of $r$\\
+    Vanna & $-0.2814$ & per unit of $\sigma$\\
+    Volga & $9.850$ & per unit of $\sigma$, squared\\
+    Charm & $-0.06567$ & per year\\
+    Speed & $-0.000516$ & per unit of $S$, cubed\\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  Every value above was checked against central finite differences of the price.
+\end{frame}
+
+\begin{frame}[fragile]{Python: analytic Greeks with a finite-difference test}
+\begin{lstlisting}[language=Python]
+import numpy as np
+from scipy.stats import norm
+
+def bs_call(x, K, tau, r, q, s):
+    st = s * np.sqrt(tau)
+    dp = (np.log(x / K) + (r - q + s * s / 2) * tau) / st; dm = dp - st
+    eq, er, n, Np = np.exp(-q * tau), np.exp(-r * tau), norm.pdf(dp), norm.cdf(dp)
+    vega = x * eq * n * np.sqrt(tau); gamma = eq * n / (x * st)
+    return dict(price=x * eq * Np - K * er * norm.cdf(dm), delta=eq * Np,
+                gamma=gamma, vega=vega, vanna=-eq * n * dm / s,
+                volga=vega * dp * dm / s, speed=-gamma / x * (1 + dp / st),
+                charm=q * eq * Np - eq * n * (2 * (r - q) * tau - dm * st) / (2 * tau * st))
+
+P = lambda x, s: bs_call(x, 100, 1, .05, 0, s)["price"]
+h, g = 1e-3, bs_call(100, 100, 1, .05, 0, .2)
+fd = (P(100 + h, .2 + h) - P(100 + h, .2 - h) - P(100 - h, .2 + h) + P(100 - h, .2 - h)) / (4 * h * h)
+assert abs(fd / g["vanna"] - 1) < 1e-4          # repeat for every Greek in the lab
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{C++ for \texttt{qlib}: the core of the analytic module}
+\begin{lstlisting}[language=C++]
+#include <cmath>
+struct BsGreeks { double price, delta, gamma, vega, theta, rho, vanna, volga; };
+inline double ncdf(double z) { return 0.5 * std::erfc(-z / std::sqrt(2.0)); }
+inline double npdf(double z) { return 0.3989422804014327 * std::exp(-0.5 * z * z); }
+
+BsGreeks bs_call(double x, double K, double tau, double r, double q, double s) {
+    const double st = s * std::sqrt(tau), half_var = 0.5 * s * s;
+    const double dp = (std::log(x / K) + (r - q + half_var) * tau) / st, dm = dp - st;
+    const double eq = std::exp(-q * tau), er = std::exp(-r * tau), n = npdf(dp);
+    BsGreeks g{};
+    g.price = x * eq * ncdf(dp) - K * er * ncdf(dm);
+    g.delta = eq * ncdf(dp);   g.gamma = eq * n / (x * st);
+    g.vega  = x * eq * n * std::sqrt(tau);   g.rho = K * tau * er * ncdf(dm);
+    g.theta = -x * eq * n * s / (2 * std::sqrt(tau)) - r * K * er * ncdf(dm)
+              + q * x * eq * ncdf(dp);
+    g.vanna = -eq * n * dm / s;   g.volga = g.vega * dp * dm / s;
+    return g;
+}
+\end{lstlisting}
+  \small Lab adds speed, charm, the put, an implied-vol solver (Newton with a Brent fallback;
+  Duffy Appendix 2) and pybind11 bindings.
+\end{frame}
+
+\begin{frame}{Discrete hedging: the $N^{-1/2}$ law}
+  \begin{itemize}
+    \item Hedging $N$ times over $[0,T]$ at the correct volatility leaves a P\&L that is
+      \emph{unbiased} but random: each step contributes
+      $\tfrac12\Gamma S^2\bigl[(\Delta S/S)^2-\sigma^2\Delta t\bigr]$, a centred $\chi^2$-type term.
+    \item Derman--Miller--Park (DE ch.\ 6, eq.\ 6.12): the standard deviation of the hedging error is
+      approximately
+      \[
+        \sigma_{\text{P\&L}}\approx\sqrt{\frac{\pi}{4}}\,\mathcal{V}\,\frac{\sigma}{\sqrt N}.
+      \]
+    \item Halving the error needs four times as many rebalances; transaction costs grow with $N$
+      (DE ch.\ 7) --- the trade-off behind every hedging frequency choice.
+    \item Lab experiment: delta-hedge under simulated GBM for $N=1,\dots,252$, regress
+      $\ln\sigma_{\text{P\&L}}$ on $\ln N$, and once on a historical SPY path.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Pitfalls}
+  \begin{itemize}
+    \item Girsanov without checking that $Z$ is a true martingale ($\mathbb{E}Z(T)=1$).
+    \item Believing $\Pt$-probabilities are forecasts: $N(d_-)$ is not the real-world probability of
+      exercise.
+    \item Sign and unit conventions: $\Theta$ per year vs.\ per day, in $t$ vs.\ in $\tau$;
+      vega per unit vs.\ per vol point; rho per unit vs.\ per bp.
+    \item Forgetting $q$ (or the forward) in delta: $\Delta=e^{-q\tau}N(d_+)$, not $N(d_+)$.
+    \item Finite-difference checks with a step too small (cancellation) or one-sided (bias): use
+      central differences and relative errors.
+    \item Evaluating $d_\pm$ at $\tau=0$ or $\sigma=0$: guard the limits explicitly.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lab brief}
+  \labbox{\textbf{Folder:} \texttt{Labs/lab-06-girsanov-bsm-greeks/}\\[2pt]
+  \textbf{C++ + Python:} analytic BS module with all first- and second-order Greeks plus speed and
+  charm, a Newton/Brent implied-vol solver (Duffy Appendix 2) and pybind11 bindings. A Python
+  experiment then delta-hedges at frequencies $N=1\dots252$ under simulated GBM, and once on a
+  historical SPY path. Data: FRED SP500 or \texttt{yfinance} SPY.\\[2pt]
+  \textbf{Measurable output:}
+  \begin{itemize}
+    \item every analytic Greek matches central finite differences to $10^{-6}$ relative error;
+    \item the std of hedging P\&L scales as $N^{-1/2}$ (fitted slope within $\pm0.05$; DE ch.\ 6);
+    \item IV solver round-trips to $10^{-10}$.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{Readings}
+  \small
+  \begin{itemize}
+    \reading{Shreve II, ch.\ 5 Risk-Neutral Pricing (5.2--5.5); ch.\ 7 Exotic Options}{core}
+    \reading{Hull (9th Global ed.), ch.\ 15 The Black--Scholes--Merton model; ch.\ 19 The Greek letters}{core}
+    \reading{Arguin, ch.\ 9 Change of Probability; ch.\ 10 (10.4 BS, 10.5 Greeks, 10.6)}{core}
+    \reading{Taleb, \emph{Dynamic Hedging}, ch.\ 7--11 (Delta; Gamma; Vega; Theta and minor Greeks)}{Greeks}
+    \reading{Derman, Miller \& Park, ch.\ 5--7 (hedged P\&L; discrete hedging; costs)}{hedging}
+    \reading{Natenberg ch.\ 7--9; Passarelli ch.\ 2, 7, 13}{practice}
+    \reading{Baxter \& Rennie ch.\ 3--4; Steele ch.\ 10, 12--14; Klebaner ch.\ 10--11}{supporting}
+    \reading{Haugh, IEOR E4707 ``Black-Scholes and the Volatility Surface''}{model course}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Self-check questions}
+  \begin{enumerate}
+    \item Where exactly does L\'evy's characterisation enter the proof of Girsanov?
+    \item Show that $\dd(DX)=\Delta\,\dd(DS)$ for a self-financing portfolio.
+    \item Why does a unique $\Pt$ imply completeness in the one-stock, one-BM model?
+    \item Derive $\rho$ and $\Theta$ for the call using the key identity.
+    \item Show $\partial_\sigma\Delta=\partial_x\mathcal{V}$ and compute both from the formulas.
+    \item A long ATM straddle is delta-hedged daily. Realised vol is $15\%$, implied $20\%$.
+      What is the sign of the expected P\&L, and which Greek sets its size?
+    \item By what factor must $N$ grow to cut the hedging-error std by $10$?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item Girsanov: $Z=\exp(-\int\Theta\,\dd W-\tfrac12\int\Theta^2)$ turns $W+\int\Theta$ into a
+      Brownian motion; with $\Theta=(\alpha-r)/\sigma$ discounted prices become martingales.
+    \item Risk-neutral pricing formula; hedge from martingale representation; FTAPs: existence
+      $\Leftrightarrow$ no arbitrage, uniqueness $\Leftrightarrow$ completeness.
+    \item BSM with yield $q$; every Greek follows from $xe^{-q\tau}\varphi(d_+)=Ke^{-r\tau}\varphi(d_-)$.
+    \item Hedged P\&L $=\tfrac12\Gamma S^2(\text{realised}-\text{implied variance})$; discrete hedging
+      error $\propto N^{-1/2}$.
+  \end{itemize}
+  \keyidea{Next class: Greeks without formulas --- differentiate the Monte Carlo estimator
+  itself (pathwise) or the density (likelihood ratio).}
+\end{frame}
+
+\end{document}

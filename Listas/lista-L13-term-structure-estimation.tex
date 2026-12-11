@@ -1,0 +1,654 @@
+% =============================================================================
+% L13 --- Term-structure estimation: exercise list with full answer key (one source, two PDFs).
+%   List:       pdflatex -interaction=nonstopmode -halt-on-error lista-L13-term-structure-estimation.tex   (run 2x)
+%   Answer key: pdflatex -interaction=nonstopmode -halt-on-error -jobname=lista-L13-term-structure-estimation-gabarito "\def\buildkey{}\input{lista-L13-term-structure-estimation.tex}"   (run 2x)
+% Numbers: python Listas/check/L13-check.py reproduces and asserts every number in the key.
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,breaklines=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{black!30},showstringspaces=false,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{black!55}}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+\newcommand{\listanum}{L13}
+\newcommand{\listatema}{L13 --- Term-structure estimation}
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\espacoresol}{3.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List \listanum\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags, e.g. (6.9.15) or (31.20).
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+% Block header
+\newcommand{\bloco}[3]{\bigskip\noindent
+  {\large\bfseries\color{blue!55!black}Block #1 --- #2}\hfill\textit{(#3)}\par
+  \noindent\rule{\linewidth}{0.3pt}\smallskip}
+
+% Question (automatic numbering; resets the equation counter)
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+% Source line that opens every real exercise
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+% Origin line that opens every original exercise (never a book source line)
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+% What a statement refers to outside itself (equation, example, earlier exercise, theorem)
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+
+% Notation list that opens every solution
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\setlength{\emergencystretch}{2em}
+
+% Solving space in the blank list
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+
+% Solution step (use inside sol)
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step --- #1.}~#2}
+\newcommand{\resposta}[1]{\par\smallskip\noindent\textbf{Answer.}~#1}
+\newcommand{\intuicao}[1]{\par\smallskip\noindent\textit{Intuition.}~#1}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\sloppy\color{black!60}\textbf{Ref:} #1\par}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\dd}{\,\mathrm{d}}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\sloppy\noindent\textbf{Instructions.} Ten exercises on Class~13 (\texttt{rules/13\_term-structure-estimation.md};
+deck \texttt{Aula/class-13/class-13-term-structure-estimation.tex}): five real exercises (Hull, \emph{Options, Futures,
+and Other Derivatives}, 9th Global ed.; Shreve, \emph{Stochastic Calculus for Finance II}) and five original exercises on
+the topics those books do not drill (Nelson--Siegel loadings, Diebold--Li, exact Vasicek and CIR likelihoods, the Kalman
+filter). Each real exercise opens with its source line and reproduces the statement verbatim; what it refers to follows in a
+\emph{Referenced material} block. Each original exercise opens with an \emph{Origin} line. Difficulty: basic Q1, Q3, Q5;
+hard Q6, Q10; the rest medium. Every number in the solutions is reproduced and asserted by
+\texttt{Listas/check/L13-check.py}. Show every step: this list is about derivations.\par}
+
+% =============================================================================
+\bloco{1}{Fitting the yield curve}{NS, Svensson, Diebold--Li \,\textbullet\, Questions 1--2}
+
+% ---------------------------------------------------------------- Q1
+\questao{Nelson--Siegel loadings: forward-rate origin, limits and the curvature hump.}
+\origem{original exercise on Nelson--Siegel factor loadings, built on \texttt{rules/13\_term-structure-estimation.md},
+``Nelson--Siegel and Svensson'', and the deck frames ``Nelson--Siegel: from forward to yield'' and ``Nelson--Siegel factor
+loadings''; Nawalkha--Soto--Beliaeva, \emph{Interest Rate Risk Modeling}, ch.~3.}
+
+The Nelson--Siegel instantaneous forward curve is $f(m)=\beta_0+\beta_1e^{-\lambda m}+\beta_2\,\lambda m\,e^{-\lambda m}$,
+$m\ge0$, $\lambda>0$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that the zero yield $y(\tau)=\frac1\tau\int_0^\tau f(m)\,dm$ is
+$y(\tau)=\beta_0+\beta_1\frac{1-e^{-\lambda\tau}}{\lambda\tau}+\beta_2\Big(\frac{1-e^{-\lambda\tau}}{\lambda\tau}-e^{-\lambda\tau}\Big)$.
+\item Find the limits of the three loadings as $\tau\to0$ and $\tau\to\infty$, and deduce $y(0^+)$ and $y(\infty)$.
+\item With $x=\lambda\tau$, show that the curvature loading $L_2(x)=\frac{1-e^{-x}}{x}-e^{-x}$ has a unique interior
+maximum at the positive root $x^\ast$ of $e^{x}=1+x+x^2$. Compute $x^\ast$, the maturity $\tau^\ast$ of the hump for the
+Diebold--Li value $\lambda=0.0609$ ($\tau$ in months), and $L_2(x^\ast)$.
+\item What happens to the curvature loading at a fixed $\tau$ as $\lambda\to0$ and as $\lambda\to\infty$? Why do Diebold
+and Li fix $\lambda$?
+\item For $(\beta_0,\beta_1,\beta_2)=(5\%,-2\%,1\%)$ and $\lambda=0.0609$, compute $y(0^+)$, $y(30)$, $y(120)$ and
+$y(\infty)$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $m$: maturity of an instantaneous forward; $\tau$: maturity of a zero yield; $x=\lambda\tau$ (dimensionless).
+\item $L_1(x)=\frac{1-e^{-x}}{x}$ (slope loading), $L_2(x)=L_1(x)-e^{-x}$ (curvature loading); the level loading is $1$.
+\end{notacao}
+\passo{(a) integrate the forward curve}{Term by term, with the substitution $u=\lambda m$:
+\begin{align}
+\frac1\tau\int_0^\tau e^{-\lambda m}dm&=\frac{1-e^{-\lambda\tau}}{\lambda\tau}=L_1(x),\\
+\frac1\tau\int_0^\tau\lambda m\,e^{-\lambda m}dm&=\frac1{\lambda\tau}\int_0^{x}ue^{-u}du
+=\frac{1-e^{-x}-xe^{-x}}{x}=L_1(x)-e^{-x}=L_2(x),
+\end{align}
+using $\int_0^xue^{-u}du=\big[-ue^{-u}-e^{-u}\big]_0^x=1-e^{-x}-xe^{-x}$. Adding $\beta_0$ gives the stated $y(\tau)$.}
+\passo{(b) limits}{Since $e^{-x}=1-x+\frac{x^2}2-\frac{x^3}6+O(x^4)$,
+\begin{equation}
+L_1(x)=1-\frac x2+\frac{x^2}6+O(x^3),\qquad L_2(x)=\frac x2-\frac{x^2}3+O(x^3).\label{q1:taylor}
+\end{equation}
+So $L_1\to1$, $L_2\to0$ as $\tau\to0$; and $L_1\le1/x\to0$, $L_2\to0$ as $\tau\to\infty$. Hence $y(0^+)=\beta_0+\beta_1$
+(the short rate) and $y(\infty)=\beta_0$ (the long rate).}
+\passo{(c) the hump}{Differentiate:
+\begin{equation}
+L_2'(x)=\frac{xe^{-x}-(1-e^{-x})}{x^2}+e^{-x}.
+\end{equation}
+Multiplying $L_2'(x)=0$ by $x^2e^{x}>0$ gives $x-e^{x}+1+x^2=0$, i.e.\ $e^{x}=1+x+x^2$. Let $g(x)=e^x-1-x-x^2$:
+$g(0)=g'(0)=0$ and $g''(x)=e^x-2$, so $g<0$ on $(0,\ln 2]$, then $g$ is convex and $g(x)\to\infty$; therefore $g$ has
+exactly one positive root, where $L_2'$ changes sign from $+$ to $-$ (by \eqref{q1:taylor} $L_2$ starts increasing, and
+$L_2\to0$ at $\infty$). Newton's method on $g$ gives
+\begin{equation}
+x^\ast=1.79328,\qquad \tau^\ast=\frac{x^\ast}{\lambda}=\frac{1.79328}{0.0609}=29.446\ \text{months},\qquad
+L_2(x^\ast)=0.29843 .
+\end{equation}
+This is the ``curvature loading peaks near 30 months'' choice of Diebold--Li.}
+\passo{(d) role of $\lambda$}{At fixed $\tau$: $\lambda\to0$ gives $x\to0$ and $L_2\approx x/2\to0$; $\lambda\to\infty$
+gives $x\to\infty$ and $L_2\to0$. Both extremes make $\beta_2$ unidentified (and $\lambda\to0$ also makes $L_1\to1$
+collinear with the level). With $\lambda$ fixed, the loadings are known numbers and $y_t(\tau)=\Lambda(\tau)\beta_t$ is
+linear in $\beta_t$: each date is an OLS regression, and the factors keep the same meaning over time.}
+\passo{(e) numbers}{With $\beta=(0.05,-0.02,0.01)$: $y(0^+)=0.05-0.02=3.0000\%$; $y(30)=4.3798\%$; $y(120)=4.8626\%$;
+$y(\infty)=5.0000\%$ (loadings at $30$: $L_1=0.45928$, $L_2=0.29838$; at $120$: $L_1=0.13674$, $L_2=0.13607$).}
+\resposta{$y$ is the average of the NS forward curve; $y(0^+)=\beta_0+\beta_1$, $y(\infty)=\beta_0$; the hump sits at
+$\lambda\tau^\ast=1.79328$, i.e.\ $29.45$ months for $\lambda=0.0609$, with height $0.29843$; the curve in (e) rises from
+$3\%$ to $5\%$.}
+\refbib{\texttt{rules/13\_term-structure-estimation.md}, ``Nelson--Siegel and Svensson''; deck, ``Nelson--Siegel factor loadings''; NSB ch.~3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{Diebold--Li in two steps: exact cross-section and AR(1) forecasts.}
+\origem{original exercise on the two-step Diebold--Li estimator, built on \texttt{rules/13\_term-structure-estimation.md},
+``Diebold--Li (2006)'', and the deck frame ``Diebold--Li: dynamic Nelson--Siegel''.}
+
+Take $\lambda=0.0609$ with maturities in months. On date $t$ the zero yields are $y_t(3)=3.00\%$, $y_t(24)=3.80\%$ and
+$y_t(120)=4.50\%$.
+\begin{enumerate}[label=(\alph*)]
+\item Write the $3\times3$ loading matrix and solve for $\beta_t=(\beta_{0t},\beta_{1t},\beta_{2t})$ exactly.
+\item Each factor follows $\beta_{i,t+1}-\mu_i=\phi_i(\beta_{i,t}-\mu_i)+\eta_{i,t+1}$ with
+$\mu=(5.0\%,-1.5\%,0)$ and $\phi=(0.99,0.95,0.80)$. Derive $\E_t[\beta_{i,t+h}]$ and compute the $h=1$ and $h=12$ factor
+forecasts and the implied forecasts of the 24-month yield.
+\item What is the random-walk forecast of the 24-month yield? Which test compares the two forecasts over a sample, and
+why does it need a HAC variance when $h=12$?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\Lambda(\tau)=(1,L_1(\lambda\tau),L_2(\lambda\tau))$: row of loadings; $\beta_t$: factors; $\mu_i,\phi_i$: AR(1) mean and coefficient.
+\end{notacao}
+\passo{(a) loadings and the solve}{From Q1, the rows for $\tau=3,24,120$ are
+\begin{equation}
+\Lambda=\begin{pmatrix}1&0.913968&0.080950\\1&0.525544&0.293679\\1&0.136745&0.136074\end{pmatrix}.
+\end{equation}
+Subtract row 1 from rows 2 and 3 to remove $\beta_0$:
+\begin{equation}
+-0.388424\,\beta_1+0.212729\,\beta_2=0.008,\qquad -0.777223\,\beta_1+0.055124\,\beta_2=0.015 .
+\end{equation}
+The determinant is $(-0.388424)(0.055124)-(0.212729)(-0.777223)=0.143926$, so
+\begin{align}
+\beta_1&=\frac{0.008(0.055124)-0.212729(0.015)}{0.143926}=-0.019107,\\
+\beta_2&=\frac{-0.388424(0.015)+0.777223(0.008)}{0.143926}=0.002720,\\
+\beta_0&=0.03-0.913968\beta_1-0.080950\beta_2=0.047243 .
+\end{align}
+So $\beta_t=(4.7243\%,-1.9107\%,0.2720\%)$; with three maturities the NS curve passes exactly through the data.}
+\passo{(b) $h$-step forecasts}{Iterating the AR(1) and using $\E_t\eta_{i,t+k}=0$,
+\begin{equation}
+\E_t[\beta_{i,t+h}]=\mu_i+\phi_i^h(\beta_{i,t}-\mu_i).\label{q2:fc}
+\end{equation}
+With $\phi^{12}=(0.886385,\,0.540360,\,0.068719)$, \eqref{q2:fc} gives
+\begin{align}
+\hat\beta_{t+1|t}&=(4.7270\%,\,-1.8901\%,\,0.2176\%),&\hat y_{t+1|t}(24)&=\Lambda(24)\hat\beta_{t+1|t}=3.7976\%,\\
+\hat\beta_{t+12|t}&=(4.7556\%,\,-1.7219\%,\,0.0187\%),&\hat y_{t+12|t}(24)&=3.8561\%.
+\end{align}
+The level hardly moves ($\phi_0$ near 1); the slope and curvature decay toward their means, which steepens the 24-month
+forecast over a year.}
+\passo{(c) benchmark}{The random walk forecasts $y_t(24)=3.80\%$ at every horizon. Over a sample of forecast errors
+$e^{(1)}_t,e^{(2)}_t$, the Diebold--Mariano statistic $DM=\bar d/\sqrt{\widehat{\mathrm{LRV}}(d)/n}$ with
+$d_t=(e^{(1)}_t)^2-(e^{(2)}_t)^2$ tests equal accuracy. Twelve-step errors overlap, so $d_t$ is serially correlated up to
+lag $h-1=11$ even under the null; the Newey--West long-run variance with $h-1$ lags accounts for it.}
+\resposta{$\beta_t=(4.7243\%,-1.9107\%,0.2720\%)$; forecasts of $y(24)$: $3.7976\%$ ($h=1$), $3.8561\%$ ($h=12$), versus
+$3.80\%$ for the random walk.}
+\refbib{\texttt{rules/13\_term-structure-estimation.md}, ``Diebold--Li (2006)'' and ``Diebold--Mariano test''; deck, ``Diebold--Li: dynamic Nelson--Siegel''.}
+\end{sol}
+
+% =============================================================================
+\bloco{2}{Affine short-rate models: bond prices and the two measures}{Vasicek, CIR, Hull--White \,\textbullet\, Questions 3--5}
+
+% ---------------------------------------------------------------- Q3
+\questao{Vasicek versus CIR: the 10-year zero-coupon bond.}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), Ch.~31,
+Practice Question 31.6, printed p.~758 [PDF p.~758]; answer in the on-disk Student Solutions Manual (Hull, 2014),
+Problem 31.6 [PDF p.~360].}
+
+Suppose that $a=0.1$ and $b=0.1$ in both the Vasicek and the Cox, Ingersoll, Ross model. In both models, the initial short
+rate is 10\% and the initial standard deviation of the short-rate change in a short time $\Delta t$ is $0.02\sqrt{\Delta t}$.
+Compare the prices given by the models for a zero-coupon bond that matures in year 10.
+\begin{refmaterial}
+Hull \S31.2 (pp.~730--732). Vasicek: $dr=a(b-r)\,dt+\sigma\,dz$, with $P(t,T)=A(t,T)e^{-B(t,T)r(t)}$ (31.6),
+$B(t,T)=\dfrac{1-e^{-a(T-t)}}{a}$ (31.7),
+$A(t,T)=\exp\Big[\dfrac{(B(t,T)-T+t)(a^2b-\sigma^2/2)}{a^2}-\dfrac{\sigma^2B(t,T)^2}{4a}\Big]$ (31.8).
+CIR (p.~732): $dr=a(b-r)\,dt+\sigma\sqrt r\,dz$, $P(t,T)=A(t,T)e^{-B(t,T)r(t)}$ with $\gamma=\sqrt{a^2+2\sigma^2}$ and
+\[B(t,T)=\frac{2(e^{\gamma(T-t)}-1)}{(\gamma+a)(e^{\gamma(T-t)}-1)+2\gamma},\qquad
+A(t,T)=\Big[\frac{2\gamma e^{(a+\gamma)(T-t)/2}}{(\gamma+a)(e^{\gamma(T-t)}-1)+2\gamma}\Big]^{2ab/\sigma^2}.\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $a$: reversion speed; $b$: reversion level; $\sigma_V$, $\sigma_C$: Vasicek and CIR volatility parameters; $\tau=T-t=10$.
+\end{notacao}
+\passo{match the volatilities}{The instantaneous standard deviation of $dr$ is $\sigma_V\sqrt{\Delta t}$ in Vasicek and
+$\sigma_C\sqrt{r_0}\sqrt{\Delta t}$ in CIR. Matching $0.02\sqrt{\Delta t}$ at $r_0=0.1$:
+$\sigma_V=0.02$, $\sigma_C=0.02/\sqrt{0.1}=0.063246$.}
+\passo{Vasicek}{$B=\frac{1-e^{-1}}{0.1}=6.32121$. In (31.8), $a^2b-\sigma^2/2=0.001-0.0002=0.0008$, so
+\begin{equation}
+\ln A=\frac{(6.32121-10)(0.0008)}{0.01}-\frac{0.0004(6.32121)^2}{0.4}=-0.294304-0.039958=-0.334261,
+\end{equation}
+$A=0.71587$ and $P_V=0.71587\,e^{-6.32121\times0.1}=0.71587\times0.531464=0.38046$.}
+\passo{CIR}{$\gamma=\sqrt{0.01+2(0.004)}=0.134164$, $e^{10\gamma}=3.825315$, and the common denominator is
+$(\gamma+a)(e^{10\gamma}-1)+2\gamma=0.929915$. Then
+\begin{equation}
+B=\frac{2(2.825315)}{0.929915}=6.07650,\qquad A=\Big[\frac{2(0.134164)e^{1.17082}}{0.929915}\Big]^{2ab/\sigma_C^2}
+=(0.930473)^{5}=0.69746,
+\end{equation}
+since $2ab/\sigma_C^2=0.002/0.0004=5$. So $P_C=0.69746\,e^{-0.607650}=0.37986$.}
+\resposta{Vasicek $0.38046$, CIR $0.37986$ per \$1 of face value: almost the same, because the volatilities are matched
+at the current rate; CIR is slightly cheaper (its $B$ is smaller but its convexity term is smaller still, since
+$\sigma_C\sqrt r$ falls when $r$ falls). The manual gives the same two numbers.}
+\refbib{Hull \S31.2; \texttt{rules/13\_term-structure-estimation.md}, ``Vasicek'' and ``CIR''; S-II \S6.5 and \S10.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Solving the Hull--White bond-price ODEs.}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II: Continuous-Time Models} (Springer, 2004), Ch.~6,
+Exercise 6.3, printed p.~285 [PDF p.~305]; solution in the on-disk S-II solution manual [PDF p.~57].}
+
+\textbf{Exercise 6.3 (Solution of Hull-White model).} This exercise solves the ordinary differential equations (6.5.8)
+and (6.5.9) to produce the solutions $C(t,T)$ and $A(t,T)$ given in (6.5.10) and (6.5.11).
+\begin{enumerate}[label=(\roman*)]
+\item Use equation (6.5.8) with $s$ replacing $t$ to show that
+\[\frac{d}{ds}\Big[e^{-\int_0^sb(v)dv}C(s,T)\Big]=-e^{-\int_0^sb(v)dv}.\]
+\item Integrate the equation in (i) from $s=t$ to $s=T$, and use the terminal condition $C(T,T)$ to obtain (6.5.10).
+\item Replace $t$ by $s$ in (6.5.9), integrate the resulting equation from $s=t$ to $s=T$, use the terminal condition
+$A(T,T)=0$, and obtain (6.5.11).
+\end{enumerate}
+\begin{refmaterial}
+S-II Example 6.5.1 (pp.~274--275): in the Hull--White model $dR(t)=(a(t)-b(t)R(t))\,dt+\sigma(t)\,d\widetilde W(t)$, where
+$a(t),b(t),\sigma(t)$ are nonrandom positive functions of time; the bond price is $f(t,r)=e^{-rC(t,T)-A(t,T)}$, with the
+terminal condition (6.5.5) $f(T,r)=1$, which implies $C(T,T)=A(T,T)=0$. The equations are
+\[C'(t,T)=b(t)C(t,T)-1,\qquad(6.5.8)\qquad\qquad A'(t,T)=-a(t)C(t,T)+\tfrac12\sigma^2(t)C^2(t,T),\qquad(6.5.9)\]
+\[C(t,T)=\int_t^Te^{-\int_t^sb(v)dv}ds,\qquad(6.5.10)\qquad A(t,T)=\int_t^T\Big(a(s)C(s,T)-\tfrac12\sigma^2(s)C^2(s,T)\Big)ds.\qquad(6.5.11)\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $'$ denotes $\partial/\partial t$ (or $\partial/\partial s$) with $T$ fixed; $\beta(s)=\int_0^sb(v)dv$, so $\beta'(s)=b(s)$.
+\end{notacao}
+\passo{(i)}{By the product rule and (6.5.8) at time $s$,
+\begin{equation}
+\frac{d}{ds}\big[e^{-\beta(s)}C(s,T)\big]=e^{-\beta(s)}\big(-b(s)C(s,T)+C'(s,T)\big)=e^{-\beta(s)}\big(-bC+bC-1\big)=-e^{-\beta(s)}.
+\end{equation}}
+\passo{(ii)}{Integrate from $s=t$ to $s=T$:
+$e^{-\beta(T)}C(T,T)-e^{-\beta(t)}C(t,T)=-\int_t^Te^{-\beta(s)}ds$. With $C(T,T)=0$, multiply by $e^{\beta(t)}$:
+\begin{equation}
+C(t,T)=\int_t^Te^{-(\beta(s)-\beta(t))}ds=\int_t^Te^{-\int_t^sb(v)dv}ds,
+\end{equation}
+which is (6.5.10).}
+\passo{(iii)}{(6.5.9) at time $s$ is $A'(s,T)=-a(s)C(s,T)+\frac12\sigma^2(s)C^2(s,T)$. Integrating,
+$A(T,T)-A(t,T)=\int_t^T\big(-a(s)C(s,T)+\frac12\sigma^2(s)C^2(s,T)\big)ds$, and $A(T,T)=0$ gives (6.5.11).}
+\passo{check: constant coefficients give Vasicek}{Put $b(t)=\kappa$, $a(t)=\kappa\theta$, $\sigma(t)=\sigma$ and
+$u=T-t$. Then $C=\frac{1-e^{-\kappa u}}{\kappa}=:B$, and
+$\int_t^TC\,ds=\frac{u-B}{\kappa}$, $\int_t^TC^2ds=\frac{u-B-\kappa B^2/2}{\kappa^2}$ (use
+$\frac{1-e^{-2\kappa u}}{2\kappa}=B-\frac{\kappa B^2}2$). Hence
+\begin{equation}
+A=\Big(\theta-\frac{\sigma^2}{2\kappa^2}\Big)(u-B)+\frac{\sigma^2B^2}{4\kappa},\qquad
+P=e^{-rB-A}=\exp\Big\{\Big(\theta-\frac{\sigma^2}{2\kappa^2}\Big)(B-u)-\frac{\sigma^2B^2}{4\kappa}-Br\Big\},
+\end{equation}
+which is Hull's (31.6)--(31.8) with $a\to\kappa$, $b\to\theta$, and the bond formula of the rules file.}
+\resposta{(6.5.10) and (6.5.11) follow by an integrating factor and by direct integration; with constant coefficients
+they reduce to the Vasicek bond price. This agrees with the solution manual.}
+\refbib{S-II \S6.5, Example 6.5.1; \texttt{rules/13\_term-structure-estimation.md}, ``Vasicek'' (affine bond price).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{Market price of interest-rate risk: $\mathbb P$ versus $\mathbb Q$.}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), Ch.~31,
+Practice Question 31.22, printed p.~759 [PDF p.~759]; answer in the on-disk Student Solutions Manual, Problem 31.22
+[PDF pp.~366--367].}
+
+Suppose that short rate $r$ is 4\% and its real-world process is $dr=0.1[0.05-r]\,dt+0.01\,dz$, while the risk-neutral
+process is $dr=0.1[0.11-r]\,dt+0.01\,dz$.
+\begin{enumerate}[label=(\alph*)]
+\item What is the market price of interest rate risk?
+\item What is the expected return and volatility for a 5-year zero-coupon bond in the risk-neutral world?
+\item What is the expected return and volatility for the 5-year zero-coupon bond in the real world?
+\end{enumerate}
+\begin{refmaterial}
+Hull \S31.2, p.~734: in a risk-neutral world the Vasicek bond follows $dP(t,T)=r(t)P(t,T)\,dt-\sigma B(t,T)P(t,T)\,dz(t)$,
+$B$ as in (31.7). Hull Ch.~28: for a variable with drift $m$ and volatility $s$ (coefficient of $dz$), moving from the real
+world to the traditional risk-neutral world reduces the drift by $\lambda s$, where $\lambda$ is the market price of risk.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\lambda$: market price of $dz$-risk (Hull's sign convention); $\sigma=0.01$, $a=0.1$; $\sigma_P$: coefficient of $dz$ in $dP/P$.
+\end{notacao}
+\passo{(a)}{Risk-neutral drift $=$ real drift $-\lambda\sigma$:
+$0.1(0.11-r)=0.1(0.05-r)-\lambda(0.01)$, so $0.006=-0.01\lambda$ and $\lambda=-0.6$. Equivalently
+$b^{\mathbb Q}=b^{\mathbb P}-\lambda\sigma/a=0.05+0.6(0.01)/0.1=0.11$, the rule $\theta^{\mathbb Q}=\theta^{\mathbb P}-\lambda\sigma/\kappa$.}
+\passo{(b)}{$B(0,5)=\frac{1-e^{-0.5}}{0.1}=3.93469$, so $\sigma_P=-\sigma B=-0.0393469$. In the risk-neutral world every
+traded asset earns $r$: expected return $4\%$, volatility $|\sigma_P|=3.935\%$.}
+\passo{(c)}{The bond's real-world drift is its risk-neutral drift plus $\lambda\sigma_P$:
+\begin{equation}
+\mu_P=0.04+(-0.6)(-0.0393469)=0.0636082,\qquad dP=0.06361\,P\,dt-0.03935\,P\,dz .
+\end{equation}
+Expected return $6.361\%$, volatility unchanged at $3.935\%$ (Girsanov changes drifts, not volatilities).}
+\resposta{$\lambda=-0.6$; risk-neutral: $4\%$ and $3.935\%$; real world: $6.361\%$ and $3.935\%$. This matches the manual.
+The time series of $r$ identifies $b^{\mathbb P}$; bond prices identify $b^{\mathbb Q}$; $\sigma$ is common.}
+\refbib{Hull \S31.2 and Ch.~28; \texttt{rules/13\_term-structure-estimation.md}, ``$\mathbb P$ vs $\mathbb Q$''.}
+\end{sol}
+
+% =============================================================================
+\bloco{3}{Transition densities and likelihoods}{CIR, Vasicek MLE, Kalman \,\textbullet\, Questions 6--10}
+
+% ---------------------------------------------------------------- Q6
+\questao{The CIR process as a sum of squared OU processes: non-central $\chi^2$ transition.}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~6, Exercise 6.6, printed pp.~286--288
+[PDF pp.~306--308]; solution in the on-disk S-II solution manual [PDF p.~60].}
+
+\textbf{Exercise 6.6 (Moment-generating function for Cox-Ingersoll-Ross process).}
+\begin{enumerate}[label=(\roman*)]
+\item Let $W_1,\dots,W_d$ be independent Brownian motions and let $b$ and $\sigma$ be positive constants. For
+$j=1,\dots,d$, let $X_j(t)$ be the solution of the \emph{Ornstein-Uhlenbeck} stochastic differential equation
+\[dX_j(t)=-\frac b2X_j(t)\,dt+\frac12\sigma\,dW_j(t).\tag{6.9.15}\]
+Show that
+\[X_j(t)=e^{-\frac12bt}\Big[X_j(0)+\frac\sigma2\int_0^te^{\frac12bu}dW_j(u)\Big].\tag{6.9.16}\]
+Show further that for fixed $t$, the random variable $X_j(t)$ is normal with
+\[\E X_j(t)=e^{-\frac12bt}X_j(0),\quad\mathrm{Var}(X_j(t))=\frac{\sigma^2}{4b}\big[1-e^{-bt}\big].\tag{6.9.17}\]
+(Hint: Use Theorem 4.4.9.)
+\item Define
+\[R(t)=\sum_{j=1}^dX_j^2(t),\tag{6.9.18}\]
+and show that
+\[dR(t)=\big(a-bR(t)\big)dt+\sigma\sqrt{R(t)}\,dB(t),\tag{6.9.19}\]
+where $a=\frac{d\sigma^2}4$ and
+\[B(t)=\sum_{j=1}^d\int_0^t\frac{X_j(s)}{\sqrt{R(s)}}dW_j(s)\tag{6.9.20}\]
+is a Brownian motion. In other words, $R(t)$ is a Cox-Ingersoll-Ross interest rate process (Example 6.5.2). (Hint: Use
+L\'evy's Theorem, Theorem 4.6.4, to show that $B(t)$ is a Brownian motion.)
+\item Suppose $R(0)>0$ is given, and define $X_j(0)=\sqrt{\frac{R(0)}d}$. Show then that $X_1(t),\dots,X_d(t)$ are
+independent, identically distributed, normal random variables, each having expectation
+$\mu(t)=e^{-\frac12bt}\sqrt{\frac{R(0)}d}$ and variance $v(t)=\frac{\sigma^2}{4b}\big[1-e^{-bt}\big]$.
+\item Part (iii) shows that $R(t)$ given by (6.9.18) is the sum of squares of independent, identically distributed, normal
+random variables and hence has a \emph{noncentral $\chi^2$ distribution}, the term ``noncentral'' referring to the fact that
+$\mu(t)=\E X_j(t)$ is not zero. To compute the moment-generating function of $R(t)$, first compute the moment-generating
+function
+\[\E\exp\big\{uX_j^2(t)\big\}=\frac1{\sqrt{1-2v(t)u}}\exp\Big\{\frac{u\mu^2(t)}{1-2v(t)u}\Big\}\quad\text{for all }u<\frac1{2v(t)}.\tag{6.9.21}\]
+(Hint: You will need to complete a square, first deriving and then using the equation
+\[ux^2-\frac1{2v(t)}(x-\mu(t))^2=-\frac{1-2v(t)u}{2v(t)}\Big(x-\frac{\mu(t)}{1-2v(t)u}\Big)^2+\frac{u\mu^2(t)}{1-2v(t)u}.\]
+The integral from $-\infty$ to $\infty$ of the normal density with mean $\mu(t)/(1-2v(t)u)$ and variance $v(t)/(1-2v(t)u)$,
+\[\sqrt{\frac{1-2v(t)u}{2\pi v(t)}}\exp\Big\{-\frac{1-2v(t)u}{2v(t)}\Big(x-\frac{\mu(t)}{1-2v(t)u}\Big)^2\Big\},\]
+is equal to 1.)
+\item Show that $R(t)$ given by (6.9.19) has moment-generating function
+\begin{align*}\E e^{uR(t)}&=\Big(\frac1{1-2v(t)u}\Big)^{d/2}\exp\Big\{\frac{e^{-bt}uR(0)}{1-2v(t)u}\Big\}\\
+&=\Big(\frac1{1-2v(t)u}\Big)^{2a/\sigma^2}\exp\Big\{\frac{e^{-bt}uR(0)}{1-2v(t)u}\Big\}\quad\text{for all }u<\frac1{2v(t)}.\tag{6.9.22}\end{align*}
+\end{enumerate}
+\textit{Remark 6.9.1 (Cox-Ingersoll-Ross process hitting zero).} Although we have derived (6.9.22) under the assumption that
+$d$ is a positive integer, the second line of (6.9.22) is expressed in terms of only the parameters $a$, $b$, and $\sigma$
+entering (6.9.19), and this formula is valid for all $a>0$, $b>0$, and $\sigma>0$. When $d\ge2$ (i.e., $a\ge\frac12\sigma^2$),
+the multidimensional process $(X_1(t),\dots,X_d(t))$ never hits the origin in $\R^d$, and hence $R(t)$ is never zero. In
+fact, $R(t)$ is never zero if and only if $a\ge\frac12\sigma^2$. If $0<a<\frac12\sigma^2$, then $R(t)$ hits zero
+repeatedly but after each hit becomes positive again.
+\begin{refmaterial}
+S-II Theorem 4.4.9 (It\^o integral of a deterministic integrand): let $W(s)$, $s\ge0$, be a Brownian motion, and let
+$\Delta(s)$ be a nonrandom function of time. Define $I(t)=\int_0^t\Delta(s)\,dW(s)$. For each $t\ge0$, the random variable
+$I(t)$ is normally distributed with expected value zero and variance $\int_0^t\Delta^2(s)\,ds$.
+Theorem 4.6.4 (L\'evy, one dimension): let $M(t)$, $t\ge0$, be a martingale relative to a filtration $\mathcal F(t)$,
+$t\ge0$. Assume that $M(0)=0$, $M(t)$ has continuous paths, and $[M,M](t)=t$ for all $t\ge0$. Then $M(t)$ is a Brownian
+motion. Example 6.5.2 (CIR): $dR(t)=(a-bR(t))\,dt+\sigma\sqrt{R(t)}\,d\widetilde W(t)$, with $a,b,\sigma$ positive constants.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $X_j$: OU processes; $R=\sum_jX_j^2$; $\mu(t),v(t)$: common mean and variance of $X_j(t)$ in (iii);
+$\chi'^2(\nu,\lambda)$: non-central chi-square with $\nu$ degrees of freedom and non-centrality $\lambda$.
+\end{notacao}
+\passo{(i)}{By It\^o's product rule with the deterministic factor $e^{bt/2}$,
+\begin{equation}
+d\big(e^{\frac12bt}X_j\big)=e^{\frac12bt}\big(\tfrac b2X_j\,dt+dX_j\big)=e^{\frac12bt}\tfrac\sigma2\,dW_j .
+\end{equation}
+Integrating from $0$ to $t$ and multiplying by $e^{-bt/2}$ gives (6.9.16). The integral has the deterministic integrand
+$\frac\sigma2e^{bu/2}$; by Theorem 4.4.9 it is normal with mean $0$ and variance $\frac{\sigma^2}4\int_0^te^{bu}du=
+\frac{\sigma^2}{4b}(e^{bt}-1)$. Multiplying by $e^{-bt/2}$ gives mean $e^{-bt/2}X_j(0)$ and variance
+$e^{-bt}\frac{\sigma^2}{4b}(e^{bt}-1)=\frac{\sigma^2}{4b}(1-e^{-bt})$, which is (6.9.17).}
+\passo{(ii)}{It\^o's formula for $x^2$ and $dX_jdX_k=\frac{\sigma^2}4\delta_{jk}dt$ (independent BMs):
+\begin{equation}
+dR=\sum_j\big(2X_jdX_j+dX_jdX_j\big)=\sum_j\Big(-bX_j^2dt+\sigma X_jdW_j\Big)+\frac{d\sigma^2}4dt
+=(a-bR)\,dt+\sigma\sqrt R\sum_j\frac{X_j}{\sqrt R}dW_j ,
+\end{equation}
+which is (6.9.19) with $dB=\sum_j\frac{X_j}{\sqrt R}dW_j$. $B$ is a sum of It\^o integrals whose integrands satisfy
+$\sum_j(X_j/\sqrt R)^2=1$, so it is a continuous martingale with $B(0)=0$, and
+$dB\,dB=\sum_j\frac{X_j^2}{R}dt=dt$, i.e.\ $[B,B](t)=t$. By L\'evy's theorem $B$ is a Brownian motion.}
+\passo{(iii)}{Each $X_j(t)$ is a function of $W_j$ only and the $W_j$ are independent, so the $X_j(t)$ are independent.
+With the common initial value $\sqrt{R(0)/d}$, (6.9.17) gives the same law
+$N\big(\mu(t),v(t)\big)$ with $\mu(t)=e^{-bt/2}\sqrt{R(0)/d}$ and $v(t)=\frac{\sigma^2}{4b}(1-e^{-bt})$.}
+\passo{(iv)}{First the square: expanding the right-hand side of the hint,
+\begin{align}
+&-\frac{1-2vu}{2v}\Big(x^2-\frac{2\mu x}{1-2vu}+\frac{\mu^2}{(1-2vu)^2}\Big)+\frac{u\mu^2}{1-2vu}
+=ux^2-\frac{x^2}{2v}+\frac{\mu x}v-\frac{\mu^2}{2v(1-2vu)}+\frac{u\mu^2}{1-2vu}\notag\\
+&\qquad=ux^2-\frac{x^2-2\mu x}{2v}+\frac{\mu^2(2vu-1)}{2v(1-2vu)}=ux^2-\frac{(x-\mu)^2}{2v}.
+\end{align}
+Then, for $1-2vu>0$,
+\begin{align}
+\E e^{uX_j^2}&=\int_{-\infty}^\infty\frac{e^{ux^2-\frac{(x-\mu)^2}{2v}}}{\sqrt{2\pi v}}dx
+=\frac{e^{\frac{u\mu^2}{1-2vu}}}{\sqrt{1-2vu}}\int_{-\infty}^\infty\sqrt{\frac{1-2vu}{2\pi v}}
+e^{-\frac{1-2vu}{2v}\left(x-\frac{\mu}{1-2vu}\right)^2}dx\notag\\
+&=\frac{1}{\sqrt{1-2vu}}\exp\Big\{\frac{u\mu^2}{1-2vu}\Big\},
+\end{align}
+which is (6.9.21). For $u\ge1/(2v)$ the integrand does not decay and the expectation is infinite.}
+\passo{(v)}{By independence, $\E e^{uR}=\prod_{j=1}^d\E e^{uX_j^2}=(1-2vu)^{-d/2}\exp\{d\,u\mu^2/(1-2vu)\}$, and
+$d\mu^2(t)=e^{-bt}R(0)$; finally $d/2=2a/\sigma^2$ because $a=d\sigma^2/4$. This is (6.9.22).}
+\passo{link to the transition density}{The MGF of $\chi'^2(\nu,\lambda)$ is $(1-2s)^{-\nu/2}e^{\lambda s/(1-2s)}$.
+Comparing with (6.9.22) at $s=uv$: $R(t)/v(t)\sim\chi'^2\big(\nu=4a/\sigma^2,\ \lambda=e^{-bt}R(0)/v(t)\big)$. In the
+rules-file notation ($\kappa=b$, $\theta=a/b$, step $\Delta=t$), $1/v=2c$ with $c=\frac{2\kappa}{\sigma^2(1-e^{-\kappa\Delta})}$, so
+$2c\,r_{t+\Delta}\mid r_t\sim\chi'^2\big(4\kappa\theta/\sigma^2,\ 2c\,r_te^{-\kappa\Delta}\big)$: the exact CIR transition
+used for MLE. The Feller condition $2\kappa\theta\ge\sigma^2$ is $\nu\ge2$, i.e.\ Remark 6.9.1's $a\ge\frac12\sigma^2$.}
+\resposta{(6.9.16)--(6.9.22) hold as stated; $R(t)$ is a scaled non-central $\chi^2$, which is the exact CIR transition law.
+The derivation follows the solution manual's route.}
+\refbib{S-II \S6.5 (Example 6.5.2) and Exercise 6.6; \texttt{rules/13\_term-structure-estimation.md}, ``CIR''; deck, ``CIR: exact likelihood with the non-central $\chi^2$''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{CIR exact transition in numbers: moments, Feller, density.}
+\origem{original exercise on the CIR transition density, built on \texttt{rules/13\_term-structure-estimation.md},
+``CIR'', the deck frame ``CIR: exact likelihood with the non-central $\chi^2$'', and S-II Exercise 6.6 (Question 6).}
+
+Under $\mathbb P$ the short rate follows CIR with $\kappa=0.5$, $\theta=0.04$, $\sigma=0.10$; it is observed monthly
+($\Delta=1/12$) and today $r_t=3\%$.
+\begin{enumerate}[label=(\alph*)]
+\item Check the Feller condition.
+\item Compute $c$, the degrees of freedom $\nu$ and the non-centrality $\lambda$ of $2c\,r_{t+\Delta}\mid r_t$.
+\item Using $\E\chi'^2=\nu+\lambda$ and $\mathrm{Var}\,\chi'^2=2(\nu+2\lambda)$, derive
+$\E[r_{t+\Delta}\mid r_t]=\theta+(r_t-\theta)e^{-\kappa\Delta}$ and
+$\mathrm{Var}[r_{t+\Delta}\mid r_t]=r_t\frac{\sigma^2}{\kappa}(e^{-\kappa\Delta}-e^{-2\kappa\Delta})+\theta\frac{\sigma^2}{2\kappa}(1-e^{-\kappa\Delta})^2$,
+and evaluate both.
+\item Evaluate the exact transition density at $r_{t+\Delta}=3.1\%$ and compare with a normal density with the same two
+moments. Write the log-likelihood contribution of one transition.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $c=\frac{2\kappa}{\sigma^2(1-e^{-\kappa\Delta})}$; $\nu=\frac{4\kappa\theta}{\sigma^2}$; $\lambda=2cr_te^{-\kappa\Delta}$;
+$f_{\chi'^2}$: non-central $\chi^2$ density; $e:=e^{-\kappa\Delta}=0.959189$.
+\end{notacao}
+\passo{(a) Feller}{$2\kappa\theta=0.04\ge\sigma^2=0.01$: satisfied ($\nu=8\ge2$), so $r$ never hits zero.}
+\passo{(b) parameters}{$1-e=0.040811$, $c=\frac{1}{0.01\times0.040811}=2450.347$, $\nu=\frac{4(0.5)(0.04)}{0.01}=8$,
+$\lambda=2(2450.347)(0.03)(0.959189)=141.0208$.}
+\passo{(c) moments}{Dividing the $\chi'^2$ moments by $2c$ and $(2c)^2$:
+\begin{equation}
+\E[r_{t+\Delta}]=\frac{\nu+\lambda}{2c}=\frac{2\kappa\theta}{\sigma^2c}+r_te=\theta(1-e)+r_te=\theta+(r_t-\theta)e,
+\end{equation}
+since $\frac{2\kappa}{\sigma^2c}=1-e$. Similarly, with $\frac1c=\frac{\sigma^2(1-e)}{2\kappa}$,
+\begin{equation}
+\mathrm{Var}[r_{t+\Delta}]=\frac{2(\nu+2\lambda)}{4c^2}=\frac{2\kappa\theta}{\sigma^2c^2}+\frac{2r_te}{c}
+=\theta\frac{\sigma^2}{2\kappa}(1-e)^2+r_t\frac{\sigma^2}{\kappa}(e-e^2).
+\end{equation}
+Numbers: mean $0.04-0.01(0.959189)=3.04081\%$; variance $2.41532\times10^{-5}$ (standard deviation $0.49146\%$).}
+\passo{(d) density}{$p(r_{t+\Delta}\mid r_t)=2c\,f_{\chi'^2}(2c\,r_{t+\Delta};\nu,\lambda)$; at $3.1\%$ it equals $79.220$.
+The moment-matched normal gives $80.588$: close in the centre, but the exact law is right-skewed and has support
+$[0,\infty)$. One transition contributes
+$\ell_t=\ln(2c)+\ln f_{\chi'^2}(2cr_{t+\Delta};4\kappa\theta/\sigma^2,2cr_te^{-\kappa\Delta})$.}
+\resposta{Feller holds; $c=2450.35$, $\nu=8$, $\lambda=141.02$; mean $3.0408\%$, s.d.\ $0.4915\%$; density $79.22$ (exact)
+versus $80.59$ (normal).}
+\refbib{\texttt{rules/13\_term-structure-estimation.md}, ``CIR'' and its \texttt{cir\_loglik}; S-II Exercise 6.6.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{Maximum likelihood for Vasicek and CIR from discretely observed short rates.}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), Ch.~31,
+Practice Question 31.13, printed p.~759 [PDF p.~759]; answer in the on-disk Student Solutions Manual, Problem 31.13
+[PDF pp.~363--364].}
+
+Observations spaced at intervals $\Delta t$ are taken on the short rate. The $i$th observation is $r_i$ ($0\le i\le m$).
+Show that the maximum likelihood estimates of $a$, $b$, and $\sigma$ in Vasicek's model are given by maximizing
+\[\sum_{i=1}^m\Big(-\ln(\sigma^2\Delta t)-\frac{[r_i-r_{i-1}-a(b-r_{i-1})\Delta t]^2}{\sigma^2\Delta t}\Big)\]
+What is the corresponding result for the CIR model?
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\Delta r_i=r_i-r_{i-1}$; $\varepsilon_i$: i.i.d.\ $N(0,1)$; $\ell$: log-likelihood conditional on $r_0$.
+\end{notacao}
+\passo{Euler transition}{Over a short step the Vasicek SDE $dr=a(b-r)dt+\sigma dz$ gives
+$\Delta r_i=a(b-r_{i-1})\Delta t+\sigma\sqrt{\Delta t}\,\varepsilon_i$, so
+$r_i\mid r_{i-1}\sim N\big(r_{i-1}+a(b-r_{i-1})\Delta t,\ \sigma^2\Delta t\big)$ with density
+\begin{equation}
+p(r_i\mid r_{i-1})=\frac1{\sqrt{2\pi\sigma^2\Delta t}}\exp\Big\{-\frac{[\Delta r_i-a(b-r_{i-1})\Delta t]^2}{2\sigma^2\Delta t}\Big\}.
+\end{equation}}
+\passo{likelihood}{By the Markov property $p(r_1,\dots,r_m\mid r_0)=\prod_ip(r_i\mid r_{i-1})$, so
+\begin{equation}
+\ell=-\frac m2\ln2\pi+\frac12\sum_{i=1}^m\Big(-\ln(\sigma^2\Delta t)-\frac{[\Delta r_i-a(b-r_{i-1})\Delta t]^2}{\sigma^2\Delta t}\Big).
+\end{equation}
+The constant and the positive factor $\frac12$ do not move the maximiser, so maximising Hull's sum is MLE.}
+\passo{closed form}{Writing $\Delta r_i=\alpha+\beta r_{i-1}+e_i$ with $\alpha=ab\Delta t$, $\beta=-a\Delta t$, the sum is
+maximised by OLS of $\Delta r_i$ on $(1,r_{i-1})$; then $\hat a=-\hat\beta/\Delta t$, $\hat b=-\hat\alpha/\hat\beta$ and
+$\hat\sigma^2=\frac1{m\Delta t}\sum\hat e_i^2$ (first-order condition in $\sigma^2$).}
+\passo{CIR}{Now $dr=a(b-r)dt+\sigma\sqrt r\,dz$, so the Euler variance is $\sigma^2r_{i-1}\Delta t$ and one maximises
+\begin{equation}
+\sum_{i=1}^m\Big(-\ln(\sigma^2r_{i-1}\Delta t)-\frac{[r_i-r_{i-1}-a(b-r_{i-1})\Delta t]^2}{\sigma^2r_{i-1}\Delta t}\Big),
+\end{equation}
+a weighted least-squares problem (weights $1/r_{i-1}$) for $(a,b)$.}
+\passo{caveat}{These are Euler (quasi-)likelihoods, fine for daily data. At monthly frequency use the exact transitions:
+Vasicek Gaussian AR(1) (Question 9) and CIR non-central $\chi^2$ (Questions 6--7).}
+\resposta{Hull's objective is twice the Euler log-likelihood minus a constant; for CIR replace $\sigma^2\Delta t$ by
+$\sigma^2r_{i-1}\Delta t$ in both places. Same as the manual.}
+\refbib{Hull \S31.2 and Problem 31.13; \texttt{rules/13\_term-structure-estimation.md}, ``Common pitfalls'' (Euler vs exact).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{Exact Vasicek MLE is an AR(1) regression: estimates, standard errors, half-life.}
+\origem{original exercise on exact Vasicek MLE, built on \texttt{rules/13\_term-structure-estimation.md}, ``Vasicek''
+(exact transition, AR(1) regression, upward bias of $\kappa$), and the deck frame ``Vasicek: exact MLE is OLS on an AR(1)''.}
+
+The short rate follows $dr=\kappa(\theta-r)dt+\sigma dW$ and is observed monthly ($\Delta=1/12$). For $n=120$ transitions
+$(x_t,y_t)=(r_{t-1},r_t)$ you have $\bar x=0.0400$, $\bar y=0.0399$, $S_{xx}=\sum(x_t-\bar x)^2=0.0100$,
+$S_{xy}=\sum(x_t-\bar x)(y_t-\bar y)=0.0095$, $S_{yy}=\sum(y_t-\bar y)^2=0.009975$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that the exact conditional log-likelihood is that of $y_t=\alpha+\beta x_t+e_t$, $e_t\sim N(0,s^2)$, and that its
+maximiser is OLS for $(\alpha,\beta)$ with $\hat s^2=\mathrm{RSS}/n$. Give the map $(\alpha,\beta,s^2)\mapsto(\kappa,\theta,\sigma)$.
+\item Compute $\hat\kappa,\hat\theta,\hat\sigma$.
+\item Compute the asymptotic standard error of $\hat\beta$, the delta-method standard error of $\hat\kappa$, and a 95\%
+interval for $\kappa$. Comment.
+\item Compute the half-life of a deviation from $\theta$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\alpha=\theta(1-e^{-\kappa\Delta})$, $\beta=e^{-\kappa\Delta}$, $s^2=\frac{\sigma^2}{2\kappa}(1-e^{-2\kappa\Delta})$; RSS: residual sum of squares.
+\end{notacao}
+\passo{(a) exact likelihood}{The rules-file transition is
+$r_t\mid r_{t-1}\sim N\big(\theta+(r_{t-1}-\theta)e^{-\kappa\Delta},\ \frac{\sigma^2}{2\kappa}(1-e^{-2\kappa\Delta})\big)$, i.e.\
+$y_t=\alpha+\beta x_t+e_t$ with the notation above. Hence
+\begin{equation}
+\ell(\alpha,\beta,s^2)=-\frac n2\ln(2\pi s^2)-\frac1{2s^2}\sum_t(y_t-\alpha-\beta x_t)^2 .
+\end{equation}
+For any $s^2$, $\ell$ is maximised by minimising the sum of squares: OLS, $\hat\beta=S_{xy}/S_{xx}$,
+$\hat\alpha=\bar y-\hat\beta\bar x$. Then $\partial\ell/\partial s^2=0$ gives $\hat s^2=\mathrm{RSS}/n$. The map is one-to-one
+for $0<\beta<1$: $\kappa=-\ln\beta/\Delta$, $\theta=\alpha/(1-\beta)$, $\sigma^2=\frac{2\kappa s^2}{1-\beta^2}$; by invariance
+of the MLE the same map gives $(\hat\kappa,\hat\theta,\hat\sigma)$.}
+\passo{(b) numbers}{$\hat\beta=0.0095/0.0100=0.95$, $\hat\alpha=0.0399-0.95(0.04)=0.0019$,
+$\mathrm{RSS}=S_{yy}-S_{xy}^2/S_{xx}=0.009975-0.009025=0.00095$, $\hat s^2=7.9167\times10^{-6}$. Then
+\begin{gather}
+\hat\kappa=-12\ln0.95=0.61552,\qquad\hat\theta=\frac{0.0019}{0.05}=3.80\%,\\
+\hat\sigma^2=\frac{2(0.61552)(7.9167\times10^{-6})}{1-0.9025}=9.9956\times10^{-5},\qquad \hat\sigma=0.99978\%.
+\end{gather}}
+\passo{(c) uncertainty}{$\widehat{\mathrm{se}}(\hat\beta)=\sqrt{\hat s^2/S_{xx}}=0.028137$. Since
+$\partial\kappa/\partial\beta=-1/(\beta\Delta)$,
+\begin{equation}
+\widehat{\mathrm{se}}(\hat\kappa)=\frac{0.028137}{0.95/12}=0.35541,\qquad
+95\%\text{ interval: }0.61552\pm1.96(0.35541)=[-0.0811,\ 1.3121].
+\end{equation}
+Ten years of monthly data barely separate $\kappa$ from zero (the interval even crosses the non-stationary boundary): the
+speed of mean reversion is weakly identified, and in such samples $\hat\kappa$ is also biased upward. $\theta$ is poorly
+pinned down for the same reason, while $\sigma$ is estimated precisely.}
+\passo{(d) half-life}{$e^{-\kappa h}=\frac12$ gives $h=\ln2/\hat\kappa=1.1261$ years.}
+\resposta{$\hat\kappa=0.6155$ (s.e.\ $0.3554$), $\hat\theta=3.80\%$, $\hat\sigma=0.9998\%$; half-life $1.13$ years.}
+\refbib{\texttt{rules/13\_term-structure-estimation.md}, ``Vasicek''; deck, ``Vasicek: exact MLE is OLS on an AR(1)''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{Kalman filter by hand and the prediction-error decomposition.}
+\origem{original exercise on the Kalman filter likelihood, built on \texttt{rules/13\_term-structure-estimation.md},
+``Linear Gaussian state space and the Kalman filter'', and the deck frames ``Kalman filter recursions'' and ``The
+likelihood: prediction-error decomposition''.}
+
+A one-factor yield model has state $\beta_t=c+\phi\beta_{t-1}+\eta_t$, $\eta_t\sim N(0,Q)$, and observation
+$y_t=\beta_t+\varepsilon_t$, $\varepsilon_t\sim N(0,H)$, independent, with $c=0.2$, $\phi=0.9$, $Q=0.19$, $H=0.25$
+(yields in \%). The observations are $y_1=2.5$, $y_2=1.8$.
+\begin{enumerate}[label=(\alph*)]
+\item Initialise at the stationary law of $\beta$: compute its mean and variance.
+\item Run the prediction and update steps for $t=1,2$: $a_{t|t-1},P_{t|t-1},v_t,F_t,K_t,a_{t|t},P_{t|t}$.
+\item Prove that $\ln p(y_1,\dots,y_n)=\sum_t\ln p(y_t\mid y_{1:t-1})$ and that for this model
+$y_t\mid y_{1:t-1}\sim N(a_{t|t-1},F_t)$. Compute $\ln L$.
+\item Verify the result by computing the bivariate normal log-density of $(y_1,y_2)$ directly, and show that
+$\det\mathrm{Cov}(y_1,y_2)=F_1F_2$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $a_{t|s}=\E[\beta_t\mid y_{1:s}]$, $P_{t|s}=\mathrm{Var}[\beta_t\mid y_{1:s}]$; $v_t$: innovation; $F_t$: its variance; $K_t$: gain.
+\end{notacao}
+\passo{(a)}{Stationary mean $c/(1-\phi)=2$, variance $Q/(1-\phi^2)=0.19/0.19=1$: $a_{0|0}=2$, $P_{0|0}=1$.}
+\passo{(b) $t=1$}{$a_{1|0}=0.2+0.9(2)=2$, $P_{1|0}=0.81(1)+0.19=1$; $v_1=0.5$, $F_1=P_{1|0}+H=1.25$, $K_1=1/1.25=0.8$;
+$a_{1|1}=2+0.8(0.5)=2.4$, $P_{1|1}=(1-0.8)(1)=0.2$.}
+\passo{(b) $t=2$}{$a_{2|1}=0.2+0.9(2.4)=2.36$, $P_{2|1}=0.81(0.2)+0.19=0.352$; $v_2=1.8-2.36=-0.56$,
+$F_2=0.602$, $K_2=0.352/0.602=0.584718$; $a_{2|2}=2.36-0.56(0.584718)=2.032558$, $P_{2|2}=(1-K_2)(0.352)=0.146179$.}
+\passo{(c) decomposition}{The chain rule $p(y_{1:n})=\prod_tp(y_t\mid y_{1:t-1})$ is exact for any model. Here
+$(\beta_t,y_{1:t})$ are jointly Gaussian, so $\beta_t\mid y_{1:t-1}\sim N(a_{t|t-1},P_{t|t-1})$ and
+$y_t=\beta_t+\varepsilon_t$ with $\varepsilon_t$ independent of the past gives $y_t\mid y_{1:t-1}\sim N(a_{t|t-1},P_{t|t-1}+H)$,
+i.e.\ $N(a_{t|t-1},F_t)$. The update is the Gaussian conditioning formula. Hence
+\begin{align}
+\ln L&=-\tfrac12\sum_t\Big[\ln2\pi+\ln F_t+\frac{v_t^2}{F_t}\Big],\\
+\ell_1&=-\tfrac12[1.837877+0.223144+0.2]=-1.130510,\\
+\ell_2&=-\tfrac12[1.837877-0.507498+0.520930]=-0.925655,
+\end{align}
+and $\ln L=-2.056165$. The filter needs $O(n)$ work instead of inverting an $n\times n$ covariance.}
+\passo{(d) brute force}{Under the stationary law, $\mathrm{Var}(y_t)=1+H=1.25$ and
+$\mathrm{Cov}(y_1,y_2)=\mathrm{Cov}(\beta_1,\beta_2)=\phi\,\mathrm{Var}(\beta_1)=0.9$, means $2$. So
+$\Sigma=\begin{pmatrix}1.25&0.9\\0.9&1.25\end{pmatrix}$, $\det\Sigma=1.5625-0.81=0.7525=1.25\times0.602=F_1F_2$, and the
+bivariate normal log-density of $(2.5,1.8)$ equals $-2.056165$, the same as (c). The determinant identity is the
+triangular (Cholesky) factorisation that the filter performs: $\Sigma=LDL^\top$ with $D=\mathrm{diag}(F_1,F_2)$.}
+\resposta{$a_{1|1}=2.4$, $P_{1|1}=0.2$, $a_{2|2}=2.0326$, $P_{2|2}=0.1462$; $\ln L=-2.056165$ by the filter and by the
+joint normal.}
+\refbib{\texttt{rules/13\_term-structure-estimation.md}, ``Linear Gaussian state space and the Kalman filter''; deck, ``The likelihood: prediction-error decomposition''.}
+\end{sol}
+
+\end{document}

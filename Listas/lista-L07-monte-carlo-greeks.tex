@@ -1,0 +1,755 @@
+% =============================================================================
+% L07 --- Monte Carlo pricing, variance reduction and simulation Greeks: exercise list + answer key.
+% Preamble based on econometria-avancada-01-mpe/Listas/lista-L05-book-exercises.tex.
+%
+% TWO MODES (one source file), run from Listas/, each twice:
+%   pdflatex -interaction=nonstopmode -halt-on-error lista-L07-monte-carlo-greeks.tex
+%   pdflatex -interaction=nonstopmode -halt-on-error -jobname=lista-L07-monte-carlo-greeks-gabarito "\def\buildkey{}\input{lista-L07-monte-carlo-greeks.tex}"
+% Numbers: python Listas/check/L07-check.py reproduces and asserts every number in the key.
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{listings}
+\lstset{basicstyle=\small\ttfamily,columns=fullflexible,keepspaces=true,breaklines=true,
+  frame=none,xleftmargin=1.5em,aboveskip=3pt,belowskip=3pt}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\listatema}{L07 --- Monte Carlo pricing, variance reduction and simulation Greeks}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List L07\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\bloco}[3]{\bigskip\noindent
+  {\large\bfseries\color{blue!55!black}Block #1 --- #2}\hfill\textit{(#3)}\par
+  \noindent\rule{\linewidth}{0.3pt}\smallskip}
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step --- #1.}~#2}
+\newcommand{\intuicao}[1]{\par\smallskip\noindent\textit{Intuition.}~#1}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+
+% Course macros
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\one}{\mathbf{1}}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Corr}{Corr}
+
+% =============================================================================
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Eleven questions: four Practice Questions from Hull,
+\textit{Options, Futures, and Other Derivatives} (9th Global ed.), Ch.~21, reproduced verbatim with the
+Business Snapshots, tables and equations they refer to; and seven original exercises (marked
+\emph{Origin}) on the topics of \texttt{rules/07\_monte-carlo-greeks.md} that the course books (Glasserman,
+J\"ackel, Hull) do not cover with exercises. Difficulty: basic (Q1--Q3), medium (Q4--Q8), hard (Q9--Q11).
+Derive every formula you use; give numbers to the stated precision. Every number in the answer key is
+reproduced and asserted by \texttt{Listas/check/L07-check.py} (closed forms, quadrature, seeded Monte
+Carlo confirmations).\par}
+
+\medskip
+{\small\noindent\textbf{Standing notation and facts} (used in Q5--Q11; prove any you use the first time).
+$Z\sim\mathcal N(0,1)$ with density $\varphi$ and cdf $N$. Under the risk-neutral measure
+$S_T=S_0G$, $G=e^{m+uZ}$, $m=(r-\tfrac12\sigma^2)T$, $u=\sigma\sqrt T$; $D=e^{-rT}$;
+$d_1=\bigl[\ln(S_0/K)+(r+\tfrac12\sigma^2)T\bigr]/u$, $d_2=d_1-u$; $S_T>K\iff Z>-d_2$.
+\begin{itemize}[leftmargin=1.4em]
+  \item[(F1)] \emph{Gaussian tilt:} $\E[e^{aZ}h(Z)]=e^{a^2/2}\E[h(Z+a)]$; hence
+    $\E[S_Th(Z)]=S_0e^{rT}\E[h(Z+u)]$ and $\E[S_T^2h(Z)]=S_0^2e^{(2r+\sigma^2)T}\E[h(Z+2u)]$.
+  \item[(F2)] \emph{Truncated moments:} $\E[\one_{\{Z>c\}}]=N(-c)$, $\E[Z\one_{\{Z>c\}}]=\varphi(c)$,
+    $\E[Z^2\one_{\{Z>c\}}]=c\varphi(c)+N(-c)$.
+  \item[(F3)] \emph{Stein's lemma:} $\E[Zg(Z)]=\E[g'(Z)]$ for absolutely continuous $g$ with
+    $\E|g'(Z)|<\infty$.
+  \item[(F4)] \emph{Black--Scholes:} $C=S_0N(d_1)-KDN(d_2)$, $\Delta=N(d_1)$,
+    $\Gamma=\varphi(d_1)/(S_0u)$, $\mathcal V=S_0\sqrt T\varphi(d_1)$, and $S_0\varphi(d_1)=KD\varphi(d_2)$.
+\end{itemize}
+\emph{Base case} for Q5--Q10: $S_0=K=100$, $r=0.03$, $\sigma=0.2$, $T=1$ (so $u=0.2$,
+$d_1=0.25$, $d_2=0.05$).\par}
+
+% =============================================================================
+\bloco{1}{Monte Carlo estimators and variance reduction}{Hull 21.6--21.7, GL Ch.~2 and 4 \,\textbullet\, Q1--Q5}
+
+% ---------------------------------------------------------------- Q1
+\questao{Stratified sampling for the dart-throwing estimate of $\pi$ (basic).}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed. (Pearson, 2018), Ch.~21
+``Basic Numerical Procedures'', Practice Question 21.8, printed p.~512 [PDF p.~512]; answer in the
+on-disk Student Solutions Manual (Hull, 2014), Problem 21.8 [PDF p.~239].}
+
+Use stratified sampling with 100 trials to improve the estimate of $\pi$ in Business Snapshot 21.1 and
+Table 21.1.
+
+\begin{refmaterial}
+\textit{Business Snapshot 21.1 --- Calculating Pi with Monte Carlo Simulation} (printed p.~491).
+Suppose the sides of the square in Figure 21.13 are one unit in length. Imagine that you fire darts
+randomly at the square and calculate the percentage that lie in the circle. What should you find? The
+square has an area of 1.0 and the circle has a radius of 0.5 The area of the circle is $\pi$ times the
+radius squared or $\pi/4$. It follows that the proportion of darts that lie in the circle should be
+$\pi/4$. We can estimate $\pi$ by multiplying the proportion that lie in the circle by 4.
+
+We can use an Excel spreadsheet to simulate the dart throwing as illustrated in Table 21.1. We define
+both cell A1 and cell B1 as =RAND(\,). A1 and B1 are random numbers between 0 and 1 and define how far
+to the right and how high up the dart lands in the square in Figure 21.13. We then define cell C1 as
+\begin{lstlisting}
+=IF((A1-0.5)^2+(B1-0.5)^2<0.5^2,4,0)
+\end{lstlisting}
+This has the effect of setting C1 equal to 4 if the dart lies in the circle and 0 otherwise.
+
+Define the next 99 rows of the spreadsheet similarly to the first one. (This is a ``select and drag''
+operation in Excel.) Define C102 as =AVERAGE(C1:C100) and C103 as =STDEV(C1:C100). C102 (which is 3.04
+in Table 21.1) is an estimate of $\pi$ calculated from 100 random trials. C103 is the standard deviation
+of our results and as we will see in Example 21.7 can be used to assess the accuracy of the estimate.
+Increasing the number of trials improves accuracy---but convergence to the correct value of 3.14159 is
+slow.
+
+\smallskip
+\begin{minipage}[t]{0.55\linewidth}
+\textit{Table 21.1 Sample spreadsheet calculations in Business Snapshot 21.1.}\\[2pt]
+\begin{tabular}{rccc}
+\toprule
+ & \textit{A} & \textit{B} & \textit{C}\\
+\midrule
+1 & 0.207 & 0.690 & 4\\
+2 & 0.271 & 0.520 & 4\\
+3 & 0.007 & 0.221 & 0\\
+$\vdots$ & $\vdots$ & $\vdots$ & $\vdots$\\
+100 & 0.198 & 0.403 & 4\\
+101 & & & \\
+102 & & Mean: & 3.04\\
+103 & & SD: & 1.69\\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.4\linewidth}
+\textit{Figure 21.13 Calculation of $\pi$ by throwing darts.}\\[4pt]
+\begin{tikzpicture}[scale=1.6]
+  \draw (0,0) rectangle (1,1); \draw (0.5,0.5) circle (0.5);
+\end{tikzpicture}
+\end{minipage}
+
+\smallskip
+\textit{Example 21.7} (printed p.~496). In Table 21.1, $\pi$ is calculated as the average of 100 numbers.
+The standard deviation of the numbers is 1.69. In this case, $\omega=1.69$ and $M=100$, so that the
+standard error of the estimate is $1.69/\sqrt{100}=0.169$. The spreadsheet therefore gives a 95\%
+confidence interval for $\pi$ as $(3.04-1.96\times0.169)$ to $(3.04+1.96\times0.169)$ or 2.71 to 3.37.
+(The correct value of 3.14159 lies within this confidence interval.)
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $(A,B)$: dart coordinates; $Y=4\,\one_{\{(A-0.5)^2+(B-0.5)^2<0.25\}}$, $\E Y=\pi$.
+  \item Cells $c_{ij}=[\tfrac{i}{10},\tfrac{i+1}{10})\times[\tfrac{j}{10},\tfrac{j+1}{10})$,
+    $i,j=0,\dots,9$; $p_{ij}=$ fraction of cell $c_{ij}$ inside the circle.
+\end{notacao}
+\passo{1, design (as in the Solutions Manual)}{100 trials $=10\times10$ strata. Use the ten equally spaced
+values $0.05,0.15,\dots,0.95$ for A and for B and take every combination: A1--A10 $=0.05$, A11--A20
+$=0.15$, \dots, A91--A100 $=0.95$, and B1, B11, \dots, B91 $=0.05$, B2, B12, \dots, B92 $=0.15$, \dots,
+B10, B20, \dots, B100 $=0.95$. Column C keeps its formula.}
+\passo{2, count}{With $a=|x-0.5|\in\{0.05,0.15,0.25,0.35,0.45\}$ (each value taken by two of the ten
+grid columns) a midpoint is inside iff $a_x^2+a_y^2<0.25$. For $a_x=0.05,0.15,0.25,0.35,0.45$ the
+admissible $a_y$ number $5,5,4,4,2$ (e.g.\ $a_x=0.45$: $0.25-0.2025=0.0475$ admits $a_y=0.05,0.15$ only).
+Total $4\times(5+5+4+4+2)=80$ midpoints inside, so
+\[\hat\pi_{\text{strat}}=4\times\tfrac{80}{100}=3.20,\]
+closer to $3.14159$ than the 3.04 of Table 21.1; this agrees with the Solutions Manual (3.2).}
+\passo{3, crude benchmark}{$\Var Y=16\cdot\tfrac\pi4(1-\tfrac\pi4)=\pi(4-\pi)=2.6968$, so the true
+per-trial SD is $1.6422$ (Table 21.1's sample SD is 1.69) and the crude standard error with 100 trials
+is $0.1642$.}
+\passo{4, an error bar for stratification}{The midpoint grid is deterministic (no standard error, as the
+Manual says). Draw instead one uniform point in each cell (``jittered'' stratification). The estimate
+$\hat\pi=\frac1{100}\sum_{ij}4\,\one_{\{\text{point}_{ij}\text{ inside}\}}$ is unbiased because
+$\frac1{100}\sum p_{ij}=\pi/4$, and by independence across cells
+\[\Var\hat\pi=\frac{16}{100^2}\sum_{i,j}p_{ij}(1-p_{ij}).\]
+60 cells lie fully inside ($p=1$) and 12 fully outside ($p=0$): they contribute nothing. Only the 28
+cells cut by the circle contribute; integrating the circle over each cell gives a standard error
+$0.0843$, i.e.\ a variance $3.79$ times smaller than crude sampling with the same 100 darts (a seeded
+simulation of $20\,000$ replications gives SD $0.0845$).}
+\passo{5, why it never hurts}{With strata of probability $w_j$ and proportional allocation,
+$\Var_{\text{strat}}=\frac1n\sum_jw_j\sigma_j^2$, while $\sigma^2=\sum_jw_j\sigma_j^2+\sum_jw_j(\mu_j-\mu)^2$
+(law of total variance): stratification removes the between-strata term and keeps the within-strata
+one.}
+\par\textbf{Answer.} Grid of the 100 cell midpoints: $\hat\pi=3.20$. With one random point per cell the
+estimate is unbiased with standard error $0.0843$, against $0.1642$ for 100 unstratified darts.
+\refbib{\texttt{rules/07\_monte-carlo-greeks.md}, ``Variance reduction''; Hull 9th Global, \S21.7 ``Stratified
+Sampling'', printed p.~499; GL \S4.3, pp.~209--236; deck frame ``Importance and stratified sampling''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{Three correlated standard normals by Cholesky (basic).}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed. (Pearson, 2018), Ch.~21,
+Practice Question 21.24, printed p.~514 [PDF p.~514]; answer in the on-disk Student Solutions Manual
+(Hull, 2014), Problem 21.24 [PDF p.~251].}
+
+Provide formulas that can be used for obtaining three random samples from standard normal distributions
+when the correlation between sample $i$ and sample $j$ is $\rho_{i,j}$.
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $x_1,x_2,x_3$ i.i.d.\ $\mathcal N(0,1)$; $\epsilon=Ax$ with $A$ lower triangular, entries $\alpha_{ij}$.
+  \item $C=(\rho_{ij})$ the target correlation matrix, $\rho_{ii}=1$.
+\end{notacao}
+\passo{1, conditions}{$\epsilon=Ax$ is Gaussian with covariance $AA^\top$. We need $AA^\top=C$:
+$\sum_k\alpha_{ik}^2=1$ (unit variances) and $\sum_k\alpha_{ik}\alpha_{jk}=\rho_{ij}$.}
+\passo{2, solve row by row}{
+\[
+\begin{aligned}
+\epsilon_1&=x_1,\\
+\epsilon_2&=\rho_{12}x_1+\sqrt{1-\rho_{12}^2}\,x_2,\\
+\epsilon_3&=\rho_{13}x_1+\alpha_{32}x_2+\alpha_{33}x_3,\qquad
+\alpha_{32}=\frac{\rho_{23}-\rho_{12}\rho_{13}}{\sqrt{1-\rho_{12}^2}},\quad
+\alpha_{33}=\sqrt{1-\rho_{13}^2-\alpha_{32}^2}.
+\end{aligned}
+\]
+Check: $\Cov(\epsilon_2,\epsilon_3)=\rho_{12}\rho_{13}+\sqrt{1-\rho_{12}^2}\,\alpha_{32}=\rho_{23}$, and
+$\Var\epsilon_3=1$ by construction of $\alpha_{33}$.}
+\passo{3, when the formulas have real solutions}{Expanding,
+\[
+\alpha_{33}^2=\frac{(1-\rho_{12}^2)(1-\rho_{13}^2)-(\rho_{23}-\rho_{12}\rho_{13})^2}{1-\rho_{12}^2}
+=\frac{1-\rho_{12}^2-\rho_{13}^2-\rho_{23}^2+2\rho_{12}\rho_{13}\rho_{23}}{1-\rho_{12}^2}=\frac{\det C}{1-\rho_{12}^2}.
+\]
+So the coefficients are real (and $A$ invertible) iff $|\rho_{12}|<1$ and $\det C>0$: the leading
+minors are positive, i.e.\ $C$ is positive definite (Sylvester). Example: $\rho_{12}=\rho_{13}=0.9$,
+$\rho_{23}=0$ gives $\det C=-0.62$: no such three variables exist.}
+\passo{4, numerical example}{$\rho_{12}=0.5$, $\rho_{13}=0.3$, $\rho_{23}=0.2$: $\alpha_{22}=0.866025$,
+$\alpha_{32}=0.057735$, $\alpha_{33}=0.952190$, $\det C=0.68$; $A$ coincides with
+\texttt{numpy.linalg.cholesky}$(C)$, and $10^6$ seeded draws reproduce $C$ to $3\times10^{-3}$.}
+\par\textbf{Answer.} The three formulas of Step 2; they need $|\rho_{12}|<1$ and
+$1-\rho_{12}^2-\rho_{13}^2-\rho_{23}^2+2\rho_{12}\rho_{13}\rho_{23}>0$. Same formulas as the Solutions Manual.
+\refbib{Hull 9th Global, \S21.6, eq.~(21.19), printed p.~495; GL \S2.3.3, p.~71.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{Control variate and antithetic variables under stochastic volatility (basic).}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed. (Pearson, 2018), Ch.~21,
+Practice Question 21.16, printed p.~513 [PDF p.~513]; answer in the on-disk Student Solutions Manual
+(Hull, 2014), Problem 21.16 [PDF pp.~246--247].}
+
+Suppose that Monte Carlo simulation is being used to evaluate a European call option on a
+non-dividend-paying stock when the volatility is stochastic. How could the control variate and antithetic
+variable technique be used to improve numerical efficiency? Explain why it is necessary to calculate six
+values of the option in each simulation trial when both the control variate and the antithetic variable
+technique are used.
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $\{S_1\}$, $\{V_1\}$: the standard normals driving the stock price and the volatility on one trial;
+    $\{S_2\}=-\{S_1\}$, $\{V_2\}=-\{V_1\}$ their antithetic copies.
+  \item $f_A$: payoff with stochastic volatility; $f_B$: payoff on the same stock normals with constant
+    volatility $\bar\sigma$; $f_{BS}$: the Black--Scholes--Merton price with $\bar\sigma$ (known exactly).
+\end{notacao}
+\passo{1, control variate}{Each trial also simulates the stock with constant volatility on the
+\emph{same} stock-price normals and reports $f^*=f_A-f_B+f_{BS}$. Since $\E f_B=f_{BS}$, $f^*$ is unbiased and
+\[\Var f^*=\Var f_A+\Var f_B-2\Cov(f_A,f_B),\]
+smaller than $\Var f_A$ iff $\Corr(f_A,f_B)>\tfrac12\sqrt{\Var f_B/\Var f_A}$. Sharing the stock normals
+makes the correlation high. The general form $f_A-\beta(f_B-f_{BS})$ with
+$\beta^*=\Cov(f_A,f_B)/\Var f_B$ multiplies the variance by $1-\Corr(f_A,f_B)^2$ (proved in Q5).}
+\passo{2, antithetic variables}{There are two independent sources of randomness, so the antithetic
+partner flips both: the four stochastic-volatility runs $(S_1,V_1)$, $(S_1,V_2)$, $(S_2,V_1)$,
+$(S_2,V_2)$ give values $f_3,f_4,f_5,f_6$.}
+\passo{3, the six values}{The control runs depend only on the stock normals: $f_1$ (with $\{S_1\}$) and
+$f_2$ (with $\{S_2\}$), constant volatility. Then $0.5(f_3+f_4)-f_1+f_{BS}$ and
+$0.5(f_5+f_6)-f_2+f_{BS}$ are two control-variate estimates, each pairing a control with the
+stochastic-volatility runs that use the same stock normals, and the trial's estimate is
+\[0.5\bigl[0.5(f_3+f_4)-f_1+f_{BS}+0.5(f_5+f_6)-f_2+f_{BS}\bigr]
+=\tfrac14(f_3+f_4+f_5+f_6)-\tfrac12(f_1+f_2)+f_{BS}.\]
+Six values are needed because the antithetic scheme needs the four sign combinations of
+(stock, volatility) normals, and the control variate needs a constant-volatility value for each of the
+two stock-normal streams.}
+\par\textbf{Answer.} Control: $f_A-f_B+f_{BS}$ on shared stock normals; antithetic: flip both normal
+streams; together: six values per trial, combined as above. Agrees with the Solutions Manual.
+\refbib{Hull 9th Global, \S21.7 ``Antithetic Variable Technique'' and ``Control Variate Technique'',
+printed p.~498; GL \S4.1--4.2, pp.~185--209.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Antithetic variables for the Black--Scholes--Merton check of Table 21.2 (medium).}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed. (Pearson, 2018), Ch.~21,
+Practice Question 21.22, printed p.~513 [PDF p.~513]; answer in the on-disk Student Solutions Manual
+(Hull, 2014), Problem 21.22 [PDF p.~250].}
+
+How would you use the antithetic variable method to improve the estimate of the European option in
+Business Snapshot 21.2 and Table 21.2?
+
+\begin{refmaterial}
+\textit{Business Snapshot 21.2 --- Checking Black--Scholes--Merton in Excel} (printed p.~494). The
+Black--Scholes--Merton formula for a European call option can be checked by using a binomial tree with a
+very large number of time steps. An alternative way of checking it is to use Monte Carlo simulation.
+Table 21.2 shows a spreadsheet that can be constructed. The cells C2, D2, E2, F2, and G2 contain $S_0$,
+$K$, $r$, $\sigma$, and $T$, respectively. Cells D4, E4, and F4 calculate $d_1$, $d_2$, and the
+Black--Scholes--Merton price, respectively. (The Black--Scholes--Merton price is 4.817 in the sample
+spreadsheet.)
+
+NORMSINV is the inverse cumulative function for the standard normal distribution. It follows that
+NORMSINV(RAND())gives a random sample from a standard normal distribution. We set cell A1 as
+\begin{lstlisting}
+=$C$2*EXP(($E$2-$F$2*$F$2/2)*$G$2+$F$2*NORMSINV(RAND( ))*SQRT($G$2))
+\end{lstlisting}
+This corresponds to equation (21.17) and is a random sample from the set of all stock prices at time
+$T$. We set cell B1 as
+\begin{lstlisting}
+=EXP(-$E$2*$G$2)*MAX(A1-$D$2,0)
+\end{lstlisting}
+This is the present value of the payoff from a call option. We define the next 999 rows of the
+spreadsheet similarly to the first one. (This is a ``select and drag'' operation in Excel.) Define B1002
+as AVERAGE(B1:B1000), which is 4.98 in the sample spreadsheet. This is an estimate of the value of the
+option and should be not too far from the Black--Scholes--Merton price. B1003 is defined as
+STDEV(B1:B1000). As we shall see in Example 21.8, it can be used to assess the accuracy of the estimate.
+
+\smallskip
+\textit{Table 21.2 Monte Carlo simulation to check Black--Scholes--Merton.}\\[2pt]
+\begin{tabular}{rrrcccccc}
+\toprule
+ & \textit{A} & \textit{B} & \textit{C} & \textit{D} & \textit{E} & \textit{F} & \textit{G}\\
+\midrule
+1 & 45.95 & 0 & $S_0$ & $K$ & $r$ & $\sigma$ & $T$\\
+2 & 54.49 & 4.38 & 50 & 50 & 0.05 & 0.3 & 0.5\\
+3 & 50.09 & 0.09 & & $d_1$ & $d_2$ & BSM price & \\
+4 & 47.46 & 0 & & 0.2239 & 0.0118 & 4.817 & \\
+5 & 44.93 & 0 & & & & & \\
+$\vdots$ & $\vdots$ & $\vdots$ & & & & & \\
+1000 & 68.27 & 17.82 & & & & & \\
+1001 & & & & & & & \\
+1002 & Mean: & 4.98 & & & & & \\
+1003 & SD: & 7.68 & & & & & \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\textit{Equation (21.17)} (printed p.~493): $S(T)=S(0)\exp\Bigl[\Bigl(\hat\mu-\dfrac{\sigma^2}{2}\Bigr)T+\sigma\epsilon\sqrt T\Bigr]$,
+with the symbols as defined on printed p.~492: ``$\hat\mu$ is the expected return in a risk-neutral
+world'', ``$\epsilon$ is a random sample from a normal distribution with mean zero and standard deviation
+of 1.0'', and footnote 12: ``If $S$ is the price of a non-dividend-paying stock then $\hat\mu=r$''.
+
+\smallskip
+\textit{Example 21.8} (printed p.~496). In Table 21.2, the value of the option is calculated as the
+average of 1000 numbers. The standard deviation of the numbers is 7.68. In this case, $\omega=7.68$ and
+$M=1000$. The standard error of the estimate is $7.68/\sqrt{1000}=0.24$. The spreadsheet therefore gives
+a 95\% confidence interval for the option value as $(4.98-1.96\times0.24)$ to $(4.98+1.96\times0.24)$,
+or 4.51 to 5.45. (The Black--Scholes--Merton price, 4.817, lies within this confidence interval.)
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $Y=f(Z)=D(S(Z)-K)^+$, $S(Z)=S_0e^{m+uZ}$, $\tilde Y=f(-Z)$; $S_0=K=50$, $r=0.05$,
+    $\sigma=0.3$, $T=0.5$, so $u=0.2121$, $d_1=0.2239$, $d_2=0.0118$, $C=4.8174$.
+  \item $\rho=\Corr(Y,\tilde Y)$.
+\end{notacao}
+\passo{1, spreadsheet}{Put the normal draw in its own column and use it twice. L1: =NORMSINV(RAND());
+A1: =\$C\$2*EXP((\$E\$2-\$F\$2*\$F\$2/2)*\$G\$2+\$F\$2*L1*SQRT(\$G\$2)); H1: the same with
+$-$\$F\$2*L1; I1: =EXP(-\$E\$2*\$G\$2)*MAX(H1-\$D\$2,0); J1: =0.5*(B1+I1). Drag to row 1000; the
+estimate is AVERAGE(J1:J1000) and its standard error STDEV(J1:J1000)$/\sqrt{1000}$, since the $J$'s are
+i.i.d. (The Solutions Manual prints ``L2'' in A1 and ``0.5*(B1+J1)'' in J1; both are typos for L1 and
+0.5*(B1+I1).)}
+\passo{2, variance of a pair}{$\Var\frac{Y+\tilde Y}2=\frac12\Var Y\,(1+\rho)$. Two independent draws give
+$\frac12\Var Y$, so the antithetic pair wins iff $\rho<0$.}
+\passo{3, monotone payoffs give $\rho\le0$}{$f$ is nondecreasing and $g(z)=f(-z)$ nonincreasing. For an
+independent copy $Z'$, $(f(Z)-f(Z'))(g(Z)-g(Z'))\le0$ pointwise; its expectation is
+$2\E[f(Z)g(Z)]-2\E f(Z)\E g(Z)=2\Cov(f(Z),f(-Z))$. Hence $\Cov(Y,\tilde Y)\le0$.}
+\passo{4, exact moments}{By (F1),
+$\E[Y^2]=D^2\bigl[S_0^2e^{(2r+\sigma^2)T}N(d_1+u)-2KS_0e^{rT}N(d_1)+K^2N(d_2)\bigr]$, giving
+$\sigma_Y=7.4270$ (Table 21.2's sample SD is 7.68). For the cross moment use $S(Z)S(-Z)=S_0^2e^{2m}$
+(constant) and note that both legs are in the money iff $-d_2<Z<d_2$ (non-empty because $d_2>0$). With
+$P_2=2N(d_2)-1$ and, by (F1), $\E[S(\pm Z)\one_{\{|Z|<d_2\}}]=S_0e^{rT}[N(d_2-u)-N(-d_1)]$,
+\[
+\E[Y\tilde Y]=D^2\Bigl[S_0^2e^{2m}P_2-2KS_0e^{rT}\bigl(N(d_2-u)-N(-d_1)\bigr)+K^2P_2\Bigr]=0.0000934,
+\]
+so $\Cov(Y,\tilde Y)=0.0000934-C^2=-23.2076$ and $\rho=-0.4207$.}
+\passo{5, gain}{Per-pair SD $\sqrt{\tfrac12\Var Y(1+\rho)}=3.9970$. With 1000 rows: antithetic standard error
+$3.9970/\sqrt{1000}=0.1264$ against $7.4270/\sqrt{1000}=0.2349$ for the original sheet. At equal work (2000
+payoff evaluations) crude sampling gives $0.1661$: the variance gain is $1/(1+\rho)=1.73$. A seeded run of
+$10^6$ normals reproduces $\sigma_Y$ and $\rho$.}
+\par\textbf{Answer.} Reuse each normal with its sign flipped, average the two discounted payoffs in each
+row, and take the mean and standard error of those averages. Here $\rho=-0.4207$, so 1000 antithetic
+rows give a standard error of $0.126$ instead of $0.235$ (variance $1.73$ times smaller than 2000
+independent draws).
+\refbib{Hull 9th Global, \S21.7 ``Antithetic Variable Technique'', printed p.~498; GL \S4.2,
+pp.~205--209; deck frame ``Antithetic variates and control variates''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{Control variate $S_T$ for a call: optimal coefficient and exact variance reduction (medium).}
+\origem{original exercise on control variates, built on \texttt{rules/07\_monte-carlo-greeks.md}
+``Variance reduction'' and GL \S4.1.1, pp.~185--196.}
+
+Let $Y=D(S_T-K)^+$ and $X=DS_T$ in the base case, so $\E X=S_0$. For $b\in\mathbb R$ put
+$Y(b)=Y-b(X-S_0)$.
+\begin{enumerate}[label=(\alph*)]
+  \item Show that $Y(b)$ is unbiased for $C$, that $\Var Y(b)$ is minimised at
+    $\beta^*=\Cov(X,Y)/\Var X$, and that $\Var Y(\beta^*)=(1-\rho_{XY}^2)\Var Y$.
+  \item Using (F1), derive closed forms for $\Var X$, $\Cov(X,Y)$ and $\Var Y$.
+  \item Evaluate $C$, $\sigma_Y$, $\sigma_X$, $\Cov(X,Y)$, $\beta^*$, $\rho_{XY}$ and the
+    variance-reduction factor to 4 decimals. How many fewer paths does a given accuracy need?
+  \item In practice $\beta^*$ is replaced by the OLS slope on the same paths. What does this do?
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $\sigma_X^2=\Var X$, $\sigma_Y^2=\Var Y$, $\sigma_{XY}=\Cov(X,Y)$, $\rho_{XY}=\sigma_{XY}/(\sigma_X\sigma_Y)$.
+\end{notacao}
+\passo{1, (a)}{$\E Y(b)=C-b(\E X-S_0)=C$. $\Var Y(b)=\sigma_Y^2-2b\sigma_{XY}+b^2\sigma_X^2$ is a convex
+quadratic in $b$, minimised at $\beta^*=\sigma_{XY}/\sigma_X^2$, where
+$\Var Y(\beta^*)=\sigma_Y^2-\sigma_{XY}^2/\sigma_X^2=\sigma_Y^2(1-\rho_{XY}^2)$.}
+\passo{2, (b)}{From (F1) with $h=\one_{\{Z>-d_2\}}$: $\E[S_T\one_{\{S_T>K\}}]=S_0e^{rT}N(d_1)$ and
+$\E[S_T^2\one_{\{S_T>K\}}]=S_0^2e^{(2r+\sigma^2)T}N(d_1+u)$; with $h\equiv1$,
+$\E S_T^2=S_0^2e^{(2r+\sigma^2)T}$. Hence
+\[
+\begin{aligned}
+\sigma_X^2&=S_0^2\bigl(e^{\sigma^2T}-1\bigr),\\
+\sigma_{XY}&=D^2\bigl[S_0^2e^{(2r+\sigma^2)T}N(d_1+u)-KS_0e^{rT}N(d_1)\bigr]-CS_0,\\
+\sigma_Y^2&=D^2\bigl[S_0^2e^{(2r+\sigma^2)T}N(d_1+u)-2KS_0e^{rT}N(d_1)+K^2N(d_2)\bigr]-C^2.
+\end{aligned}
+\]}
+\passo{3, (c)}{$C=9.4134$, $\sigma_Y=14.1109$, $\sigma_X=20.2017$, $\sigma_{XY}=259.9083$,
+$\beta^*=0.6369$, $\rho_{XY}=0.9118$, $1-\rho_{XY}^2=0.1687$. The same accuracy needs
+$1/0.1687=5.93$ times fewer paths (the cost of computing $X$ is negligible: it is already simulated).
+A seeded run of $10^6$ paths gives a variance ratio $0.1688$.}
+\passo{4, (d)}{$\hat\beta_n$ depends on the same $(X_i,Y_i)$, so $\E[\hat\beta_n(\bar X-S_0)]\ne0$ in
+general: a bias of order $1/n$, negligible next to the $O(n^{-1/2})$ standard error; the usual CI stays
+asymptotically valid. Estimating $\hat\beta$ on a small pilot run removes the bias.}
+\par\textbf{Answer.} $\beta^*=0.6369$, $\rho_{XY}=0.9118$; the control removes $83.1\%$ of the variance
+(factor $0.1687$, i.e.\ $5.93\times$ fewer paths).
+\refbib{GL \S4.1.1, pp.~185--196; \texttt{rules/07\_monte-carlo-greeks.md} ``Variance reduction'';
+deck frame ``Antithetic variates and control variates''.}
+\end{sol}
+
+% =============================================================================
+\bloco{2}{Simulation Greeks}{GL Ch.~7 \,\textbullet\, Q6--Q10}
+
+% ---------------------------------------------------------------- Q6
+\questao{Central finite-difference delta: bias, variance, CRN and the optimal bump (medium).}
+\origem{original exercise on finite-difference Greeks, built on \texttt{rules/07\_monte-carlo-greeks.md}
+``Finite differences (GL 7.1)'' and GL \S7.1.1--7.1.2, pp.~378--386.}
+
+Let $V(S)$ be the Black--Scholes call price and
+$\hat\Delta_h=\frac1n\sum_{i=1}^n\frac{Y_i(S_0+h)-Y_i'(S_0-h)}{2h}$, $Y(S)=D(SG-K)^+$, in the base case.
+\begin{enumerate}[label=(\alph*)]
+  \item Show that $\E\hat\Delta_h-\Delta=\frac{h^2}6V'''(S_0)+O(h^4)$ and that
+    $V'''(S)=-\dfrac{\Gamma(S)}{S}\Bigl(1+\dfrac{d_1}{u}\Bigr)$. Evaluate $V'''(S_0)$.
+  \item \emph{Independent draws} ($Y'$ independent of $Y$): show $\Var\hat\Delta_h\approx\sigma_Y^2/(2nh^2)$,
+    find the MSE-optimal $h^*$ and the rate of the optimal RMSE in $n$. Evaluate $h^*$ and the RMSE for
+    $n=10^6$ ($\sigma_Y^2$ from Q5).
+  \item \emph{Common random numbers} ($Y'$ uses the same $G$): show that the difference quotient is
+    bounded by $DG$, that its variance tends to that of the pathwise delta,
+    $e^{\sigma^2T}N(d_1+u)-N(d_1)^2$, and conclude what the optimal $h$ is. Evaluate this limit, the exact
+    variance at $h=1$, and the RMSE for $n=10^6$; compare with (b).
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $a=V'''(S_0)/6$ (bias constant), $\sigma_Y^2=\Var Y(S_0)$, $Q_h=[Y(S_0+h)-Y(S_0-h)]/(2h)$ with CRN.
+\end{notacao}
+\passo{1, bias}{$\E\hat\Delta_h=[V(S_0+h)-V(S_0-h)]/(2h)$ under either coupling. Taylor:
+$V(S_0\pm h)=V\pm hV'+\frac{h^2}2V''\pm\frac{h^3}6V'''+\frac{h^4}{24}V''''\pm\dots$; even terms cancel, so
+the bias is $\frac{h^2}6V'''+O(h^4)$.}
+\passo{2, $V'''$}{$\Gamma=\varphi(d_1)/(Su)$, $\partial_Sd_1=1/(Su)$, $\varphi'(x)=-x\varphi(x)$:
+$\partial_S\ln\Gamma=-\frac{d_1}{Su}-\frac1S$, so $V'''=\Gamma'=-\frac\Gamma S(1+\frac{d_1}u)$. With
+$\Gamma=0.019333$, $d_1/u=1.25$: $V'''(S_0)=-0.0004350$, $a=-7.250\times10^{-5}$.}
+\passo{3, (b) variance}{Independence gives $\Var\hat\Delta_h=\frac{\Var Y(S_0+h)+\Var Y(S_0-h)}{4nh^2}
+=\frac{\sigma_Y^2}{2nh^2}(1+O(h))$: it blows up as $h\to0$.}
+\passo{4, (b) optimal $h$}{$\mathrm{MSE}(h)=a^2h^4+\frac{\sigma_Y^2}{2nh^2}$;
+$\mathrm{MSE}'(h)=4a^2h^3-\frac{\sigma_Y^2}{nh^3}=0$ gives
+\[h^*=\Bigl(\frac{\sigma_Y^2}{4a^2n}\Bigr)^{1/6}\propto n^{-1/6},\qquad
+\mathrm{MSE}(h^*)\propto n^{-2/3},\quad\mathrm{RMSE}^*=O(n^{-1/3}).\]
+With $\sigma_Y^2=199.12$, $n=10^6$: $h^*=4.5997$, bias $ah^{*2}=-0.00153$, RMSE $=0.002657$.}
+\passo{5, (c) CRN bound}{For $x\mapsto(xG-K)^+$ the Lipschitz constant is $G$, so
+$|Q_h|\le\frac{D\cdot2hG}{2h}=DG$ for every $h$, and $\E[(DG)^2]=D^2e^{2m+2u^2}=e^{\sigma^2T}<\infty$:
+$\Var Q_h$ is bounded uniformly in $h$.}
+\passo{6, (c) limit}{As $h\to0$, $Q_h\to D\one_{\{S_0G>K\}}G$ except on $\{S_0G=K\}$ (probability 0); by
+dominated convergence (Step 5) $\Var Q_h\to\Var(D\one_{\{S_T>K\}}G)=D^2\E[G^2\one]-N(d_1)^2
+=e^{\sigma^2T}N(d_1+u)-N(d_1)^2=0.3427$ by (F1). Exact value at $h=1$ (quadrature over the three regions of
+$G$): $0.3364$ (seeded MC: $0.3364$).}
+\passo{7, (c) optimal $h$}{$\mathrm{MSE}(h)=a^2h^4+\Var Q_h/n$ with $\Var Q_h=O(1)$: shrink $h$ as far as
+floating point allows; RMSE $\to\sqrt{0.3427/10^6}=0.000585$, i.e.\ $O(n^{-1/2})$. Against (b):
+$(0.002657/0.000585)^2=20.6$ times fewer paths for the same accuracy.}
+\par\textbf{Answer.} $V'''(S_0)=-0.0004350$. Independent draws: $h^*=(\sigma_Y^2/(4a^2n))^{1/6}=4.60$,
+RMSE $0.00266$, rate $n^{-1/3}$. CRN: variance $\le e^{\sigma^2T}$, tends to $0.3427$ ($0.3364$ at $h=1$),
+take $h$ small, RMSE $0.000585$, rate $n^{-1/2}$.
+\refbib{GL \S7.1.1--7.1.2, pp.~378--386; \texttt{rules/07\_monte-carlo-greeks.md} ``Finite differences (GL
+7.1)''; deck frame ``Greeks by finite differences''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{CRN with a digital payoff: the variance is $O(1/h)$ (medium).}
+\origem{original exercise on finite differences with discontinuous payoffs, built on
+\texttt{rules/07\_monte-carlo-greeks.md} ``Finite differences (GL 7.1)'' and GL \S7.1.1, pp.~378--381.}
+
+Digital call $Y(S)=D\one_{\{SG>K\}}$, price $V_d(S)=DN(d_2(S))$, base case, central difference with CRN:
+$Q_h=[Y(S_0+h)-Y(S_0-h)]/(2h)$.
+\begin{enumerate}[label=(\alph*)]
+  \item Show that $Q_h$ is a scaled Bernoulli variable and give $\Var Q_h$ exactly in terms of
+    $p_h=N(d_2(S_0+h))-N(d_2(S_0-h))$.
+  \item Show $\Var Q_h=\dfrac{D\,\Delta_d}{2h}+O(1)$ with $\Delta_d=V_d'(S_0)=\dfrac{D\varphi(d_2)}{S_0u}$.
+  \item Show $V_d'''(S)=\dfrac{D\varphi(d_2)}{S^3u}\Bigl[2+\dfrac{3d_2}{u}+\dfrac{d_2^2-1}{u^2}\Bigr]$, find the
+    MSE-optimal $h^*$ and the RMSE rate in $n$.
+  \item Evaluate $p_h$, $\Var Q_h$, its leading term and the standard error for $h=0.5$, $n=10^6$; then
+    $V_d'''(S_0)$, $h^*$ and the optimal RMSE for $n=10^6$.
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $d_2(S)=[\ln(S/K)+m]/u$; $a_d=V_d'''(S_0)/6$; $b=D\Delta_d/2$.
+\end{notacao}
+\passo{1, (a)}{$\one_{\{(S_0+h)G>K\}}-\one_{\{(S_0-h)G>K\}}=\one_{\{K/(S_0+h)<G\le K/(S_0-h)\}}$ (the first
+indicator dominates the second). So $Q_h=\frac D{2h}B$ with $B\sim$ Bernoulli$(p_h)$, $p_h=P(S_T(S_0+h)>K)-P(S_T(S_0-h)>K)$, and
+\[\Var Q_h=\frac{D^2p_h(1-p_h)}{4h^2}.\]}
+\passo{2, (b)}{$F(S)=N(d_2(S))$ is smooth; $p_h=F(S_0+h)-F(S_0-h)=2hF'(S_0)+O(h^3)$ with
+$F'(S_0)=\varphi(d_2)/(S_0u)=\Delta_d/D$. Then
+$\Var Q_h=\frac{D^2\cdot2h\Delta_d/D}{4h^2}(1+O(h))=\frac{D\Delta_d}{2h}+O(1)$: the paths that straddle
+the strike are rare ($O(h)$) but each contributes $O(1/h)$.}
+\passo{3, (c) third derivative}{$V_d'=D\varphi(d_2)/(Su)$. Using $\partial_Sd_2=1/(Su)$ and
+$\varphi'=-x\varphi$: $V_d''=-\frac{D\varphi(d_2)}{S^2u}\bigl(1+\frac{d_2}u\bigr)$, and differentiating once
+more, $V_d'''=\frac{D\varphi(d_2)}{S^3u}\bigl[2\bigl(1+\frac{d_2}u\bigr)+\frac{d_2}{u}\bigl(1+\frac{d_2}u\bigr)-\frac1{u^2}\bigr]$,
+which simplifies to the stated form. The check script confirms it against a five-point stencil.}
+\passo{4, (c) optimal $h$}{$\mathrm{MSE}=a_d^2h^4+\frac b{nh}$; $4a_d^2h^3=\frac b{nh^2}$ gives
+$h^*=\bigl(\frac b{4a_d^2n}\bigr)^{1/5}\propto n^{-1/5}$ and $\mathrm{RMSE}^*=O(n^{-2/5})$: between the
+$n^{-1/3}$ of independent draws and the $n^{-1/2}$ of CRN with a Lipschitz payoff.}
+\passo{5, (d) numbers}{$h=0.5$: $p_h=0.0199204$, $\Var Q_h=0.0183866$ (leading term $D\Delta_d/(2h)=0.0187620$),
+standard error $0.0001356$ with $10^6$ paths. $V_d'''(S_0)=-4.290\times10^{-5}$ (bracket $=-22.19$),
+$h^*=2.15$, RMSE$^*=7.39\times10^{-5}$. A seeded run gives $\Var Q_{0.5}=0.01826$.}
+\par\textbf{Answer.} $\Var Q_h=D^2p_h(1-p_h)/(4h^2)=D\Delta_d/(2h)+O(1)$; $h^*\propto n^{-1/5}$,
+RMSE $O(n^{-2/5})$; numbers in Step 5.
+\refbib{GL \S7.1.1, pp.~378--381; \texttt{rules/07\_monte-carlo-greeks.md} ``Finite differences'' (third
+bullet); deck table ``Greeks by finite differences''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{Pathwise delta and vega of a call: unbiasedness and closed forms (medium).}
+\origem{original exercise on pathwise derivative estimates, built on
+\texttt{rules/07\_monte-carlo-greeks.md} ``Pathwise (GL 7.2)'' and GL \S7.2.1--7.2.2, pp.~386--401.}
+
+Base case, $Y(\theta)=D(S_T(\theta)-K)^+$ with $\theta=S_0$ or $\theta=\sigma$.
+\begin{enumerate}[label=(\alph*)]
+  \item Derive $\partial S_T/\partial S_0$, $\partial S_T/\partial\sigma$ and the pathwise estimators
+    $\hat\Delta^{pw}$, $\hat{\mathcal V}^{pw}$.
+  \item Prove $\partial_\theta\E Y=\E\,\partial_\theta Y$ for both parameters (Lipschitz bound with an
+    integrable constant plus dominated convergence).
+  \item Show $\E\hat\Delta^{pw}=N(d_1)$ and $\E\hat{\mathcal V}^{pw}=S_0\sqrt T\varphi(d_1)$.
+  \item Give $\Var\hat\Delta^{pw}$ in closed form and evaluate $\Delta$, $\mathcal V$ and this variance.
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $S_T=S_0\exp\bigl((r-\frac12\sigma^2)T+\sigma\sqrt TZ\bigr)$; $\one=\one_{\{S_T>K\}}=\one_{\{Z>-d_2\}}$.
+\end{notacao}
+\passo{1, (a)}{$\partial S_T/\partial S_0=S_T/S_0=G$; $\partial S_T/\partial\sigma=S_T(-\sigma T+\sqrt TZ)$.
+The map $x\mapsto(x-K)^+$ has derivative $\one_{\{x>K\}}$ except at $x=K$ (a null event), so
+\[\hat\Delta^{pw}=D\one\,\frac{S_T}{S_0},\qquad \hat{\mathcal V}^{pw}=D\one\,S_T(\sqrt TZ-\sigma T).\]}
+\passo{2, (b) delta}{$|Y(S_0+h)-Y(S_0)|\le D|h|G$ (Lipschitz payoff with constant 1, $S_T$ linear in
+$S_0$). The difference quotients are dominated by $DG\in L^1$ and converge a.s.; dominated
+convergence gives $\partial_{S_0}\E Y=\E\hat\Delta^{pw}$.}
+\passo{3, (b) vega}{For $\sigma'\in[\sigma-\varepsilon,\sigma+\varepsilon]$ with $0<\varepsilon<\sigma$, the mean
+value theorem gives $|Y(\sigma+h)-Y(\sigma)|\le|h|\,D\sup_{\sigma'}|\partial_{\sigma'}S_T|$ and
+$\sup_{\sigma'}|\partial_{\sigma'}S_T|\le S_0e^{rT+(\sigma+\varepsilon)\sqrt T|Z|}\bigl(\sqrt T|Z|+(\sigma+\varepsilon)T\bigr)=:M(Z)$.
+Since $\E[e^{c|Z|}(1+|Z|)]<\infty$, $M\in L^1$; dominated convergence again.}
+\passo{4, (c)}{By (F1): $\E[S_T\one]=S_0e^{rT}P(Z+u>-d_2)=S_0e^{rT}N(d_1)$, so $\E\hat\Delta^{pw}=N(d_1)$.
+And $\E[S_TZ\one]=S_0e^{rT}\E[(Z+u)\one_{\{Z>-d_1\}}]=S_0e^{rT}[\varphi(d_1)+uN(d_1)]$ by (F2), so
+\[\E\hat{\mathcal V}^{pw}=D\,S_0e^{rT}\bigl[\sqrt T(\varphi(d_1)+uN(d_1))-\sigma TN(d_1)\bigr]=S_0\sqrt T\varphi(d_1),\]
+because $\sqrt Tu=\sigma T$.}
+\passo{5, (d)}{$\E[(\hat\Delta^{pw})^2]=D^2\E[G^2\one]=D^2e^{2m+2u^2}N(d_1+u)=e^{\sigma^2T}N(d_1+u)$, so
+$\Var\hat\Delta^{pw}=e^{\sigma^2T}N(d_1+u)-N(d_1)^2$. Numbers: $\Delta=0.5987$, $\mathcal V=38.6668$,
+$\Var\hat\Delta^{pw}=0.3427$. Seeded MC ($10^6$ paths): $0.5985$ and $38.64$.}
+\par\textbf{Answer.} $\hat\Delta^{pw}=D\one S_T/S_0$, $\hat{\mathcal V}^{pw}=D\one S_T(\sqrt TZ-\sigma T)$, both
+unbiased: $\Delta=N(d_1)=0.5987$, $\mathcal V=S_0\sqrt T\varphi(d_1)=38.6668$; $\Var\hat\Delta^{pw}=0.3427$.
+\refbib{GL \S7.2.1--7.2.2, pp.~386--401; \texttt{rules/07\_monte-carlo-greeks.md} ``Pathwise (GL 7.2)'';
+deck frame ``The pathwise method''.}
+\end{sol}
+
+% =============================================================================
+\bloco{3}{Likelihood ratio, failure of pathwise, importance sampling}{GL 7.2--7.3, 4.6 \,\textbullet\, Q9--Q11}
+
+% ---------------------------------------------------------------- Q9
+\questao{Likelihood-ratio scores under GBM (hard).}
+\origem{original exercise on the likelihood ratio method, built on
+\texttt{rules/07\_monte-carlo-greeks.md} ``Likelihood ratio (GL 7.3)'' and GL \S7.3.1, pp.~401--407.}
+
+Let $g(x;S_0,\sigma)$ be the lognormal density of $S_T$ and $\zeta(x)=[\ln(x/S_0)-m]/u$ (so $\zeta(S_T)=Z$).
+\begin{enumerate}[label=(\alph*)]
+  \item Derive the delta and vega scores $\partial_{S_0}\ln g=\dfrac{Z}{S_0u}$ and
+    $\partial_\sigma\ln g=\dfrac{Z^2-1}{\sigma}-Z\sqrt T$, and the gamma weight
+    $\dfrac{\partial^2_{S_0}g}{g}=\dfrac{Z^2-1-Zu}{S_0^2u^2}$.
+  \item Prove that each of the three has mean zero, (i) directly and (ii) from
+    $\int\partial_\theta g\,dx=\partial_\theta\int g\,dx$.
+  \item For the digital $f=\one_{\{S_T>K\}}$ show that the LR delta has mean $D\varphi(d_2)/(S_0u)$ and the
+    LR vega has mean $-D\varphi(d_2)d_1/\sigma$, the analytic derivatives of $DN(d_2)$.
+  \item For the call, show with (F3) that the LR gamma estimator has mean $\varphi(d_1)/(S_0u)$.
+  \item Give $\Var$ of the LR digital delta in closed form; evaluate it and compare with $\Var Q_{0.5}$ of Q7.
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $\ln g=-\ln(xu)-\frac12\zeta^2-\frac12\ln2\pi$, $u=\sigma\sqrt T$, $m=(r-\frac12\sigma^2)T$;
+    $\Delta_d=D\varphi(d_2)/(S_0u)$.
+\end{notacao}
+\passo{1, (a) delta score}{$\partial_{S_0}\zeta=-1/(S_0u)$, so $\partial_{S_0}\ln g=-\zeta\,\partial_{S_0}\zeta=\zeta/(S_0u)$.}
+\passo{2, (a) vega score}{$\zeta=[\ln(x/S_0)-rT+\frac12\sigma^2T]/(\sigma\sqrt T)$ gives
+$\partial_\sigma\zeta=\sqrt T-\zeta/\sigma$. Then $\partial_\sigma\ln g=-\frac1\sigma-\zeta(\sqrt T-\frac\zeta\sigma)
+=\frac{\zeta^2-1}\sigma-\zeta\sqrt T$.}
+\passo{3, (a) gamma weight}{$\frac{g''}{g}=(\partial\ln g)^2+\partial^2\ln g$ and
+$\partial_{S_0}\bigl[\frac{\zeta}{S_0u}\bigr]=-\frac1{S_0^2u^2}-\frac{\zeta}{S_0^2u}$, so
+$\frac{g''}g=\frac{\zeta^2-\zeta u-1}{S_0^2u^2}$. Evaluate at $x=S_T$, where $\zeta=Z$.}
+\passo{4, (b)}{(i) $\E Z=0$, $\E[Z^2-1]=0$, so all three means vanish. (ii) $\E[\partial_\theta\ln g]=\int\partial_\theta g\,dx
+=\partial_\theta\int g\,dx=\partial_\theta1=0$ (and likewise for $\partial^2_\theta g$); the interchange
+holds because $\partial_\theta g$ is dominated by an integrable function of $x$ locally uniformly in
+$\theta$. Consequence: adding a constant to $f$ leaves the LR estimator's mean unchanged (the score
+is a natural control variate).}
+\passo{5, (c) digital delta}{With (F2), $\E[D\one_{\{Z>-d_2\}}Z]/(S_0u)=D\varphi(-d_2)/(S_0u)=\Delta_d$;
+analytically $\partial_{S_0}DN(d_2)=D\varphi(d_2)/(S_0u)$: equal. Value $0.019333$ ($=\Gamma$ of the call,
+since $S_0=K$ and (F4) give $D\varphi(d_2)=\varphi(d_1)$).}
+\passo{6, (c) digital vega}{$\E[(Z^2-1)\one_{\{Z>-d_2\}}]=-d_2\varphi(d_2)$ by (F2), so
+$\E[\text{LR vega}]=D\bigl[-\frac{d_2\varphi(d_2)}\sigma-\sqrt T\varphi(d_2)\bigr]=-\frac{D\varphi(d_2)}{\sigma}(d_2+u)=-\frac{D\varphi(d_2)d_1}{\sigma}$.
+Analytically $\partial_\sigma d_2=-d_1/\sigma$, the same. Value $-0.4833$.}
+\passo{7, (d) call gamma}{Let $F(Z)=D(S_T-K)^+$, absolutely continuous with $F'=Du S_T\one$. (F3) with
+$g=ZF$: $\E[Z^2F]=\E[F+ZF']$, so $\E[F(Z^2-1-uZ)]=\E[F'(Z-u)]=DuS_0e^{rT}\E[Z\one_{\{Z>-d_1\}}]=uS_0\varphi(d_1)$
+(tilt (F1), then (F2)). Divided by $S_0^2u^2$: $\varphi(d_1)/(S_0u)=\Gamma$.}
+\passo{8, (e)}{$\E[(D\one Z/(S_0u))^2]=D^2\E[Z^2\one_{\{Z>-d_2\}}]/(S_0u)^2=D^2[N(d_2)-d_2\varphi(d_2)]/(S_0u)^2$, so
+\[\Var=\frac{D^2[N(d_2)-d_2\varphi(d_2)]}{S_0^2u^2}-\Delta_d^2=8.035\times10^{-4},\]
+$22.9$ times smaller than $\Var Q_{0.5}=0.01839$ of FD+CRN on the digital, and with no bias.}
+\par\textbf{Answer.} Scores as in (a), all mean zero; LR digital delta $\to D\varphi(d_2)/(S_0u)=0.019333$,
+vega $\to-D\varphi(d_2)d_1/\sigma=-0.4833$; LR call gamma unbiased; $\Var$(LR digital delta)$=8.035\times10^{-4}$.
+\refbib{GL \S7.3.1, pp.~401--407; \texttt{rules/07\_monte-carlo-greeks.md} ``Likelihood ratio (GL 7.3)'';
+deck frame ``The likelihood-ratio method''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{Why pathwise fails for the digital delta and the call gamma, and a mixed fix (hard).}
+\origem{original exercise on the limits of the pathwise method, built on
+\texttt{rules/07\_monte-carlo-greeks.md} ``Pathwise (GL 7.2)'', deck frame ``When the pathwise method
+fails'' and GL \S7.2.2, pp.~393--401.}
+
+Base case.
+\begin{enumerate}[label=(\alph*)]
+  \item Show that the pathwise delta of the digital $D\one_{\{S_T>K\}}$ is identically 0 while the true delta
+    is $\Delta_d>0$. Which hypothesis of Q8(b) fails?
+  \item Show that differentiating $\hat\Delta^{pw}=D\one_{\{S_0G>K\}}G$ path by path gives a gamma
+    estimator $\equiv0$. Write $\Delta(S_0)=D\int_{K/S_0}^\infty xf_G(x)\,dx$ ($f_G$ the density of $G$)
+    and show the whole gamma comes from the moving lower limit.
+  \item \emph{Mixed estimator.} Apply the LR method to $\Delta(S_0)=\frac1{S_0}\E[DS_T\one_{\{S_T>K\}}]$ to
+    obtain $\hat\Gamma^{mix}=D\one_{\{S_T>K\}}\dfrac{S_T}{S_0^2}\Bigl(\dfrac Zu-1\Bigr)$, and prove it is unbiased.
+  \item Give $\Var\hat\Gamma^{mix}$ in closed form and compare with the LR gamma of Q9(d).
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $f_G(x)=\varphi(\zeta_G(x))/(xu)$, $\zeta_G(x)=(\ln x-m)/u$; $\Gamma=\varphi(d_1)/(S_0u)=0.019333$.
+\end{notacao}
+\passo{1, (a)}{For fixed $Z$, $S_0\mapsto\one_{\{S_0G>K\}}$ is a step function: derivative 0 except at
+$S_0=K/G$, so $\hat\Delta^{pw}\equiv0$. But $\Delta_d=0.019333$ (Q9). The Lipschitz hypothesis fails:
+$|\one_{\{(S_0+h)G>K\}}-\one_{\{S_0G>K\}}|/h$ equals $1/h$ on an event of probability $O(h)$, so no
+integrable function dominates the quotients for all $h$; their means converge to $\Delta_d$ while they
+converge a.s.\ to 0. The derivative mass sits on the jump.}
+\passo{2, (b) zero gamma}{$G$ does not depend on $S_0$, so $\partial_{S_0}[D\one_{\{S_0G>K\}}G]=0$ for
+$S_0\ne K/G$: $\hat\Gamma^{pw}\equiv0$, while $\Gamma>0$. Same failure as (a): $\hat\Delta^{pw}$ jumps by $DK/S_0$
+when $S_T$ crosses $K$.}
+\passo{3, (b) boundary term}{Leibniz: $\Gamma=\partial_{S_0}\Delta=D\cdot\frac{K}{S_0}f_G\bigl(\frac K{S_0}\bigr)\cdot\frac{K}{S_0^2}$
+(the integrand does not depend on $S_0$). $\zeta_G(K/S_0)=-d_2$, so
+$f_G(K/S_0)=\varphi(d_2)S_0/(Ku)$ and $\Gamma=\frac{DK\varphi(d_2)}{S_0^2u}=\frac{\varphi(d_1)}{S_0u}$ by (F4):
+all of the gamma is the boundary (Dirac) term that path-by-path differentiation drops.}
+\passo{4, (c) estimator}{Write $\Delta=\frac1{S_0}h(S_0)$, $h(S_0)=\E[D\psi(S_T)]$ with $\psi(x)=x\one_{\{x>K\}}$.
+LR on $h$: $h'=\E[D\psi(S_T)Z/(S_0u)]$. Then $\Gamma=\frac{h'}{S_0}-\frac h{S_0^2}
+=\E\bigl[D\one\frac{S_T}{S_0^2}(\frac Zu-1)\bigr]$.}
+\passo{5, (c) unbiasedness}{By (F1),
+\[\E\bigl[S_T(\tfrac Zu-1)\one_{\{Z>-d_2\}}\bigr]=S_0e^{rT}\E\bigl[\tfrac Zu\one_{\{Z>-d_1\}}\bigr]=\frac{S_0e^{rT}\varphi(d_1)}u,\]
+so $\E\hat\Gamma^{mix}=\frac{D}{S_0^2}\cdot\frac{S_0e^{rT}\varphi(d_1)}u=\Gamma$. Seeded MC: $0.01932$.}
+\passo{6, (d) variance}{By (F1) with $2u$: $\E[(\hat\Gamma^{mix})^2]=\frac{D^2e^{(2r+\sigma^2)T}}{S_0^2}
+\E\bigl[(1+\tfrac Wu)^2\one_{\{W>-(d_1+u)\}}\bigr]$, $W\sim\mathcal N(0,1)$, and (F2) gives
+\[\E[(\hat\Gamma^{mix})^2]=\frac{e^{\sigma^2T}}{S_0^2}\Bigl[N(d_1+u)+\frac{2\varphi(d_1+u)}u+\frac{N(d_1+u)-(d_1+u)\varphi(d_1+u)}{u^2}\Bigr].\]
+$\Var\hat\Gamma^{mix}=0.001402$; the LR gamma (quadrature of its second moment) has $\Var=0.01788$, $12.75$
+times larger: the mixed estimator puts the score only where the payoff is not differentiable.}
+\par\textbf{Answer.} (a), (b): pathwise gives $0$ because the Greek lives on the discontinuity; (c)
+$\hat\Gamma^{mix}=D\one S_T(Z/u-1)/S_0^2$ is unbiased for $\Gamma=0.019333$; (d) $\Var=0.001402$ vs $0.01788$ for pure LR.
+\refbib{GL \S7.2.2, pp.~393--401, and \S7.3, pp.~401--411; \texttt{rules/07\_monte-carlo-greeks.md}
+``Pathwise'' and ``Likelihood ratio'' (mixed estimators); deck frame ``When the pathwise method fails''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q11
+\questao{Importance sampling with a mean shift for a deep out-of-the-money digital (hard).}
+\origem{original exercise on importance sampling, built on \texttt{rules/07\_monte-carlo-greeks.md}
+``Variance reduction'' (importance sampling) and GL \S4.6.1, pp.~255--261.}
+
+Base case but $K=200$: the digital pays $D\one_{\{Z>c\}}$, $c=[\ln(K/S_0)-m]/u$. Sample $Z\sim\mathcal N(\mu,1)$ and
+use $\hat p_\mu=\one_{\{Z>c\}}e^{-\mu Z+\mu^2/2}$ for $p=P(Z>c)$ under $\mathcal N(0,1)$; the price is $Dp$.
+\begin{enumerate}[label=(\alph*)]
+  \item Show that $\hat p_\mu$ is unbiased and that its second moment is $m_2(\mu)=e^{\mu^2}N(-c-\mu)$.
+  \item Show that $\psi(\mu)=\ln m_2(\mu)$ is strictly convex, that the optimal shift solves
+    $2\mu=\lambda(\mu+c)$ with $\lambda(x)=\varphi(x)/N(-x)$ (inverse Mills ratio), and that $\mu^*>c$.
+    You may use $0<\lambda'(x)<1$ and $\lambda(x)>x$.
+  \item Evaluate $c$, $p$, the price, the relative error of crude MC with $n=10^5$, and for $\mu=c$ and
+    $\mu=\mu^*$: $m_2$, the variance-reduction factor $p(1-p)/(m_2-p^2)$ and the relative error.
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+  \item $P_\mu$: law $\mathcal N(\mu,1)$; $w(Z)=\varphi(Z)/\varphi(Z-\mu)=e^{-\mu Z+\mu^2/2}$ the likelihood ratio.
+\end{notacao}
+\passo{1, (a) unbiased}{$\E_\mu[\one_{\{Z>c\}}w(Z)]=\int\one_{\{z>c\}}\frac{\varphi(z)}{\varphi(z-\mu)}\varphi(z-\mu)\,dz=N(-c)=p$.}
+\passo{2, (a) second moment}{$\E_\mu[\one w^2]=\E_0[\one w]=e^{\mu^2/2}\E_0[e^{-\mu Z}\one_{\{Z>c\}}]
+=e^{\mu^2/2}e^{\mu^2/2}P(Z-\mu>c)=e^{\mu^2}N(-c-\mu)$, by (F1) with $a=-\mu$.}
+\passo{3, (b)}{$\psi(\mu)=\mu^2+\ln N(-(\mu+c))$; $\frac{d}{dx}\ln N(-x)=-\lambda(x)$, so
+$\psi'(\mu)=2\mu-\lambda(\mu+c)$ and $\psi''(\mu)=2-\lambda'(\mu+c)>1$: strictly convex, unique minimiser
+solving $2\mu=\lambda(\mu+c)$. At $\mu=c$: $\psi'(c)=2c-\lambda(2c)<0$ because $\lambda(2c)>2c$; hence
+$\mu^*>c$ (the ``aim at the strike'' choice $\mu=c$ is slightly short).}
+\passo{4, (c) crude}{$c=3.4157$, $p=N(-c)=3.1805\times10^{-4}$, price $Dp=3.0865\times10^{-4}$. Crude
+variance $p(1-p)=3.1795\times10^{-4}$; relative error $\sqrt{(1-p)/(np)}=0.1773$ with $n=10^5$.}
+\passo{5, (c) shifted}{$\mu=c$: $m_2=4.9037\times10^{-7}$, factor $816.9$, relative error $0.00620$.
+$\mu^*=3.5538$: $m_2=4.8562\times10^{-7}$, factor $827.0$, relative error $0.00617$. A seeded run with
+$\mu^*$ and $10^5$ draws gives $\hat p=3.174\times10^{-4}$, within its standard error of $p$.}
+\par\textbf{Answer.} $m_2(\mu)=e^{\mu^2}N(-c-\mu)$; $\mu^*=3.5538$ (root of $2\mu=\lambda(\mu+c)$, just above
+$c=3.4157$); variance $\approx827$ times smaller than crude, relative error $0.6\%$ instead of $17.7\%$ at $n=10^5$.
+\refbib{GL \S4.6.1, pp.~255--261; \texttt{rules/07\_monte-carlo-greeks.md} ``Variance reduction''; deck
+frame ``Importance and stratified sampling''.}
+\end{sol}
+
+\end{document}

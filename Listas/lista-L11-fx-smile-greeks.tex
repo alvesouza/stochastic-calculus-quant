@@ -1,0 +1,466 @@
+% L11 --- The FX volatility smile and FX Greeks: exercise list with answer key (one source, two PDFs).
+% List:  pdflatex lista-L11-fx-smile-greeks.tex   (run twice)
+% Key:   pdflatex -jobname=lista-L11-fx-smile-greeks-gabarito "\def\buildkey{}\input{lista-L11-fx-smile-greeks.tex}"   (run twice)
+% Numbers: python Listas/check/L11-check.py reproduces and asserts every number.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts,mathtools}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,breaklines=true,frame=single,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{black!55}}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List \listanum\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags.
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\resposta}[1]{\par\smallskip\noindent\textbf{Answer.}~#1}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\listanum}{L11}
+\newcommand{\listatema}{L11 --- The FX volatility smile and FX Greeks}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Class 11 (FX smile and FX Greeks: delta conventions, ATM
+delta-neutral straddle, risk reversals and butterflies, vanna--volga). Ten exercises are reproduced verbatim from the
+exercise sections of Wystup, \textit{FX Options and Structured Products} (2nd ed.), \S\S1.4.12, 1.5.12, 1.6.9, and from
+Hull (9th Global ed.) ch.~20; one original exercise covers the vanna--volga interpolation (Castagna prints no
+exercises). Wystup states that solutions to his exercises are not part of the book, so none of the Wystup answers
+can be compared with a printed key.
+
+\noindent\textbf{Wystup's notation} (\S1.4.1, printed pp.~6--7 and \S1.4.3, used by every Wystup exercise below): spot $x$,
+strike $K$, $\tau=T-t$, domestic and foreign rates $r_d,r_f$, volatility $\sigma$, $\phi=+1$ call, $-1$ put,
+$f=xe^{(r_d-r_f)\tau}$ forward, $n$ and $\N$ the standard normal density and CDF,
+\[
+v(x,K,T,t,\sigma,r_d,r_f,\phi)=\phi\big[xe^{-r_f\tau}\N(\phi d_+)-Ke^{-r_d\tau}\N(\phi d_-)\big],\qquad
+d_\pm=\frac{\ln\frac xK+(r_d-r_f\pm\frac12\sigma^2)\tau}{\sigma\sqrt\tau},
+\]
+spot delta $\Delta_S=\phi e^{-r_f\tau}\N(\phi d_+)$, gamma $e^{-r_f\tau}n(d_+)/(x\sigma\sqrt\tau)$, vega $xe^{-r_f\tau}\sqrt\tau\,n(d_+)$.
+\texttt{Listas/check/L11-check.py} reproduces and asserts every number. Show every step.\par}
+
+% ---------------------------------------------------------------- Q1
+\questao{The delta-symmetric strike maximises vega and gamma.}
+\fonte{U.~Wystup, \textit{FX Options and Structured Products}, 2nd ed., Wiley (2017), \S1.4.12 Exercises,
+``Vega Maximizing Strike'' and ``Gamma Maximizing Strike'', printed p.~30 [PDF p.~53]; no answer given.}
+
+\textbf{Vega Maximizing Strike} Show that the delta-symmetric strike $K_+$ maximizes vega.
+
+\textbf{Gamma Maximizing Strike} Show that the delta-symmetric strike $K_+$ maximizes gamma.
+\begin{refmaterial}
+Wystup \S1.4.4, printed p.~12: ``we seek the delta-symmetric strike or delta-neutral strike $K_+$ which produces
+absolutely identical deltas (spot, forward or future). This condition implies $d_+=0$ and thus
+$K_+=fe^{+\frac{\sigma^2}2\tau}$'' (43).
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\passo{1 (dependence on $K$)}{For fixed $x,\tau,\sigma,r_d,r_f$, vega $=xe^{-r_f\tau}\sqrt\tau\,n(d_+(K))$ and gamma
+$=\frac{e^{-r_f\tau}}{x\sigma\sqrt\tau}n(d_+(K))$: each is a positive constant times $n(d_+(K))$.}
+\passo{2 (maximise)}{$d_+(K)=\frac{\ln(f/K)+\frac12\sigma^2\tau}{\sigma\sqrt\tau}$ is a strictly decreasing bijection of $(0,\infty)$ onto
+$\mathbb R$, and $n$ has its unique maximum at $0$. So both are maximised exactly where $d_+=0$, i.e.\
+$K=fe^{\sigma^2\tau/2}=K_+$. Calculus check: $\frac{d}{dK}n(d_+)=-d_+n(d_+)\frac{d d_+}{dK}=\frac{d_+n(d_+)}{K\sigma\sqrt\tau}$ changes
+sign from $+$ to $-$ at $d_+=0$.}
+\resposta{Vega and gamma are proportional to $n(d_+)$ in $K$, maximal at $d_+=0$, i.e.\ at $K_+=fe^{\sigma^2\tau/2}$ (grid check
+with $x=1.10$, $r_d=4\%$, $r_f=2.5\%$, $\sigma=10\%$, $\tau=2$: argmax $1.144892=K_+$). This is why the ATM DNS straddle is
+the vega instrument.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (ATM conventions; FX Greeks); Wystup \S1.4.3--1.4.4.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{Hedging with forwards instead of spot.}
+\fonte{U.~Wystup, \textit{FX Options and Structured Products}, 2nd ed., Wiley (2017), \S1.4.12 Exercises,
+``Forward Delta'', printed pp.~30--31 [PDF pp.~53--54]; no answer given.}
+
+\textbf{Forward Delta} Normally, when selling an option, the trader buys delta times the notional of the option
+contract of the underlying in the spot market. However, in many situations, such as trading long-term contracts
+in-the-money, it turns out to be more suitable to replace this spot hedge by a forward hedge. This means that
+instead of buying the underlying, the trader buys a forward contract on the underlying with the same maturity as the
+option.
+\begin{enumerate}[label=(\roman*)]
+\item The \emph{forward delta} is defined to be the number of units of forward contracts to buy so the total delta of the
+short option and the long forward contract is zero. Show that the forward delta is equal to
+\[\phi\N(\phi d_+).\tag{110}\]
+\item Let us fix the initial notional of the forward traded to hedge and call it
+\[\phi\tilde{\N}(\phi d_+).\tag{111}\]
+Keeping this quantity fixed, write down the value of the portfolio $P$ of the short vanilla option and the long
+forward contract. Verify that the total initial spot delta is zero.
+\item Argue why replacing the spot hedge with a forward hedge does not change the vega and gamma positions.
+\item Show that the portfolio $P$ has a foreign rho $\frac{\partial P}{\partial r_f}$ of zero.
+\item Compute the domestic rho of the portfolio $\frac{\partial P}{\partial r_d}$ and argue why this is often considerably smaller
+than the domestic rho of a vanilla contract.
+\end{enumerate}
+\begin{refmaterial}
+Wystup \S1.4.5, printed p.~13: the value of a forward contract for an agreed forward exchange rate $K$ is
+$v_f=xe^{-r_f\tau}-Ke^{-r_d\tau}$ (58), and $\frac{\partial v_f}{\partial x}=e^{-r_f\tau}$ (59).
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $H=\phi\N(\phi d_+^0)$: the forward notional fixed at inception (the $\tilde\N$ of (111) is $\N$ evaluated at
+inception); $f_0$: forward rate at inception (the forward's strike, so it costs nothing).
+\end{notacao}
+\passo{1 (i)}{Spot delta of the short option is $-\phi e^{-r_f\tau}\N(\phi d_+)$; one forward has spot delta $e^{-r_f\tau}$ by (59).
+Zero total delta needs $H e^{-r_f\tau}=\phi e^{-r_f\tau}\N(\phi d_+)$, i.e.\ $H=\phi\N(\phi d_+)$.}
+\passo{2 (ii)}{$P(x,r_d,r_f,\sigma)=-v(x,K,\dots)+H\big(xe^{-r_f\tau}-f_0e^{-r_d\tau}\big)$. At inception
+$\partial P/\partial x=-\phi e^{-r_f\tau}\N(\phi d_+)+He^{-r_f\tau}=0$.}
+\passo{3 (iii)}{The forward leg is linear in $x$ and does not depend on $\sigma$: its gamma and vega are zero, so
+$P$ has the vanilla's gamma and vega with the opposite sign, exactly as with a spot hedge.}
+\passo{4 (iv)}{Foreign rho of the vanilla: $\partial v/\partial r_f=-\tau xe^{-r_f\tau}\phi\N(\phi d_+)$ (the $\partial d_\pm/\partial r_f$
+terms cancel because $xe^{-r_f\tau}n(d_+)=Ke^{-r_d\tau}n(d_-)$). Forward leg: $-H\tau xe^{-r_f\tau}$. Total at inception:
+$\tau xe^{-r_f\tau}\phi\N(\phi d_+)-\tau xe^{-r_f\tau}\phi\N(\phi d_+)=0$.}
+\passo{5 (v)}{Domestic rho of the vanilla: $\partial v/\partial r_d=\phi K\tau e^{-r_d\tau}\N(\phi d_-)$ (same cancellation). Forward leg:
+$+H\tau f_0e^{-r_d\tau}$. At inception ($f_0=f$):
+\[
+\frac{\partial P}{\partial r_d}=\phi\tau e^{-r_d\tau}\big[f\N(\phi d_+)-K\N(\phi d_-)\big]=\tau\,v .
+\]
+The vanilla's domestic rho is $\tau$ times the PV of the strike leg, $\tau Ke^{-r_d\tau}\N(\phi d_-)$; the hedged book keeps
+only $\tau$ times the premium, the interest on the premium. For an ITM long-dated call the strike leg is far
+larger than the premium. Example ($x=1.10$, $K=1.05$, $r_d=4\%$, $r_f=2.5\%$, $\sigma=10\%$, $\tau=2$, call):
+$\partial P/\partial r_d=0.2069=\tau v$ against a vanilla domestic rho of $1.3201$.}
+\resposta{Forward delta $\phi\N(\phi d_+)$; with a forward hedge the book is spot-delta neutral, keeps the vanilla's
+gamma and vega, has zero foreign rho, and its domestic rho is $\tau v$ instead of $\tau Ke^{-r_d\tau}\N(\phi d_-)$.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (Delta conventions); \texttt{rules/10\_numeraire-fx-quanto.md}
+(Garman--Kohlhagen rhos); Wystup \S1.4.3, \S1.4.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{Vega quoted in delta.}
+\fonte{U.~Wystup, \textit{FX Options and Structured Products}, 2nd ed., Wiley (2017), \S1.4.12 Exercises,
+``Vega-Delta'', printed p.~31 [PDF p.~54]; no answer given.}
+
+\textbf{Vega-Delta} Implied volatility is sometimes quoted in terms of the spot delta in the Black-Scholes model,
+rather than in terms of the strike, particularly in foreign exchange markets. The reason is that vega
+\[\frac{\partial v}{\partial\sigma}=xe^{-r_f\tau}\sqrt\tau\,n(d_+)\tag{112}\]
+does not depend on the domestic rate $r_d$ and not on the volatility $\sigma$, when quoted in terms of delta. Prove these
+two statements.
+\resolespaco
+\begin{sol}
+\passo{1 (invert the delta)}{Given a spot delta $\Delta=\phi e^{-r_f\tau}\N(\phi d_+)$, $\N(\phi d_+)=\phi\Delta e^{r_f\tau}$, so
+$d_+=\phi\N^{-1}(\phi\Delta e^{r_f\tau})$.}
+\passo{2 (substitute)}{$n$ is even, so $n(d_+)=n\big(\N^{-1}(\phi\Delta e^{r_f\tau})\big)$ and
+\[
+\frac{\partial v}{\partial\sigma}=xe^{-r_f\tau}\sqrt\tau\;n\big(\N^{-1}(\phi\Delta e^{r_f\tau})\big),
+\]
+a function of $(x,\tau,r_f,\Delta,\phi)$ only. Neither $r_d$ nor $\sigma$ appears: they entered vega only through $d_+$, which is
+pinned by $\Delta$.}
+\resposta{At fixed delta, vega $=xe^{-r_f\tau}\sqrt\tau\,n(\N^{-1}(\phi\Delta e^{r_f\tau}))$; it depends on $r_f$ but not on $r_d$ or $\sigma$, which is why a
+smile in delta coordinates has stable vega weights.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (Delta conventions; FX Greeks); Wystup \S1.4.7--1.4.10.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Premium-adjusted deltas, the dual strike and the non-monotone delta.}
+\fonte{U.~Wystup, \textit{FX Options and Structured Products}, 2nd ed., Wiley (2017), \S1.4.12 Exercises,
+``Premium-Adjusted Delta'', printed pp.~31--32 [PDF pp.~54--55]; no answer given.}
+
+\textbf{Premium-Adjusted Delta} If the underlying security is an exchange rate, then the option premium can be paid
+in both the domestic and the foreign currency. Therefore, we must re-think our notion of delta, which represents the
+number of units of foreign currency to buy when selling a vanilla option. This works fine if the premium is paid in
+domestic currency. However, if the premium is paid in foreign currency, applying a standard delta hedge would be
+wrong, because the trader would end up having too many units of foreign currency in his book. We define the
+\emph{premium-adjusted spot delta} as
+\[x\cdot\frac{\partial}{\partial x}\Big(\frac vx\Big).\tag{113}\]
+\begin{enumerate}[label=(\roman*)]
+\item Show that the premium-adjusted spot delta can be written as
+\[\Delta_S-\frac vx,\tag{114}\]
+where $\Delta_S$ is the standard vanilla delta, which is not premium-adjusted. Argue intuitively, why this is the correct
+quantity.
+\item Similarly, we define the \emph{premium-adjusted forward delta} as
+\[\Delta_{Fpa}\triangleq\frac{x\cdot\frac{\partial}{\partial x}\big(\frac vx\big)}{\frac{\partial v_f}{\partial x}},\tag{115}\]
+which is the number of forward contracts to buy when the premium is paid in foreign currency. Show that the
+premium-adjusted forward delta is given by
+\[\phi\frac Kf\N(\phi d_-).\tag{116}\]
+\item Show that the strike $K_-$ that generates a premium-adjusted forward delta position of zero of a straddle (call
+and put with strike $K_-$) is given by
+\[K_-=fe^{-\frac12\sigma^2\tau}.\tag{117}\]
+Such a straddle is used to hedge vega without affecting the delta position.
+\item Show that in the case of spot deltas without premium adjustment the relationship of strike and delta is monotone
+and show how to retrieve the strike from a given spot delta.
+\item Show that in the case of premium-adjusted forward deltas the relationship of strike to delta is no longer
+guaranteed to be monotone. In particular, show that there is another strike that generates the same delta as $\check K$ if
+\[\sigma>\sqrt{\frac2{\pi\tau}}.\tag{118}\]
+\end{enumerate}
+This ambiguity would pop up for 30-year options for volatilities above 14.6\%, which is not unrealistic, even in FX
+markets.
+\begin{refmaterial}
+$v_f$ is the value of a forward contract, (58) in Q2: $\partial v_f/\partial x=e^{-r_f\tau}$. Wystup \S1.4.4 (printed p.~12) calls
+$K_-=fe^{-\frac12\sigma^2\tau}$ the ``dual-delta-symmetric strike'', derived from $d_-=0$. The book does not define $\check K$
+in the exercise; the solution reads it as $K_-$, the strike at which (118) is exactly the condition below.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\passo{1 (i)}{$x\frac{\partial}{\partial x}\frac vx=x\big(\frac{v_x}x-\frac v{x^2}\big)=\Delta_S-\frac vx$. Intuition: selling the option for a
+premium $v$ (domestic) paid as $v/x$ units of foreign currency already puts $v/x$ foreign units in the book; the
+hedge must buy only the rest.}
+\passo{2 (ii)}{$\Delta_S-\frac vx=\phi e^{-r_f\tau}\N(\phi d_+)-\phi\big[e^{-r_f\tau}\N(\phi d_+)-\frac Kxe^{-r_d\tau}\N(\phi d_-)\big]
+=\phi\frac Kxe^{-r_d\tau}\N(\phi d_-)$. Dividing by $e^{-r_f\tau}$ and using $xe^{(r_d-r_f)\tau}=f$ gives $\phi\frac Kf\N(\phi d_-)$.}
+\passo{3 (iii)}{Straddle: $\frac Kf[\N(d_-)-\N(-d_-)]=0\iff\N(d_-)=\frac12\iff d_-=0\iff\ln\frac fK=\frac12\sigma^2\tau\iff K=fe^{-\frac12\sigma^2\tau}$.}
+\passo{4 (iv)}{$\frac{\partial\Delta_S}{\partial K}=\phi e^{-r_f\tau}n(d_+)\,\phi\frac{\partial d_+}{\partial K}=-\frac{e^{-r_f\tau}n(d_+)}{K\sigma\sqrt\tau}<0$ for calls
+and puts: strictly decreasing. Inversion: $\phi d_+=\N^{-1}(\phi\Delta_Se^{r_f\tau})$ gives
+$K=f\exp\big(-\phi\N^{-1}(\phi\Delta_Se^{r_f\tau})\sigma\sqrt\tau+\frac12\sigma^2\tau\big)$.}
+\passo{5 (v)}{For the call $g(K)=\frac Kf\N(d_-)$, $g'(K)=\frac1f\big[\N(d_-)-\frac{n(d_-)}{\sigma\sqrt\tau}\big]$. Since $g(K)\to0$ as $K\to0$
+and as $K\to\infty$ and $g>0$, $g$ has an interior maximum: it is never monotone on $(0,\infty)$ for calls (puts are
+monotone: $-\frac Kf\N(-d_-)$ is decreasing). At $\check K=K_-$ ($d_-=0$): $g'(K_-)=\frac1f\big[\frac12-\frac1{\sqrt{2\pi}\sigma\sqrt\tau}\big]>0$
+iff $\sigma\sqrt\tau>\frac2{\sqrt{2\pi}}=\sqrt{\frac2\pi}$, i.e.\ (118). Then $K_-$ sits on the increasing (left) branch, so a second
+strike to the right of the maximum has the same delta. For $\tau=30$: $\sqrt{2/(30\pi)}=14.57\%$ (script checks
+$\sigma=14\%$: right branch, $15\%$: left branch).}
+\resposta{(114), (116) and (117) hold; spot delta is strictly decreasing in $K$ with the closed-form inverse above; the
+premium-adjusted call delta always has a maximum, and the ambiguity reaches $K_-$ when $\sigma>\sqrt{2/(\pi\tau)}$ (14.6\% at 30
+years). Root-find on the right branch.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (Delta conventions; Strike from delta; ATM conventions; Code patterns);
+Wystup \S1.4.6--1.4.10.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{Malz's parabola from ATM, RR and BF.}
+\fonte{U.~Wystup, \textit{FX Options and Structured Products}, 2nd ed., Wiley (2017), \S1.5.12 Exercises,
+``Malz Parabolic Interpolation'', printed p.~55 [PDF p.~78]; no answer given.}
+
+\textbf{Malz Parabolic Interpolation} One way of generating a quick (and semi-dirty) volatility smile from ATM,
+risk reversals, and butterflies is to fit the three pieces of information to a parabola on the delta space. Assume you
+want to generate a parabolic function
+\[\sigma(\Delta_f)=A+B(\Delta_f-50\%)+C(\Delta_f-50\%)^2,\tag{160}\]
+where the variable is the forward delta $\Delta_f$, the market input parameters are ATM, RR, and BF (in \%), and $\sigma$ is the
+desired parabolic interpolation function. Determine $A$, $B$, and $C$ as functions of ATM, RR, and BF quoted in the
+smile version (not the brokers' version), and hereby derive the formula by Malz [95].
+\begin{refmaterial}
+Smile-version quotes (Wystup \S1.6.2, \S1.6.5): $\text{RR}=\sigma_{25C}-\sigma_{25P}$, $\text{BF}=\frac12(\sigma_{25C}+\sigma_{25P})-\sigma_{\text{ATM}}$,
+where $\sigma_{25C}$, $\sigma_{25P}$ are the smile vols at the 25-delta call and put.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\passo{1 (delta coordinates)}{$\Delta_f$ is the call forward delta $\N(d_+)$. ATM (DNS) has $\Delta_f=50\%$; the 25-delta call has
+$\Delta_f=25\%$; the 25-delta put has $|\Delta_{f,\text{put}}|=25\%$, i.e.\ call forward delta $1-25\%=75\%$ (forward deltas of
+call and put add up to $100\%$).}
+\passo{2 (three equations)}{$\sigma(50\%)=A=\text{ATM}$; $\sigma(25\%)=A-\frac B4+\frac C{16}=\sigma_{25C}$;
+$\sigma(75\%)=A+\frac B4+\frac C{16}=\sigma_{25P}$.}
+\passo{3 (solve)}{Subtracting: $-\frac B2=\sigma_{25C}-\sigma_{25P}=\text{RR}$, so $B=-2\,\text{RR}$. Adding:
+$2A+\frac C8=\sigma_{25C}+\sigma_{25P}=2(\text{BF}+\text{ATM})$, so $C=16\,\text{BF}$.}
+\resposta{$\sigma(\Delta_f)=\text{ATM}-2\,\text{RR}(\Delta_f-0.5)+16\,\text{BF}(\Delta_f-0.5)^2$ (Malz). It uses the smile butterfly; the
+broker's quote defines the market strangle instead, so the parabola does not reprice it.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (Malz-type quadratic in delta; Risk reversal and butterfly); Wystup
+\S1.5.5, \S1.6.2, \S1.6.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{Slope of the Malz smile in strike, and the windmill limit.}
+\fonte{U.~Wystup, \textit{FX Options and Structured Products}, 2nd ed., Wiley (2017), \S1.5.12 Exercises,
+``Slope of the Malz-Smile on the Strike Space'', printed p.~55 [PDF p.~78]; no answer given.}
+
+\textbf{Slope of the Malz-Smile on the Strike Space} Using the Malz parabola [95]
+\[\sigma(\Delta_f)=A+B(\Delta_f-50\%)+C(\Delta_f-50\%)^2\tag{161}\]
+of the previous exercise, calculate the slope of the smile on the strike space in the Black-Scholes model, i.e.\
+determine the function $\sigma'(K)$. Show that for the ATM delta-neutral strike, the windmill-adjustment (which is
+vanilla vega times $\sigma'(K)$) converges to
+\[-\frac{\text{RR}}{\pi\sigma_{\text{ATM}}},\tag{162}\]
+as time to maturity turns to zero. As usual RR denotes the risk reversal. Assume that RR and the ATM volatility
+$\sigma_{\text{ATM}}$ are constant over time.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\sigma_\Delta=\frac{d\sigma}{d\Delta_f}=B+2C(\Delta_f-\frac12)$; the smile $\sigma(K)$ solves $\sigma=\sigma(\Delta_f(K,\sigma))$ with $\Delta_f=\N(d_+(K,\sigma))$.
+\end{notacao}
+\passo{1 (implicit derivative)}{$\frac{\partial d_+}{\partial K}=-\frac1{K\sigma\sqrt\tau}$ and $\frac{\partial d_+}{\partial\sigma}=-\frac{d_+}\sigma+\sqrt\tau=-\frac{d_-}\sigma$.
+Differentiating $\sigma(K)=\sigma\big(\N(d_+(K,\sigma(K)))\big)$:
+$\sigma'=\sigma_\Delta n(d_+)\big[-\frac1{K\sigma\sqrt\tau}-\frac{d_-}\sigma\sigma'\big]$, hence
+\[
+\sigma'(K)=-\frac{\sigma_\Delta\,n(d_+)}{K\sqrt\tau\,\big(\sigma+\sigma_\Delta n(d_+)d_-\big)} .
+\]}
+\passo{2 (at the DNS strike)}{$d_+=0$, $\Delta_f=\frac12$, $\sigma=\sigma_{\text{ATM}}$, $\sigma_\Delta=B=-2\text{RR}$, $n(0)=1/\sqrt{2\pi}$, $d_-=-\sigma\sqrt\tau$:
+\[
+\sigma'(K_+)=\frac{2\,\text{RR}/\sqrt{2\pi}}{K_+\sqrt\tau\,\sigma_{\text{ATM}}\big(1+2\,\text{RR}\sqrt\tau/\sqrt{2\pi}\big)} .
+\]}
+\passo{3 (windmill)}{Vega at $K_+$ is $xe^{-r_f\tau}\sqrt\tau/\sqrt{2\pi}$, so
+\[
+\text{vega}\cdot\sigma'(K_+)=\frac x{K_+}e^{-r_f\tau}\frac{\text{RR}}{\pi\sigma_{\text{ATM}}\big(1+2\,\text{RR}\sqrt\tau/\sqrt{2\pi}\big)}
+\xrightarrow[\tau\to0]{}\frac{\text{RR}}{\pi\sigma_{\text{ATM}}},
+\]
+since $K_+=xe^{(r_d-r_f+\frac12\sigma^2)\tau}\to x$. The $\sqrt\tau$ in vega cancels the $1/\sqrt\tau$ blow-up of the slope.}
+\passo{4 (sign)}{With $\Delta_f$ the \emph{call} delta and $\text{RR}=\sigma_{25C}-\sigma_{25P}$, a positive RR makes high strikes
+richer, so $\sigma'(K)>0$ and the limit is $+\text{RR}/(\pi\sigma_{\text{ATM}})$. The script confirms it numerically
+($\text{ATM}=10\%$, $\text{RR}=1.5\%$: windmill $0.045106$ at $\tau=1$, $0.047744$ at $\tau=10^{-5}$, limit $0.047746$). The minus sign
+in (162) holds with the opposite sign convention (RR quoted put minus call, or the adjustment defined as an amount
+subtracted); we flag it as a sign-convention difference with the printed statement.}
+\resposta{$\sigma'(K)=-\sigma_\Delta n(d_+)/\big(K\sqrt\tau(\sigma+\sigma_\Delta n(d_+)d_-)\big)$; at the DNS strike the windmill
+adjustment tends to $\text{RR}/(\pi\sigma_{\text{ATM}})$ in magnitude, with the sign set by the RR convention.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (Malz-type quadratic; FX Greeks); Wystup \S1.5.5, \S1.7.2 (windmill effect).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{The ``at-the-money'' delta of a 15-year USD-JPY call.}
+\fonte{U.~Wystup, \textit{FX Options and Structured Products}, 2nd ed., Wiley (2017), \S1.5.12 Exercises,
+``At-the-money Delta for Long-Term Options'', printed p.~55 [PDF p.~78]; no answer given.}
+
+\textbf{At-the-money Delta for Long-Term Options} It is often believed that an at-the-money (in the sense that the
+strike is set equal to the forward) vanilla call has a delta near 50\%. What can you say about the delta of a 15-year
+at-the-money USD-JPY call if USD rates are at 5\%, JPY rates are at 1\%, and the volatility is at 11\%?
+\resolespaco
+\begin{sol}
+\passo{1 (roles)}{USD-JPY is JPY per USD: domestic JPY, $r_d=1\%$; foreign USD, $r_f=5\%$; $\sigma=11\%$, $\tau=15$, $K=f$.}
+\passo{2 ($d_+$)}{$d_+=\frac{\ln(f/K)+\frac12\sigma^2\tau}{\sigma\sqrt\tau}=\frac12\sigma\sqrt\tau=\frac12\times0.11\times3.87298=0.213014$; $\N(d_+)=0.584342$.}
+\passo{3 (the deltas)}{Forward delta $\N(d_+)=58.43\%$. Spot delta $e^{-r_f\tau}\N(d_+)=e^{-0.75}\times0.584342=27.60\%$.
+Premium-adjusted spot delta (USD premium is the market default for USD-JPY): $e^{-r_f\tau}\frac Kf\N(d_-)=e^{-0.75}\N(-0.213014)=19.63\%$.}
+\resposta{Far from 50\%: forward delta $58.4\%$, spot delta $27.6\%$, premium-adjusted spot delta $19.6\%$. Long tenors, a large
+foreign rate and premium adjustment each move the ATMF delta away from one half, which is why long-dated pairs
+quote forward deltas and a delta-neutral ATM.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (Delta conventions; Common pitfalls); Wystup \S1.4.6, \S1.5.6.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{Volga of an at-the-money straddle.}
+\fonte{U.~Wystup, \textit{FX Options and Structured Products}, 2nd ed., Wiley (2017), \S1.6.9 Exercises,
+``Straddle Volga'', printed p.~75 [PDF p.~98]; no answer given.}
+
+\textbf{Straddle Volga} Calculate volga for an at-the-money straddle.
+\resolespaco
+\begin{sol}
+\passo{1 (volga of a vanilla)}{Vega $\mathcal V=xe^{-r_f\tau}\sqrt\tau n(d_+)$ is the same for calls and puts.
+$\frac{\partial\mathcal V}{\partial\sigma}=\mathcal V\cdot(-d_+)\frac{\partial d_+}{\partial\sigma}=\mathcal V\frac{d_+d_-}\sigma$ (using $\partial d_+/\partial\sigma=-d_-/\sigma$).
+A straddle has volga $2\mathcal V\frac{d_+d_-}\sigma$.}
+\passo{2 (ATM = delta-neutral straddle)}{$K=K_+$, $d_+=0$: volga $=0$. The DNS straddle is a pure vega position: its vega
+is maximal (Q1) and, being at the top of the vega curve in $\sigma$-space, first-order insensitive to vol.}
+\passo{3 (ATM = forward)}{$K=f$: $d_\pm=\pm\frac12\sigma\sqrt\tau$, volga $=2\mathcal V\cdot\frac{-\sigma^2\tau/4}{\sigma}=-\frac12\mathcal V_{\text{1 leg}}\cdot\sigma\tau
+=-\frac14\sigma\tau\,\mathcal V_{\text{straddle}}$; small and negative. Example ($x=1.10$, $r_d=4\%$, $r_f=2.5\%$, $\sigma=10\%$, $\tau=1$):
+$-0.021373$ per unit vol$^2$, equal to a finite-difference second derivative.}
+\resposta{Volga of the straddle $=2\mathcal V d_+d_-/\sigma$: zero for the DNS straddle, $-\frac14\sigma\tau\mathcal V_{\text{straddle}}$ for the ATMF
+straddle. Volga lives in the wings (25$\Delta$ strangles), which is why BF carries volga exposure.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (FX Greeks: volga; RR/BF exposures); Wystup \S1.4.3, \S1.6.4--1.6.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{Recovering the forward and the EUR rate behind a smile matrix.}
+\fonte{U.~Wystup, \textit{FX Options and Structured Products}, 2nd ed., Wiley (2017), \S1.5.12 Exercises,
+``Which Forward Rate Does the Smile Surface Use?'', printed p.~55 [PDF p.~78]; no answer given.}
+
+\textbf{Which Forward Rate Does the Smile Surface Use?} Suppose you are provided with a EUR/USD volatility smile matrix
+as in Reuters VOLSURF, and for 6 months (182 days) you see a 25-delta put volatility 12.191\% for strike 1.0273,
+10-delta put volatility 14.147\% for strike 0.9591: which forward rate and EUR money market rate are used? You may
+assume that delta is spot delta, premium excluded.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item EUR/USD is USD per EUR: EUR is foreign, $r_f$ = EUR rate; $\tau=182/365=0.498630$ (ACT/365 for the model time).
+\end{notacao}
+\passo{1 (equations)}{Spot put delta $=-e^{-r_f\tau}\N(-d_+)$, $d_+=\frac{\ln(f/K)+\frac12\sigma^2\tau}{\sigma\sqrt\tau}$:
+\[
+e^{-r_f\tau}\N(-d_+(f;1.0273,12.191\%))=0.25,\qquad e^{-r_f\tau}\N(-d_+(f;0.9591,14.147\%))=0.10 .
+\]
+Two equations, two unknowns $(f,r_f)$; $x$ and $r_d$ do not enter separately.}
+\passo{2 (eliminate $r_f$)}{The ratio $\N(-d_+^{(1)}(f))/\N(-d_+^{(2)}(f))=2.5$ involves $f$ only; it has a single root on $[0.9,1.3]$
+(checked on a grid) and Brent gives $f=1.084563$.}
+\passo{3 (back out $r_f$)}{Then $d_+^{(1)}=0.673149$, $d_+^{(2)}=1.280580$, $e^{r_f\tau}=\N(-d_+^{(1)})/0.25=1.0017055$, so
+$r_f=0.3417\%$ continuously compounded; as an ACT/360 money-market rate, $(e^{r_f\tau}-1)\frac{360}{182}=0.3374\%$. Check:
+$K\exp(d_+\sigma\sqrt\tau-\frac12\sigma^2\tau)$ returns $f=1.084563$ from both strikes.}
+\resposta{Forward $1.0846$ and EUR rate $0.34\%$ (continuous; $0.337\%$ ACT/360 simple). Strikes quoted against deltas reveal the
+forward and the foreign rate the vendor used; with premium-included deltas the equations change.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (Strike from delta; Delta conventions); Wystup \S1.4.6--1.4.10.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{Lognormal FX probabilities and the smile.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~20, Practice Question 20.15, printed pp.~466--467 [PDF pp.~466--467]; answer in the on-disk \textit{Student
+Solutions Manual}.}
+
+\textbf{20.15.} An exchange rate is currently 0.8000. The volatility of the exchange rate is quoted as 12\% and interest
+rates in the two countries are the same. Using the lognormal assumption, estimate the probability that the exchange
+rate in 3 months will be (a) less than 0.7000, (b) between 0.7000 and 0.7500, (c) between 0.7500 and 0.8000, (d) between
+0.8000 and 0.8500, (e) between 0.8500 and 0.9000, and (f) greater than 0.9000. Based on the volatility smile usually
+observed in the market for exchange rates, which of these estimates would you expect to be too low and which would
+you expect to be too high?
+\resolespaco
+\begin{sol}
+\passo{1 (law)}{Equal rates: zero drift (risk-neutral, and close to real-world for FX). $\ln S_T\sim N(\ln0.8-\frac12\sigma^2T,\ \sigma^2T)$
+$=N(-0.2249,\ 0.06^2)$.}
+\passo{2 (cdf values)}{$P(S_T<b)=\N\big(\frac{\ln b+0.2249}{0.06}\big)$: $b=0.70$: $\N(-2.1955)=1.41\%$; $0.75$: $\N(-1.0456)=14.79\%$;
+$0.80$: $\N(0.0300)=51.20\%$; $0.85$: $\N(1.0404)=85.09\%$; $0.90$: $\N(1.9931)=97.69\%$.}
+\passo{3 (bins)}{(a) $1.41\%$, (b) $13.38\%$, (c) $36.41\%$, (d) $33.90\%$, (e) $12.59\%$, (f) $2.31\%$; they sum to one.}
+\resposta{As above, in agreement with the Student Solutions Manual. The FX smile (higher implied vol away from the money)
+signals fatter tails than the lognormal: (a) and (f) are too low, (c) and (d) too high; (b) and (e) roughly right.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (No butterfly arbitrage: the density behind the smile); Hull \S20.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q11
+\questao{From ATM/RR/BF quotes to strikes, and a vanna--volga smile.}
+\origem{original exercise on RR/BF conversion, DNS strike and vanna--volga interpolation, built on
+\texttt{rules/11\_fx-smile-greeks.md} (``Strike from delta'', ``ATM conventions'', ``Risk reversal and butterfly'',
+``Vanna--Volga'') and the class-11 deck; Castagna ch.~4; Wystup \S1.5.6, \S1.6.2, \S1.6.5.}
+
+EUR/USD: $x=1.1000$, $r_d=4\%$ (USD), $r_f=2.5\%$ (EUR), $T=0.5$; quotes $\sigma_{\text{ATM}}=8.0\%$ (DNS, unadjusted spot delta),
+$\text{RR}_{25}=-0.8\%$, $\text{BF}_{25}=0.3\%$ (take it as the \emph{smile} butterfly here).
+\begin{enumerate}[label=(\alph*)]
+\item Compute $\sigma_{25C}$, $\sigma_{25P}$, the forward, $K_{\text{ATM}}$, $K_{25C}$ and $K_{25P}$ (unadjusted spot deltas $\pm0.25$).
+\item Show that the first-order vanna--volga weights $y_i(K)$ satisfy $y_i(K_j)=\delta_{ij}$ and $\sum_iy_i(K)=1$ for every $K$.
+\item Compute $\sigma^{VV}(1.05)$ and $\sigma^{VV}(1.15)$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\passo{1 (vols)}{$\sigma_{25C}=\text{ATM}+\text{BF}+\frac12\text{RR}=7.9\%$, $\sigma_{25P}=\text{ATM}+\text{BF}-\frac12\text{RR}=8.7\%$.}
+\passo{2 (strikes)}{$F=1.1e^{0.015\times0.5}=1.108281$; $K_{\text{ATM}}=Fe^{\frac12(0.08)^2(0.5)}=1.110056$. From
+$K=F\exp(-\phi\N^{-1}(\phi\Delta e^{r_fT})\sigma\sqrt T+\frac12\sigma^2T)$ with $e^{r_fT}=1.012578$:
+$K_{25C}=1.151998$ (at $7.9\%$), $K_{25P}=1.065896$ (at $8.7\%$). Each strike reproduces its delta to $10^{-12}$.}
+\passo{3 (b)}{With $\ell=\ln K$ and $\ell_i=\ln K_i$, $y_1=\frac{(\ell_2-\ell)(\ell_3-\ell)}{(\ell_2-\ell_1)(\ell_3-\ell_1)}$ etc.\ are the Lagrange basis
+polynomials of degree two in $\ell$ through $\ell_1,\ell_2,\ell_3$: each vanishes at the other two nodes and equals one at its own,
+so $y_i(K_j)=\delta_{ij}$ and $\sigma^{VV}(K_i)=\sigma_i$. The quadratic $\sum_iy_i-1$ vanishes at three distinct points, hence
+identically: $\sum_iy_i(K)=1$.}
+\passo{4 (c)}{$K=1.05$: $y=(1.635157,-0.925237,0.290080)$, $\sigma^{VV}=9.1156\%$. $K=1.15$: $y=(-0.019456,0.087546,0.931909)$,
+$\sigma^{VV}=7.8932\%$.}
+\resposta{$\sigma_{25C}=7.9\%$, $\sigma_{25P}=8.7\%$; $K_{25P}=1.065896$, $K_{\text{ATM}}=1.110056$, $K_{25C}=1.151998$; $\sigma^{VV}(1.05)=9.116\%$,
+$\sigma^{VV}(1.15)=7.893\%$. The first-order VV smile is the quadratic in log-strike through the three pivots; with a broker
+butterfly one must first solve for the smile that reprices the market strangle.}
+\refbib{\texttt{rules/11\_fx-smile-greeks.md} (Vanna--Volga; Risk reversal and butterfly; Code patterns); class-11 deck;
+Castagna ch.~4.}
+\end{sol}
+
+\end{document}

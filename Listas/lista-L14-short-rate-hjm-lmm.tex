@@ -1,0 +1,567 @@
+% =============================================================================
+% L14 --- Short-rate, HJM and LMM models: exercise list with full answer key (one source, two PDFs).
+%   List:       pdflatex -interaction=nonstopmode -halt-on-error lista-L14-short-rate-hjm-lmm.tex   (run 2x)
+%   Answer key: pdflatex -interaction=nonstopmode -halt-on-error -jobname=lista-L14-short-rate-hjm-lmm-gabarito "\def\buildkey{}\input{lista-L14-short-rate-hjm-lmm.tex}"   (run 2x)
+% Numbers: python Listas/check/L14-check.py reproduces and asserts every number in the key.
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,breaklines=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{black!30},showstringspaces=false,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{black!55}}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+\newcommand{\listanum}{L14}
+\newcommand{\listatema}{L14 --- Short-rate, HJM and LMM models}
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\espacoresol}{3.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List \listanum\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags, e.g. (6.9.15) or (31.20).
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+% Block header
+\newcommand{\bloco}[3]{\bigskip\noindent
+  {\large\bfseries\color{blue!55!black}Block #1 --- #2}\hfill\textit{(#3)}\par
+  \noindent\rule{\linewidth}{0.3pt}\smallskip}
+
+% Question (automatic numbering; resets the equation counter)
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+% Source line that opens every real exercise
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+% Origin line that opens every original exercise (never a book source line)
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+% What a statement refers to outside itself (equation, example, earlier exercise, theorem)
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+
+% Notation list that opens every solution
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\setlength{\emergencystretch}{2em}
+
+% Solving space in the blank list
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+
+% Solution step (use inside sol)
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step --- #1.}~#2}
+\newcommand{\resposta}[1]{\par\smallskip\noindent\textbf{Answer.}~#1}
+\newcommand{\intuicao}[1]{\par\smallskip\noindent\textit{Intuition.}~#1}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\sloppy\color{black!60}\textbf{Ref:} #1\par}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\dd}{\,\mathrm{d}}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\sloppy\noindent\textbf{Instructions.} Ten exercises on Class~14 (\texttt{rules/14\_short-rate-hjm-lmm.md};
+deck \texttt{Aula/class-14/class-14-short-rate-hjm-lmm.tex}): eight real exercises (Hull, \emph{Options, Futures, and Other
+Derivatives}, 9th Global ed., Ch.~29, 31, 32; Shreve, \emph{Stochastic Calculus for Finance II}, Ch.~10) and two original
+exercises (Hull--White $\theta(t)$ fitted to a Nelson--Siegel curve; LMM drifts under the terminal measure). Each real
+exercise opens with its source line and reproduces the statement verbatim, with what it refers to in a \emph{Referenced
+material} block. Where Hull asks for a comparison with DerivaGem, the solution gives the closed-form value computed by hand
+(DerivaGem is not used in this course). Difficulty: basic Q1, Q2, Q4; hard Q5, Q10; the rest medium. Every number is
+reproduced and asserted by \texttt{Listas/check/L14-check.py} (closed forms, the tree by forward induction, and Monte Carlo
+cross-checks with fixed seeds).\par}
+
+% =============================================================================
+\bloco{1}{Market models}{Black caplets and swaptions, forward LIBOR \,\textbullet\, Questions 1--3}
+
+% ---------------------------------------------------------------- Q1
+\questao{A caplet by Black's model.}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), Ch.~29,
+Practice Question 29.5, printed p.~712 [PDF p.~712]; answer in the on-disk Student Solutions Manual (Hull, 2014),
+Problem 29.5 [PDF p.~341].}
+
+Calculate the price of an option that caps the 3-month rate, starting in 15 months' time, at 13\% (quoted with quarterly
+compounding) on a principal amount of \$1,000. The forward interest rate for the period in question is 12\% per annum
+(quoted with quarterly compounding), the 18-month risk-free interest rate (continuously compounded) is 11.5\% per annum, and
+the volatility of the forward rate is 12\% per annum.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $L=1000$: principal; $\delta_k=0.25$: accrual; $t_k=1.25$: fixing time; $t_{k+1}=1.5$: payment time;
+$F_k=0.12$: forward rate; $R_K=0.13$: cap rate; $\sigma_k=0.12$; $P(0,t_{k+1})$: discount factor to the payment date.
+\end{notacao}
+\passo{why Black applies}{The caplet pays $L\delta_k(F_k(t_k)-R_K)^+$ at $t_{k+1}$. Under the $t_{k+1}$-forward measure
+(numeraire $P(t,t_{k+1})$) the price is $L\delta_kP(0,t_{k+1})\E^{t_{k+1}}[(F_k(t_k)-R_K)^+]$, and $F_k$ is a martingale
+under that measure ($F_k=\frac{1}{\delta_k}(\frac{P(t,t_k)}{P(t,t_{k+1})}-1)$ is a traded asset over the numeraire, up to
+constants). If $F_k$ is lognormal with volatility $\sigma_k$, the expectation is Black's:
+\begin{equation}
+\text{Caplet}=L\delta_kP(0,t_{k+1})\big[F_kN(d_1)-R_KN(d_2)\big],\qquad
+d_{1,2}=\frac{\ln(F_k/R_K)\pm\sigma_k^2t_k/2}{\sigma_k\sqrt{t_k}}.
+\end{equation}}
+\passo{numbers}{$P(0,1.5)=e^{-0.115\times1.5}=0.841558$; $\sigma_k\sqrt{t_k}=0.134164$;
+\begin{equation}
+d_1=\frac{\ln(0.12/0.13)+0.0072\times1.25}{0.134164}=-0.529521,\qquad d_2=-0.663685,
+\end{equation}
+$N(d_1)=0.298222$, $N(d_2)=0.253446$. Then
+\begin{equation}
+\text{Caplet}=1000(0.25)(0.841558)\big[0.12(0.298222)-0.13(0.253446)\big]=210.3895\times0.0028386=0.5972.
+\end{equation}}
+\resposta{\$0.597 (the manual gives \$0.59).}
+\refbib{Hull \S29.2; \texttt{rules/14\_short-rate-hjm-lmm.md}, ``Market models''; deck, ``Black's caplet formula via the forward measure''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{Backset LIBOR is priced by the forward rate.}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~10, Exercise 10.12, printed p.~459
+[PDF p.~479]; solution in the on-disk S-II solution manual [PDF p.~93].}
+
+\textbf{Exercise 10.12.} In the proof of Theorem 10.4.1, we showed by an arbitrage argument that the value at time 0 of a
+payment of backset LIBOR $L(T,T)$ at time $T+\delta$ is $B(0,T+\delta)L(0,T)$. The risk-neutral price of this payment,
+computed at time zero, is $\widetilde\E[D(T+\delta)L(T,T)]$. Use the definitions
+\[L(T,T)=\frac{1-B(T,T+\delta)}{\delta B(T,T+\delta)},\qquad B(0,T+\delta)=\widetilde\E[D(T+\delta)],\]
+and the properties of conditional expectations to show that
+\[\widetilde\E[D(T+\delta)L(T,T)]=B(0,T+\delta)L(0,T).\]
+\begin{refmaterial}
+S-II \S10.4: $D(t)=e^{-\int_0^tR(u)du}$ is the discount process; bond prices satisfy $D(t)B(t,T)=\widetilde\E[D(T)\mid\mathcal F(t)]$;
+forward LIBOR is $L(t,T)=\dfrac{B(t,T)-B(t,T+\delta)}{\delta B(t,T+\delta)}$, $0\le t\le T$ (Definition 10.4.1).
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\widetilde\E$: risk-neutral expectation; $\mathcal F(T)$: information at $T$; $\delta$: accrual period.
+\end{notacao}
+\passo{condition on $\mathcal F(T)$}{$L(T,T)$ is $\mathcal F(T)$-measurable, so by iterated conditioning and
+``taking out what is known'',
+\begin{equation}
+\widetilde\E[D(T+\delta)L(T,T)]=\widetilde\E\big[L(T,T)\,\widetilde\E[D(T+\delta)\mid\mathcal F(T)]\big]
+=\widetilde\E\big[L(T,T)D(T)B(T,T+\delta)\big].
+\end{equation}}
+\passo{substitute the definition}{$L(T,T)B(T,T+\delta)=\frac{1-B(T,T+\delta)}{\delta}$, so
+\begin{equation}
+\widetilde\E[D(T+\delta)L(T,T)]=\frac1\delta\Big(\widetilde\E[D(T)]-\widetilde\E[D(T)B(T,T+\delta)]\Big)
+=\frac{B(0,T)-B(0,T+\delta)}{\delta},
+\end{equation}
+using $\widetilde\E[D(T)]=B(0,T)$ and $\widetilde\E[D(T)B(T,T+\delta)]=\widetilde\E[D(T+\delta)]=B(0,T+\delta)$.}
+\passo{recognise $L(0,T)$}{$\frac{B(0,T)-B(0,T+\delta)}{\delta}=B(0,T+\delta)\frac{B(0,T)-B(0,T+\delta)}{\delta B(0,T+\delta)}
+=B(0,T+\delta)L(0,T)$.}
+\resposta{$\widetilde\E[D(T+\delta)L(T,T)]=B(0,T+\delta)L(0,T)$: equivalently $\E^{T+\delta}[L(T,T)]=L(0,T)$, so forward
+LIBOR is a martingale under the $(T+\delta)$-forward measure, the fact behind Black's caplet formula in Question 1.}
+\refbib{S-II \S10.4 (Theorem 10.4.1); deck, ``Black's caplet formula via the forward measure''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{A receiver swaption by Black's model.}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), Ch.~29,
+Further Question 29.23, printed p.~714 [PDF p.~714]; no answer given (Further Questions are not in the Student Solutions
+Manual).}
+
+Suppose that the LIBOR yield curve is flat at 8\% with annual compounding. A swaption gives the holder the right to receive
+7.6\% in a 5-year swap starting in 4 years. Payments are made annually. The volatility of the forward swap rate is 25\% per
+annum and the principal is \$1 million. Use Black's model to price the swaption with LIBOR discounting. Compare your answer
+with that given by DerivaGem.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $T=4$: expiry; payment dates $T_i=5,\dots,9$; $A=\sum_{i=5}^9P(0,T_i)$: annuity (accrual 1); $s_F$: forward swap
+rate; $s_K=7.6\%$; $\sigma=0.25$; $L=10^6$.
+\end{notacao}
+\passo{annuity measure}{The receiver swaption pays at expiry $L\,A(T)(s_K-s(T))^+$, where $A(T)$ is the annuity value
+then. With $A(t)$ as numeraire, $s(t)=\frac{P(t,4)-P(t,9)}{A(t)}$ is a martingale, so if it is lognormal
+\begin{equation}
+V_{\text{rec}}=L\,A(0)\big[s_KN(-d_2)-s_FN(-d_1)\big],\qquad d_{1,2}=\frac{\ln(s_F/s_K)\pm\sigma^2T/2}{\sigma\sqrt T}.
+\end{equation}}
+\passo{inputs}{$P(0,t)=1.08^{-t}$, so $A=\sum_{i=5}^91.08^{-i}=2.934761$. Since $P(0,T_{i-1})-P(0,T_i)=0.08\,P(0,T_i)$,
+$P(0,4)-P(0,9)=0.08A$ and $s_F=8\%$ exactly.}
+\passo{Black}{$\sigma\sqrt T=0.5$; $d_1=\frac{\ln(0.08/0.076)+0.125}{0.5}=0.352587$, $d_2=-0.147413$;
+$N(-d_1)=0.362199$, $N(-d_2)=0.558597$.
+\begin{equation}
+V_{\text{rec}}=10^6(2.934761)\big[0.076(0.558597)-0.08(0.362199)\big]=10^6(2.934761)(0.0134775)=\$39{,}553 .
+\end{equation}
+Check by parity: the payer is \$51,292 and payer $-$ receiver $=LA(s_F-s_K)=\$11{,}739$, as it must.}
+\resposta{About \$39,553. DerivaGem implements the same Black formula with the same inputs, so it should return this value
+up to its day-count and rounding conventions; it was not run here.}
+\refbib{Hull \S29.3; \texttt{rules/14\_short-rate-hjm-lmm.md}, ``Market models''; deck, ``Swaptions via the annuity measure''.}
+\end{sol}
+
+% =============================================================================
+\bloco{2}{Hull--White}{bond options, Jamshidian, the trinomial tree, fitting $\theta(t)$ \,\textbullet\, Questions 4--7}
+
+% ---------------------------------------------------------------- Q4
+\questao{Hull--White call on a zero-coupon bond.}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), Ch.~31,
+Practice Question 31.11, printed p.~758 [PDF p.~758]; answer in the on-disk Student Solutions Manual, Problem 31.11
+[PDF p.~362].}
+
+In the Hull--White model, $a=0.08$ and $\sigma=0.01$. Calculate the price of a 1-year European call option on a zero-coupon
+bond that will mature in 5 years when the term structure is flat at 10\%, the principal of the bond is \$100, and the strike
+price is \$68.
+\begin{refmaterial}
+Hull \S31.3--31.4 (pp.~738--741). Hull--White: $dr=[\theta(t)-ar]\,dt+\sigma\,dz$ (31.13). For the Vasicek, Ho--Lee and
+Hull--White one-factor models, the price at time zero of a call option that matures at time $T$ on a zero-coupon bond
+maturing at time $s$ is
+\[LP(0,s)N(h)-KP(0,T)N(h-\sigma_P)\tag{31.20}\]
+where $L$ is the principal of the bond, $K$ is its strike price, and
+$h=\dfrac1{\sigma_P}\ln\dfrac{LP(0,s)}{P(0,T)K}+\dfrac{\sigma_P}2$. The price of a put option on the bond is
+$KP(0,T)N(-h+\sigma_P)-LP(0,s)N(-h)$. In the case of the Vasicek and Hull--White models,
+$\sigma_P=\dfrac\sigma a\big[1-e^{-a(s-T)}\big]\sqrt{\dfrac{1-e^{-2aT}}{2a}}$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $T=1$: option expiry; $s=5$: bond maturity; $L=100$, $K=68$; $\sigma_P$: standard deviation of $\ln P(T,s)$ under the $T$-forward measure.
+\end{notacao}
+\passo{why (31.20) is Black}{Under the $T$-forward measure, $P(t,s)/P(t,T)$ is a martingale; in Hull--White it is
+lognormal with total variance $\sigma_P^2$, because $\ln P(T,s)=\ln A(T,s)-B(T,s)r(T)$ is linear in the Gaussian $r(T)$,
+whose variance is $\sigma^2\frac{1-e^{-2aT}}{2a}$, and $B(T,s)=\frac{1-e^{-a(s-T)}}a$. Black's formula on the forward bond
+price gives (31.20).}
+\passo{numbers}{$P(0,1)=e^{-0.1}=0.904837$, $P(0,5)=e^{-0.5}=0.606531$;
+\begin{equation}
+\sigma_P=\frac{0.01}{0.08}(1-e^{-0.32})\sqrt{\frac{1-e^{-0.16}}{0.16}}=0.125(0.273851)(0.961302)=0.032907,
+\end{equation}
+$h=\frac{\ln(60.6531/61.5289)}{0.032907}+0.016453=\frac{-0.014338}{0.032907}+0.016453=-0.419249$;
+$N(h)=0.337517$, $N(h-\sigma_P)=0.325578$. Call $=100(0.606531)(0.337517)-68(0.904837)(0.325578)=20.4714-20.0325$.}
+\resposta{\$0.439, as in the manual (the manual's text shows $h=0.4192$; its sign is lost in the print, $h$ is negative
+because the forward bond price $67.03$ is below the strike $68$).}
+\refbib{Hull \S31.4; \texttt{rules/14\_short-rate-hjm-lmm.md}, ``Hull--White''; deck, ``Hull--White: bonds and bond options''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{Hull--White option on a coupon bond: Jamshidian's decomposition.}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), Ch.~31,
+Practice Question 31.12, printed p.~759 [PDF p.~759]; answer in the on-disk Student Solutions Manual, Problem 31.12
+[PDF pp.~362--363].}
+
+Suppose that $a=0.05$ and $\sigma=0.015$ in the Hull--White model with the initial term structure being flat at 6\% with
+semiannual compounding. Calculate the price of a 2.1-year European call option on a bond that will mature in 3 years.
+Suppose that the bond pays a coupon of 5\% per annum semiannually. The principal of the bond is 100 and the strike price of
+the option is 99. The strike price is the cash price (not the quoted price) that will be paid for the bond.
+\begin{refmaterial}
+Hull \S31.3 (p.~739): bond prices at time $t$ in the Hull--White model are $P(t,T)=A(t,T)e^{-B(t,T)r(t)}$ (31.15), where
+$B(t,T)=\dfrac{1-e^{-a(T-t)}}{a}$ (31.16) and
+\[\ln A(t,T)=\ln\frac{P(0,T)}{P(0,t)}+B(t,T)F(0,t)-\frac1{4a^3}\sigma^2(e^{-aT}-e^{-at})^2(e^{2at}-1)\tag{31.17}\]
+($F(0,t)$: instantaneous forward rate). \S31.4 (p.~742), Options on Coupon-Bearing Bonds: ``1.~Calculate $r^\ast$, the critical
+value of $r$ for which the price of the coupon-bearing bond equals the strike price of the option on the bond at the option
+maturity $T$. 2.~Calculate prices of European options with maturity $T$ on the zero-coupon bonds that comprise the
+coupon-bearing bond. The strike prices of the options equal the values the zero-coupon bonds will have at time $T$ when
+$r=r^\ast$. 3.~Set the price of the European option on the coupon-bearing bond equal to the sum of the prices on the options
+on zero-coupon bonds calculated in Step 2.'' Zero-bond option formula (31.20) and $\sigma_P$: see Question 4.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $T=2.1$; coupons $2.5$ at $2.5$ and $102.5$ at $3.0$ (the coupon at $2.0$ is paid before expiry); $R$: continuously compounded flat rate; $r^\ast$: critical short rate.
+\end{notacao}
+\passo{curve}{Flat 6\% semiannual: $R=2\ln1.03=5.9118\%$, $P(0,t)=e^{-Rt}$, $F(0,t)=R$.
+$P(0,2.1)=0.883250$, $P(0,2.5)=0.862609$, $P(0,3)=0.837484$.}
+\passo{why the decomposition works}{In a one-factor model every $P(T,s)=A(T,s)e^{-B(T,s)r}$ is decreasing in $r$. So
+the coupon bond $\sum_ic_iP(T,s_i)$ is decreasing in $r$ and exceeds $99$ exactly when $r<r^\ast$; on that event every
+$c_iP(T,s_i)$ exceeds $K_i:=c_iP(T,s_i)\big|_{r^\ast}$. Hence
+$\big(\sum_ic_iP(T,s_i)-99\big)^+=\sum_i\big(c_iP(T,s_i)-K_i\big)^+$ pathwise, because $\sum_iK_i=99$.}
+\passo{$r^\ast$}{From (31.16)--(31.17): $B(2.1,2.5)=0.396027$, $B(2.1,3.0)=0.880050$, $A(2.1,2.5)=0.999732$,
+$A(2.1,3.0)=0.998656$. Solving $2.5A(2.1,2.5)e^{-0.396027r}+102.5A(2.1,3)e^{-0.880050r}=99$ by bisection gives
+$r^\ast=0.066244$, so $K_1=2.434614$ and $K_2=96.565386$ (sum $99$).}
+\passo{two zero-bond calls}{With $\sqrt{(1-e^{-2aT})/(2a)}=1.376284$:
+\begin{align}
+&\text{option 1 } (L=2.5,s=2.5):\ \sigma_P=0.008176,\ h=0.353374,\ \text{price }0.010523;\\
+&\text{option 2 } (L=102.5,s=3):\ \sigma_P=0.018168,\ h=0.363367,\ \text{price }0.934074.
+\end{align}}
+\resposta{$0.010523+0.934074=0.944596$, i.e.\ about $0.945$, the manual's value. A risk-neutral Monte Carlo of the
+Hull--White short rate (in the check script) gives $0.9445$.}
+\refbib{Hull \S31.4; \texttt{rules/14\_short-rate-hjm-lmm.md}, ``Hull--White'' (Jamshidian); deck, ``Hull--White: bonds and bond options''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{A two-step Hull--White trinomial tree.}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), Ch.~31,
+Practice Question 31.14, printed p.~759 [PDF p.~759]; answer in the on-disk Student Solutions Manual, Problem 31.14
+[PDF p.~364].}
+
+Suppose $a=0.05$, $\sigma=0.015$, and the term structure is flat at 10\%. Construct a trinomial tree for the Hull--White model
+where there are two time steps, each 1 year in length.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item Hull \S31.7: node $(i,j)$ is $t=i\Delta t$, $R^\ast=j\Delta R$; $R$ is the $\Delta t$-period rate (continuous compounding);
+$\alpha_i$: shift of level $i$; $Q_{i,j}$: Arrow--Debreu price of node $(i,j)$; $P_m=P(0,m\Delta t)=e^{-0.1m}$.
+\end{notacao}
+\passo{first stage: geometry}{$\Delta R=\sigma\sqrt{3\Delta t}=0.015\sqrt3=0.025981$. $j_{\max}$ is the smallest integer
+greater than $0.184/(a\Delta t)=3.68$, so $j_{\max}=4$: with two steps only $|j|\le2$ is reached and the normal branching of
+Figure 31.7a is used everywhere.}
+\passo{first stage: probabilities}{Matching the mean $-aj\Delta R\Delta t$ and the second moment of the change in
+$R^\ast$ gives Hull's $p_u=\frac16+\frac12(a^2j^2\Delta t^2-aj\Delta t)$, $p_m=\frac23-a^2j^2\Delta t^2$,
+$p_d=\frac16+\frac12(a^2j^2\Delta t^2+aj\Delta t)$:
+\begin{center}\small
+\begin{tabular}{lccc}\toprule
+$j$&$p_u$&$p_m$&$p_d$\\\midrule
+$0$&0.1667&0.6667&0.1667\\
+$+1$&0.1429&0.6642&0.1929\\
+$-1$&0.1929&0.6642&0.1429\\
+$+2$&0.1217&0.6567&0.2217\\
+$-2$&0.2217&0.6567&0.1217\\\bottomrule
+\end{tabular}
+\end{center}}
+\passo{second stage: $\alpha_0$, $Q_{1,j}$}{$\alpha_0=-\ln P_1/\Delta t=10\%$. Forward induction
+$Q_{i+1,j}=\sum_kQ_{i,k}\,q(k,j)\,e^{-(\alpha_i+k\Delta R)\Delta t}$ gives $Q_{1,\pm1}=0.1667e^{-0.1}=0.150806$,
+$Q_{1,0}=0.603225$.}
+\passo{$\alpha_1$}{$\alpha_1$ makes the tree price $P_2$: $P_2=\sum_jQ_{1,j}e^{-(\alpha_1+j\Delta R)\Delta t}$, so
+\begin{equation}
+\alpha_1=\frac{\ln\sum_jQ_{1,j}e^{-j\Delta R\Delta t}-\ln P_2}{\Delta t}=\ln(0.904939)+0.2=0.100112 .
+\end{equation}}
+\passo{$Q_{2,j}$ and $\alpha_2$}{Discount factors from level 1: $e^{-(\alpha_1+\Delta R)}=0.881533$,
+$e^{-\alpha_1}=0.904736$, $e^{-(\alpha_1-\Delta R)}=0.928549$. Then $Q_{2,2}=0.018999$, $Q_{2,1}=0.179255$,
+$Q_{2,0}=0.416500$, $Q_{2,-1}=0.183964$, $Q_{2,-2}=0.020013$, and $\alpha_2=\ln(0.819081)+0.3=0.100428$, which makes the
+tree reprice $P_3$ exactly.}
+\resposta{Rates on the tree (node $=\alpha_i+j\Delta R$):
+\begin{center}\small
+\begin{tabular}{lccccccccc}\toprule
+Node&A&B&C&D&E&F&G&H&I\\\midrule
+$(i,j)$&$(0,0)$&$(1,1)$&$(1,0)$&$(1,-1)$&$(2,2)$&$(2,1)$&$(2,0)$&$(2,-1)$&$(2,-2)$\\
+$R$ (\%)&10.00&12.61&10.01&7.41&15.24&12.64&10.04&7.44&4.85\\\bottomrule
+\end{tabular}
+\end{center}
+with the probabilities of the table above (A, C, G use $j=0$; B, F use $j=1$; D, H use $j=-1$; E, I use $j=\pm2$). This
+matches the manual, except node I, which the manual prints as 4.84\% ($10.0428-5.1962=4.8466$).}
+\refbib{Hull \S31.7 (pp.~745--750); \texttt{rules/14\_short-rate-hjm-lmm.md}, ``Trinomial tree''; deck, ``Hull--White trinomial tree''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{Fitting Hull--White $\theta(t)$ to a Nelson--Siegel curve.}
+\origem{original exercise on fitting the Hull--White drift to the initial curve, built on
+\texttt{rules/13\_term-structure-estimation.md}, ``Hull--White'', \texttt{rules/14\_short-rate-hjm-lmm.md}, ``Hull--White'',
+and Hull \S31.3, eq.~(31.14).}
+
+Under $\mathbb Q$, $dr=(\theta(t)-ar)\,dt+\sigma\,dW$ with $a=0.1$, $\sigma=0.01$. Today's instantaneous forward curve is the
+Nelson--Siegel curve $f(0,t)=\beta_0+\beta_1e^{-\lambda t}+\beta_2\lambda te^{-\lambda t}$ with $(\beta_0,\beta_1,\beta_2)=(5\%,-2\%,1\%)$,
+$\lambda=0.5$ ($t$ in years).
+\begin{enumerate}[label=(\alph*)]
+\item Write $r(t)=x(t)+\varphi(t)$ with $dx=-ax\,dt+\sigma\,dW$, $x(0)=0$. Show that
+$P(0,T)=\exp\{-\int_0^T\varphi(t)dt+\frac12V(T)\}$ with $V(T)=\mathrm{Var}\int_0^Tx(t)dt$, and that the model reprices the
+curve for every $T$ if and only if $\varphi(t)=f(0,t)+\frac{\sigma^2}{2a^2}(1-e^{-at})^2$.
+\item Deduce $\theta(t)=\partial_tf(0,t)+af(0,t)+\frac{\sigma^2}{2a}(1-e^{-2at})$.
+\item Compute $\theta(0)$, $\theta(1)$, $\theta(5)$ and $\lim_{t\to\infty}\theta(t)$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $B(u)=\frac{1-e^{-au}}a$; $f(t):=f(0,t)$; $V(T)=\mathrm{Var}\int_0^Tx$.
+\end{notacao}
+\passo{(a) the bond price}{Since $\theta$ is deterministic, $\varphi=r-x$ solves $\varphi'=\theta-a\varphi$, and
+$x(t)=\sigma\int_0^te^{-a(t-u)}dW(u)$ is Gaussian with mean $0$. Then $\int_0^Tx\,dt=\sigma\int_0^TB(T-u)\,dW(u)$ (swap the
+order of integration), Gaussian with variance
+\begin{equation}
+V(T)=\sigma^2\int_0^TB(u)^2du=\frac{\sigma^2}{a^2}\Big[T-2\frac{1-e^{-aT}}a+\frac{1-e^{-2aT}}{2a}\Big].
+\end{equation}
+So $P(0,T)=\E^{\mathbb Q}e^{-\int_0^Tr}=e^{-\int_0^T\varphi}\,\E e^{-\int_0^Tx}=e^{-\int_0^T\varphi+V(T)/2}$. The model
+matches $P(0,T)=e^{-\int_0^Tf}$ for all $T$ iff $\int_0^T\varphi=\int_0^Tf+\frac12V(T)$ for all $T$, i.e.\ (differentiate)
+$\varphi(T)=f(T)+\frac12V'(T)=f(T)+\frac{\sigma^2}{2a^2}(1-e^{-aT})^2$, since $V'(T)=\sigma^2B(T)^2$.}
+\passo{(b) $\theta$}{$\theta=\varphi'+a\varphi$ with $\varphi'=f'+\frac{\sigma^2}{a}(e^{-at}-e^{-2at})$ and
+$a\varphi=af+\frac{\sigma^2}{2a}(1-2e^{-at}+e^{-2at})$. Adding, the $e^{-at}$ terms cancel:
+$\theta(t)=f'(t)+af(t)+\frac{\sigma^2}{2a}(1-e^{-2at})$, Hull's (31.14).}
+\passo{(c) numbers}{$f'(t)=-\lambda\beta_1e^{-\lambda t}+\beta_2\lambda e^{-\lambda t}(1-\lambda t)$.
+\begin{center}\small
+\begin{tabular}{lcccc}\toprule
+$t$&$f(t)$&$f'(t)$&$\frac{\sigma^2}{2a}(1-e^{-2at})$&$\theta(t)$\\\midrule
+0&0.030000&0.015000&0&0.018000\\
+1&0.040902&0.007582&0.000091&0.011762\\
+5&0.050410&0.000205&0.000316&0.005562\\
+$\infty$&0.05&0&0.0005&0.0055\\\bottomrule
+\end{tabular}
+\end{center}}
+\resposta{$\theta(0)=1.80\%$, $\theta(1)=1.1762\%$, $\theta(5)=0.5562\%$, $\theta(\infty)=a\beta_0+\sigma^2/(2a)=0.55\%$
+(long-run mean of $r$: $\theta(\infty)/a=5.5\%$). The check script confirms by Monte Carlo that this $\theta$ reprices
+$P(0,5)=0.796493$ ($0.796416$ by simulation). A smooth curve is essential: $\theta$ uses $f'$.}
+\refbib{Hull \S31.3, eq.~(31.14); \texttt{rules/14\_short-rate-hjm-lmm.md}, ``Hull--White''; \texttt{rules/13\_term-structure-estimation.md}, ``Hull--White''.}
+\end{sol}
+
+% =============================================================================
+\bloco{3}{HJM and the LIBOR market model}{drift condition, HJM to Hull--White, terminal-measure drifts \,\textbullet\, Questions 8--10}
+
+% ---------------------------------------------------------------- Q8
+\questao{The multifactor HJM drift condition.}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~10, Exercise 10.9, printed p.~458
+[PDF p.~478]; solution in the on-disk S-II solution manual [PDF p.~91].}
+
+\textbf{Exercise 10.9 (Multifactor HJM model).} Suppose the Heath-Jarrow-Morton model is driven by a $d$-dimensional
+Brownian motion, so that $\sigma(t,T)$ is also a $d$-dimensional vector and the forward rate dynamics are given by
+\[df(t,T)=\alpha(t,T)\,dt+\sum_{j=1}^d\sigma_j(t,T)\,dW_j(t).\]
+\begin{enumerate}[label=(\roman*)]
+\item Show that (10.3.16) becomes
+\[\alpha(t,T)=\sum_{j=1}^d\sigma_j(t,T)\big[\sigma_j^\ast(t,T)+\Theta_j(t)\big].\]
+\item Suppose there is an adapted, $d$-dimensional process $\Theta(t)=(\Theta_1(t),\dots,\Theta_d(t))$ satisfying this
+equation for all $0\le t\le T\le\overline T$. Show that if there are maturities $T_1,\dots,T_d$ such that the $d\times d$
+matrix $\big(\sigma_j(t,T_i)\big)_{i,j}$ is nonsingular, then $\Theta(t)$ is unique.
+\end{enumerate}
+\begin{refmaterial}
+S-II \S10.3 (pp.~426--428). $B(t,T)=\exp\{-\int_t^Tf(t,v)dv\}$, $D(t)=\exp\{-\int_0^tR(u)du\}$, $R(t)=f(t,t)$;
+$\alpha^\ast(t,T)=\int_t^T\alpha(t,v)dv$, $\sigma^\ast(t,T)=\int_t^T\sigma(t,v)dv$, so
+$\frac{\partial}{\partial T}\alpha^\ast(t,T)=\alpha(t,T)$, $\frac{\partial}{\partial T}\sigma^\ast(t,T)=\sigma(t,T)$.
+With one Brownian motion,
+$d\big(D(t)B(t,T)\big)=D(t)B(t,T)\big[\big(-\alpha^\ast(t,T)+\frac12(\sigma^\ast(t,T))^2\big)dt-\sigma^\ast(t,T)dW(t)\big]$ (10.3.12);
+seeking $\widetilde W(t)=\int_0^t\Theta(u)du+W(t)$ (10.3.13) leads to the market price of risk equations
+$-\alpha^\ast(t,T)+\frac12(\sigma^\ast(t,T))^2=-\sigma^\ast(t,T)\Theta(t)$ (10.3.15); differentiating (10.3.15) with respect
+to $T$,
+\[\alpha(t,T)=\sigma(t,T)\big[\sigma^\ast(t,T)+\Theta(t)\big].\tag{10.3.16}\]
+Theorem 10.3.1 (Heath-Jarrow-Morton no-arbitrage condition): a term-structure model for zero-coupon bond prices of all
+maturities in $(0,\overline T]$ and driven by a single Brownian motion does not admit arbitrage if there exists a process
+$\Theta(t)$ such that (10.3.16) holds for all $0\le t\le T\le\overline T$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\sigma^\ast_j(t,T)=\int_t^T\sigma_j(t,v)dv$; $|\sigma^\ast|^2=\sum_j(\sigma_j^\ast)^2$; $\widetilde W_j=W_j+\int\Theta_j$.
+\end{notacao}
+\passo{(i) bond dynamics}{Let $X(t)=-\int_t^Tf(t,v)dv$. Differentiating in $t$ (lower limit and integrand, as in
+Exercise 10.8): $dX=f(t,t)dt-\int_t^Tdf(t,v)\,dv=R\,dt-\alpha^\ast dt-\sum_j\sigma_j^\ast dW_j$. Since
+$dX\,dX=|\sigma^\ast|^2dt$, It\^o gives $dB=B\big[(R-\alpha^\ast+\frac12|\sigma^\ast|^2)dt-\sum_j\sigma_j^\ast dW_j\big]$ and
+\begin{equation}
+d(DB)=DB\Big[\Big(-\alpha^\ast+\tfrac12|\sigma^\ast|^2\Big)dt-\sum_j\sigma_j^\ast dW_j\Big].
+\end{equation}}
+\passo{(i) market price of risk equations}{By the $d$-dimensional Girsanov theorem, $DB$ is a martingale under the measure
+with $\widetilde W_j=W_j+\int_0^\cdot\Theta_j$ iff the bracket equals $-\sum_j\sigma_j^\ast(\Theta_jdt+dW_j)$, i.e.
+\begin{equation}
+\alpha^\ast(t,T)=\tfrac12\sum_j(\sigma_j^\ast(t,T))^2+\sum_j\sigma_j^\ast(t,T)\Theta_j(t)\quad\text{for all }T.\label{q8:mpr}
+\end{equation}
+Differentiating \eqref{q8:mpr} in $T$: $\alpha(t,T)=\sum_j\sigma_j(t,T)\sigma_j^\ast(t,T)+\sum_j\sigma_j(t,T)\Theta_j(t)$,
+the stated condition. Conversely, integrating it from $v=t$ to $T$ recovers \eqref{q8:mpr} because
+$\alpha^\ast(t,t)=\sigma^\ast_j(t,t)=0$.}
+\passo{(ii) uniqueness}{At maturities $T_1,\dots,T_d$ the condition reads
+\begin{equation}
+\sum_{j=1}^d\sigma_j(t,T_i)\Theta_j(t)=\alpha(t,T_i)-\sum_j\sigma_j(t,T_i)\sigma^\ast_j(t,T_i),\qquad i=1,\dots,d,
+\end{equation}
+a linear system $M(t)\Theta(t)=b(t)$ with $M_{ij}=\sigma_j(t,T_i)$. If $M(t)$ is nonsingular, $\Theta(t)=M(t)^{-1}b(t)$:
+any two solutions coincide.}
+\resposta{$\alpha=\sum_j\sigma_j(\sigma_j^\ast+\Theta_j)$; under $\mathbb Q$ ($\Theta=0$ after Girsanov) this is the drift
+condition $\alpha(t,T)=\sigma(t,T)\cdot\int_t^T\sigma(t,u)du$ of the rules file; $d$ maturities with independent volatility
+loadings pin down the $d$ market prices of risk, so the risk-neutral measure is unique. Same as the manual.}
+\refbib{S-II \S10.3; \texttt{rules/14\_short-rate-hjm-lmm.md}, ``HJM''; deck, ``HJM: the drift condition''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{HJM with exponentially decaying forward volatility is Hull--White.}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), Ch.~32,
+Practice Question 32.4, printed p.~780 [PDF p.~780]; answer in the on-disk Student Solutions Manual, Problem 32.4
+[PDF p.~372].}
+
+``When the forward rate volatility, $s(t,T)$, in HJM is $\sigma e^{-a(T-t)}$, the Hull--White model results.'' Verify that
+this is true by showing that HJM gives a process for bond prices that is consistent with the Hull--White model in
+Chapter 31.
+\begin{refmaterial}
+Hull \S32.1 (pp.~762--764). $P(t,T)$: price at time $t$ of a zero-coupon bond maturing at $T$; $v(t,T,\Omega_t)$: volatility of
+$P(t,T)$; $F(t,T)$: instantaneous forward rate; $dz$: Wiener process. In the traditional risk-neutral world
+\[dP(t,T)=r(t)P(t,T)\,dt+v(t,T,\Omega_t)P(t,T)\,dz(t)\tag{32.1}\]
+with $v(t,t,\Omega_t)=0$, and
+\[dF(t,T)=v(t,T,\Omega_t)v_T(t,T,\Omega_t)\,dt-v_T(t,T,\Omega_t)\,dz(t).\tag{32.4}\]
+If $m(t,T,\Omega_t)$ and $s(t,T,\Omega_t)$ are the instantaneous drift and standard deviation of $F(t,T)$, so that
+$dF(t,T)=m(t,T,\Omega_t)dt+s(t,T,\Omega_t)dz$, then $m(t,T,\Omega_t)=s(t,T,\Omega_t)\int_t^Ts(t,\tau,\Omega_t)\,d\tau$ (32.5).
+Hull--White (Ch.~31): $dr=[\theta(t)-ar]\,dt+\sigma\,dz$, $P(t,T)=A(t,T)e^{-B(t,T)r(t)}$, $B(t,T)=(1-e^{-a(T-t)})/a$ (31.15)--(31.16).
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $s(t,T)=\sigma e^{-a(T-t)}$; $v(t,T)$: bond volatility (coefficient of $dz$ in $dP/P$); $B(t,T)=(1-e^{-a(T-t)})/a$.
+\end{notacao}
+\passo{bond volatility from HJM}{Comparing $dF=m\,dt+s\,dz$ with (32.4), $s(t,T)=-v_T(t,T)$. Integrating in $T$ from $t$
+with $v(t,t)=0$:
+\begin{equation}
+v(t,T)=-\int_t^T\sigma e^{-a(\tau-t)}d\tau=-\frac\sigma a\big(1-e^{-a(T-t)}\big)=-\sigma B(t,T).
+\end{equation}
+So (32.1) becomes $dP(t,T)=r(t)P(t,T)\,dt-\sigma B(t,T)P(t,T)\,dz$.}
+\passo{bond volatility from Hull--White}{With $P=Ae^{-Br}$ and $dr=[\theta-ar]dt+\sigma dz$, It\^o's lemma gives the $dz$
+coefficient $\partial_rP\cdot\sigma=-\sigma B(t,T)P$, and the drift is $rP$ because $P$ is traded. This is the same process.}
+\passo{the short rate (stronger check)}{From $dF=m\,dt+s\,dz$ with (32.5), $m(u,T)=\frac{\sigma^2}a(e^{-a(T-u)}-e^{-2a(T-u)})$, and
+$r(t)=F(t,t)=F(0,t)+\int_0^tm(u,t)du+\sigma\int_0^te^{-a(t-u)}dz(u)$. The middle term is $\frac{\sigma^2}{2a^2}(1-e^{-at})^2$
+and the last, $x(t)$, solves $dx=-ax\,dt+\sigma dz$. Hence
+\begin{equation}
+dr=\big[\theta(t)-ar\big]dt+\sigma\,dz,\qquad \theta(t)=F_t(0,t)+aF(0,t)+\frac{\sigma^2}{2a}(1-e^{-2at}),
+\end{equation}
+which is Hull--White with Hull's (31.14) (the algebra is that of Question 7(b)).}
+\resposta{$v(t,T)=-\sigma B(t,T)$, the Hull--White bond volatility; the HJM short rate is a Markov Hull--White process fitted
+to $F(0,t)$. Same conclusion as the manual (which works with $|v|$).}
+\refbib{Hull \S32.1; \texttt{rules/14\_short-rate-hjm-lmm.md}, ``HJM''; deck, ``HJM: the drift condition''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{LMM drifts under the terminal measure.}
+\origem{original exercise on LIBOR-market-model drifts, built on \texttt{rules/14\_short-rate-hjm-lmm.md}, ``LMM'', the deck
+frames ``The LIBOR / forward market model (LMM)'' and ``Simulating the LMM: log-Euler with predictor--corrector'', and
+S-II \S10.4 (forward LIBOR model).}
+
+Let $T_j=j$ ($j=1,\dots,4$), $\tau=1$, and $L_j(t)$ the forward rate for $[T_j,T_{j+1}]$, $j=1,2,3$, with
+$dL_j/L_j=\mu_j\,dt+\sigma_j\,dW_j$, $d\langle W_j,W_k\rangle=\rho_{jk}dt$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that $L_j$ is a martingale under $\mathbb Q^{T_{j+1}}$ and that
+$\frac{d\mathbb Q^{T_{k}}}{d\mathbb Q^{T_{k+1}}}\Big|_t\propto\frac{P(t,T_k)}{P(t,T_{k+1})}=1+\tau L_k(t)$.
+\item Use Girsanov to derive the drifts under the terminal measure $\mathbb Q^{T_4}$:
+$\mu_j=-\sigma_j\sum_{k=j+1}^{3}\frac{\tau\rho_{jk}\sigma_kL_k}{1+\tau L_k}$. Which forward is driftless?
+\item With $L(0)=(4.0\%,4.5\%,5.0\%)$, $\sigma=(20\%,18\%,16\%)$, $\rho_{jk}=e^{-0.2|j-k|}$, compute $\mu_1,\mu_2,\mu_3$ at
+$t=0$, and the frozen-drift approximation of $\E^{T_4}[L_1(T_1)]$.
+\item Why is the caplet on $L_1$ still priced by Black, even though $L_1$ has a drift under $\mathbb Q^{T_4}$?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $P_k(t)=P(t,T_k)$; $\mathbb Q^{T_k}$: measure with numeraire $P_k$; $W_j^{(k)}$: Brownian motion of $L_j$ under $\mathbb Q^{T_k}$.
+\end{notacao}
+\passo{(a)}{$\tau L_j=\frac{P_j}{P_{j+1}}-1$; $P_j/P_{j+1}$ is a traded asset in units of the numeraire $P_{j+1}$, hence a
+$\mathbb Q^{T_{j+1}}$-martingale, and so is $L_j$. The density between two numeraire measures is the ratio of numeraires
+normalised at $0$: $\frac{d\mathbb Q^{T_k}}{d\mathbb Q^{T_{k+1}}}\big|_t=\frac{P_k(t)/P_k(0)}{P_{k+1}(t)/P_{k+1}(0)}\propto1+\tau L_k(t)$.}
+\passo{(b) one change of measure}{Under $\mathbb Q^{T_{k+1}}$, $d(1+\tau L_k)=\tau L_k\sigma_kdW^{(k+1)}_k$, so the density
+martingale has $d\ln(1+\tau L_k)$ diffusion part $\frac{\tau\sigma_kL_k}{1+\tau L_k}dW_k$. Girsanov: for any $j$,
+\begin{equation}
+dW_j^{(k)}=dW_j^{(k+1)}-\rho_{jk}\frac{\tau\sigma_kL_k}{1+\tau L_k}dt .
+\end{equation}}
+\passo{(b) chain to $T_4$}{Start from $dL_j=\sigma_jL_jdW_j^{(j+1)}$ and move numeraire step by step
+$T_{j+1}\to T_{j+2}\to\dots\to T_4$; each step $k=j+1,\dots,3$ adds $-\rho_{jk}\frac{\tau\sigma_kL_k}{1+\tau L_k}dt$ to
+$dW_j$:
+\begin{equation}
+\frac{dL_j}{L_j}=-\sigma_j\sum_{k=j+1}^{3}\frac{\tau\rho_{jk}\sigma_kL_k}{1+\tau L_k}dt+\sigma_jdW_j^{(4)}.
+\end{equation}
+$L_3$ (the forward that ends at the terminal date) is driftless; the others drift down.}
+\passo{(c) numbers}{$\rho_{12}=e^{-0.2}=0.818731$, $\rho_{13}=e^{-0.4}=0.670320$, $\rho_{23}=0.818731$.
+$\frac{\tau\sigma_2L_2}{1+\tau L_2}=\frac{0.18(0.045)}{1.045}=0.0077512$, $\frac{\tau\sigma_3L_3}{1+\tau L_3}=\frac{0.16(0.05)}{1.05}=0.0076190$.
+\begin{align}
+\mu_1&=-0.20\,[0.818731(0.0077512)+0.670320(0.0076190)]=-0.0022907,\\
+\mu_2&=-0.18\,[0.818731(0.0076190)]=-0.0011228,\qquad\mu_3=0.
+\end{align}
+Freezing $\mu_1$ at its time-0 value, $\E^{T_4}[L_1(T_1)]\approx L_1(0)e^{\mu_1T_1}=0.04\,e^{-0.0022907}=3.9908\%$. A
+predictor--corrector simulation (check script, $2\times10^5$ paths) gives $3.9934\%$ and leaves $\E^{T_4}[L_3(T_1)]$ at
+$5.0016\%\approx L_3(0)$.}
+\passo{(d)}{Pricing does not depend on the measure used: the caplet on $L_1$ paid at $T_2$ is
+$\tau P(0,T_2)\E^{T_2}[(L_1(T_1)-K)^+]$, and under $\mathbb Q^{T_2}$ $L_1$ is a driftless lognormal, so Black is exact. The
+terminal-measure drift is what keeps a joint simulation of all forwards under one measure consistent with that.}
+\resposta{$\mu=(-0.229\%,-0.112\%,0)$ per year; $L_3$ is driftless under $\mathbb Q^{T_4}$; $\E^{T_4}[L_1(T_1)]\approx3.991\%$.}
+\refbib{\texttt{rules/14\_short-rate-hjm-lmm.md}, ``LMM''; deck, ``The LIBOR / forward market model (LMM)''; S-II \S10.4; Hull \S32.2.}
+\end{sol}
+
+\end{document}

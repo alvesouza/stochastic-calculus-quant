@@ -1,0 +1,503 @@
+Class 12. Yield-curve construction and the risk-free rate. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 12 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: which rate is "risk-free" after the move away from LIBOR; discount factors, zero rates, forwards, day counts and compounding; the overnight-index-swap leg and its telescoping; bootstrapping, step by step and globally with a Jacobian; a worked two-pillar example with every number; what interpolation does to forwards; OIS discounting and the multi-curve framework; SOFR and euro short-term rate specifics; the Brazilian CDI and DI1 curve with the flat-forward-252 rule; the Treasury par curve; the code; DV01; key-rate deltas and the par-to-zero transform through the Jacobian, with algorithmic differentiation; the pitfalls and the self-check questions.
+
+The script has twenty-six parts. Parts one to nineteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts twenty to twenty-six are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "P of zero comma T" is the discount factor, the price today of one unit paid at T. "z of T" is the continuously compounded zero rate to T. "F of zero semicolon T one comma T two" is the simple forward rate from T one to T two seen today. "f of zero comma T", lower-case f, is the instantaneous forward. "tau" is an accrual fraction. "OIS" is an overnight index swap. "P sub D" is the discount curve built from OIS; "P sub j" or "P sub X" is the projection curve of an index. "d u" is the number of Brazilian business days and "d c" the number of calendar days. "J" is the Jacobian, the matrix of partial derivatives of model quotes with respect to curve unknowns, and "J inverse transposed" the transpose of its inverse. "bp" is said "basis points". After each formula you will hear what it means.
+
+Two notes on letters. In the deck, "q" is the vector of market quotes and "z" the vector of curve unknowns, the zero rates or log discount factors at the pillars; the rules file uses the same letters, and also writes R sub i of z for the residual of instrument i, not a rate. The letter S is a swap rate here, not a spot price, and N, in the DV01 example, is a notional, not a normal distribution function. The letter r is a quoted rate, a DI1 rate or an overnight fixing depending on context; you will hear which.
+
+Five scope notes from the source. First, the worked example's quotes are illustrative, and the interpolation and key-rate pictures are schematic, not market data. Second, a free source of OIS swap quotes was not verified for the lab; fixings are free, and the fallback is the curve examples in Henrard section 5.13. Third, Andersen and Piterbarg volume one and Tuckman and Serrat, fourth edition, are not on disk; the course program file records them. Fourth, the compounding basis of the published Treasury par yields must be checked against the Treasury methodology. Fifth, B3 applies rounding rules to the daily CDI factor; the class does not reproduce them.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous: class 11, the foreign-exchange smile. Classes 10 and 11 took r and r sub f as inputs; this class builds them.
+
+This class: bootstrapping discount curves from market instruments; OIS discounting and the multi-curve framework; SOFR, the euro short-term rate and the Brazilian CDI and DI1 curve; DV01 and key-rate deltas.
+
+Next: class 13, estimating smooth curves and their dynamics: Nelson–Siegel, Diebold–Li, and Vasicek and CIR by maximum likelihood and the Kalman filter.
+
+Then: class 14 prices caps and swaptions on top of this curve.
+
+The model courses. From the deck: Columbia MATH GR5260, taught by Ng, with its use case on yield-curve construction; Columbia IEOR E4724, by Capriotti, on interest-rate derivatives with practical calibration, which the rules file also credits with algorithmic differentiation for interest-rate risk; and Haugh's IEOR E4706, block three, on term structures, which the rules file lists as background on term-structure lattice models. The rules file adds NYU FRE-GY 7851, "Interest Rate Derivatives".
+
+Six learning goals from the deck. One: move between discount factors, zero rates, simple and instantaneous forwards under several day counts. Two: price an OIS leg by telescoping and derive the OIS par rate. Three: bootstrap a curve from deposits, futures and swaps, and solve for a pillar with Newton or Brent. Four: explain why collateralised trades are discounted at OIS and build a projection curve on top of it. Five: compute DI1 prices and the B3 flat-forward-252 interpolation. Six: compute DV01 and key-rate deltas, and map zero-rate risk to par-instrument risk through the Jacobian.
+
+The rules file adds: name the day counts explicitly, actual over 360, actual over 365 fixed, 30 over 360, and business over 252; bootstrap from par bonds as well, and reprice every input exactly; and get the sensitivities both by bumping and by algorithmic differentiation.
+
+Checklist for part one. You should be able to say which classes consumed r and r sub f as inputs, and what classes 13 and 14 build on this one.
+
+Part two. Motivation: which rate is risk-free?
+
+Theory, in classes 1 to 10, uses one short rate r. Markets have many: Treasury yields, repo, overnight unsecured, and term interbank rates.
+
+After the LIBOR transition, the overnight benchmarks are the reference for discounting. SOFR, the secured overnight financing rate, for US dollars, secured, published by the New York Fed. The euro short-term rate, written E S T R with a euro sign and said "e-STR", for euros, unsecured, published by the European Central Bank. CDI, for Brazilian reais, the interbank rate, from B3.
+
+Why not Treasuries or LIBOR. Hull section 9.1, "The risk-free rate", explains why practitioners moved to OIS rates as the risk-free proxy. The rules file summarises: Treasury yields sit below a funding rate because of tax, regulatory and liquidity demand; unsecured term rates, LIBOR, carry bank credit. Overnight rates are the closest observable risk-free proxies, and OIS swaps on them give the discount curve for collateralised derivatives.
+
+A curve is a function from T to P of zero comma T, built from finitely many quotes. Interpolation is a modelling choice with profit-and-loss consequences.
+
+The key idea. A curve-building engine is a root-finder: find the curve that reprices every input instrument exactly, then interpolate in between in a controlled way.
+
+Checklist for part two. You should be able to name the three overnight benchmarks, their currencies and whether they are secured, give the reasons Treasury and LIBOR rates were abandoned, and state the key idea.
+
+Part three. Basic objects and day counts.
+
+The discount factor P of zero comma T, and the continuous zero rate z of T, linked by P of zero comma T equals e to the power minus z of T times T.
+
+The rules file's four conventions for the same discount factor. Continuous: e to the minus z sub c T. Annual: one plus z sub a, to the power minus T. Simple: one over one plus L tau, with L a simple rate. And the Brazilian business-day form: one plus r, to the power minus d u over 252.
+
+The simple forward over the interval from T one to T two, with accrual tau: F of zero semicolon T one comma T two equals one over tau, times the quantity P of zero comma T one over P of zero comma T two, minus one. In words: the extra growth from T one to T two, as a simple rate.
+
+The instantaneous forward: f of zero comma T equals minus the partial derivative of the log of P of zero comma T with respect to T. So P of zero comma T equals e to the power minus the integral from zero to T of f of zero comma u, d u, and z of T equals one over T times the integral from zero to T of f. In words: the zero rate is the average of the instantaneous forwards.
+
+Day counts. SOFR and the euro short-term rate: actual over 360. Many fixed legs: actual over 365 fixed, or 30 over 360. CDI and DI1: business days over 252, counted in the Brazilian calendar.
+
+Compounding. Simple, for the money market. Annual exponential, for the real: one plus r to the d u over 252. Daily compounded overnight, for OIS legs.
+
+Checklist for part three. You should be able to convert a discount factor to a zero rate in each convention, write the simple and instantaneous forwards, and match each rate to its day count.
+
+Part four. The OIS compounded overnight leg, and telescoping.
+
+The floating leg over the period from T s to T e pays the product over k of one plus r sub k delta sub k, minus one, where r sub k is each overnight fixing and delta sub k is its day fraction, days over 360.
+
+The rules file's compounded rate over an accrual period: R equals one over tau, times the product over i of one plus r sub i delta sub i, minus one, for SOFR and the euro short-term rate, actual over 360. And the CDI factor equals the product over i of one plus CDI sub i, to the power one over 252.
+
+The claim, in a single-curve world: the leg is worth P of zero comma T s minus P of zero comma T e today.
+
+The derivation, in three steps.
+
+Step one. At T s, invest one unit overnight and roll it. At T e you hold the product of one plus r sub k delta sub k. The strategy is self-financing, so that amount at T e is worth one at T s.
+
+Step two. Hence the product paid at T e is worth P of zero comma T s today. Subtract the one paid at T e, which is worth P of zero comma T e. The leg is worth P of zero comma T s minus P of zero comma T e.
+
+Step three. An OIS with fixed rate S and annual accruals tau sub i, for i from 1 to n, starting at T zero. The fixed leg is worth S times the sum of tau sub i P of zero comma T sub i. Setting it equal to the floating leg: S times the sum of tau sub i P of zero comma T sub i equals P of zero comma T zero minus P of zero comma T n. So S equals P of zero comma T zero minus P of zero comma T n, divided by the sum over i of tau sub i P of zero comma T sub i.
+
+The rules file writes the spot-start version, with P sub D the OIS discount curve: S OIS of T n equals one minus P sub D of T n, divided by the sum of tau sub i P sub D of T sub i.
+
+Checklist for part four. You should be able to state the compounded leg, prove its value by the roll-over argument, and derive the OIS par rate from telescoping.
+
+Part five. Bootstrapping, step by step.
+
+Step one. Sort the instruments by maturity; each adds one new unknown pillar.
+
+Step two, a deposit or a short single-period OIS. P of zero comma T one equals P of zero comma T zero divided by one plus S one tau one.
+
+Step three, a swap whose earlier coupon dates are all already known. S sub n times the quantity, the sum for i less than n of tau sub i P sub i, plus tau sub n P sub n, equals P zero minus P sub n. Collect the P sub n terms: P sub n equals P zero minus S sub n times the sum for i less than n of tau sub i P sub i, all divided by one plus S sub n tau sub n.
+
+Step four, coupon dates between pillars. Their P sub i depend on the new pillar through interpolation. Solve the scalar equation g of P sub n, the present value of the swap, equal to zero, by Newton or Brent.
+
+Step five, futures. Convert price to rate, subtract a convexity adjustment, Hull chapter 6, and then treat the result as a forward.
+
+Step six, the global alternative. Solve all pillars at once: the vector of model quotes as a function of z equals the vector of market quotes. Use multivariate Newton with the Jacobian J, the partial derivative of the model quotes with respect to z, Henrard section 5.6. This is needed when the interpolation is non-local.
+
+The rules file's formulation, Henrard chapter 5. The unknowns are curve values z, one per instrument at its pillar. The residual R sub i of z is the model present value of instrument i, or its model par rate minus the quote. Solve R of z equal to zero by Newton: z is replaced by z minus J inverse times R of z, where J sub i k is the partial derivative of R sub i with respect to z sub k. With local interpolation and sorted maturities, J is nearly lower-triangular, which is why sequential bootstrapping works. When instruments entangle two curves, calibrate both jointly, Henrard section 5.7.
+
+Checklist for part five. You should be able to bootstrap a deposit and a swap pillar in closed form, explain when a scalar root-finder is needed, treat futures, and write the global Newton step and why J is nearly lower-triangular.
+
+Part six. Worked example, with illustrative quotes.
+
+The set-up. Annual OIS, spot start, so P zero equals one, with every tau sub i equal to one. Two quotes, walked in order. The one-year quote: 4.00 per cent. The two-year quote: 4.20 per cent.
+
+Step one, the one-year pillar. P one equals one divided by 1.04, which is 0.961538.
+
+Step two, the two-year pillar. P two equals one minus 0.042 times 0.961538, divided by 1.042. The numerator is 0.959615, so P two equals 0.959615 over 1.042, which is 0.920936.
+
+Step three, zero rates. z one equals minus the log of P one, which is 3.922 per cent. z two equals minus one half the log of P two, which is 4.118 per cent.
+
+Step four, the one-year-into-two-year simple forward. F equals P one over P two, minus one, which is 4.408 per cent.
+
+Step five, the check. 0.042 times the sum P one plus P two equals 0.079064, which equals one minus P two. The swap reprices.
+
+The reading. The forward, 4.41 per cent, lies above both par rates. With an upward-sloping par curve, forwards sit above zeros, which sit above par yields. One caution when checking that ordering on these numbers: the zero rates z one and z two are continuously compounded, while the quotes are annual, so compare them in the same compounding convention. Interpolation decides how the forward behaves between one year and two years.
+
+Checklist for part six. You should be able to reproduce P one, P two, both zero rates, the forward and the repricing check.
+
+Part seven. Interpolation: what it does to forwards.
+
+Four choices from the deck.
+
+Linear on the log of P, which is the same as piecewise-flat forwards, called "flat forward". It is local and gives stable hedges, but the forwards are a saw-tooth.
+
+Linear on zero rates. The forwards jump at the pillars.
+
+Cubic spline on zeros. Smooth but non-local: a bump at ten years moves forwards at two years, and the curve can oscillate.
+
+Monotone convex, due to Hagan and West. Positive, continuous forwards, almost local.
+
+The rules file adds detail. Linear on log P is equivalent to piecewise-flat instantaneous forwards, local and robust, with saw-tooth forwards. Linear on zero rates is smoother but gives non-flat forwards with kinks. A natural cubic spline on zeros is smooth but non-local: one quote moves forwards far away, and hedges leak. Monotone convex gives positive, continuous forwards and is local.
+
+Why linear on log P gives flat forwards. The instantaneous forward is minus the derivative of log P. If log P is linear between pillars, its derivative is constant there, so the forward is flat between pillars.
+
+The deck's schematic. Horizontal axis T, vertical axis the instantaneous forward, with pillars at 1, 3, 6 and 10 years, in arbitrary units. The flat-forward curve is a staircase: one level up to year 1, a higher level from 1 to 3, a slightly lower level from 3 to 6, and the highest level from 6 to 10. The monotone convex curve is a smooth line rising steadily from left to right. The spline curve, dashed, wiggles: it overshoots above the staircase around year 2, dips around year 3, and rises and falls again past year 6. The caption: schematic, not market data.
+
+Checklist for part seven. You should be able to describe the forwards each interpolation produces, explain why linear on log P gives flat forwards, and explain why non-local splines make hedges leak.
+
+Part eight. OIS discounting and the multi-curve framework.
+
+Why OIS discounts. Collateral under a credit support annex, a CSA, earns roughly the overnight rate. Funding a collateralised derivative therefore costs OIS, so discount its cash flows on the OIS curve, P sub D: Hull section 9.3 and Henrard chapter 2.
+
+Term-rate indices, for example three-month EURIBOR or the old LIBOR, carry credit and liquidity premia. Their forwards do not come from P sub D.
+
+The projection curve P sub j for index j is defined so that the forward of the index is F sub j of zero semicolon t sub k minus one comma t sub k equals one over tau sub k, times P sub j of zero comma t sub k minus one over P sub j of zero comma t sub k, minus one. The rules file calls these pseudo-discount factors P sub X, with the same formula.
+
+A swap on index j. Its present value equals the sum over k of tau sub k times P sub D of zero comma t sub k times F sub j of zero semicolon t sub k minus one comma t sub k, minus K times the sum over i of tau sub i P sub D of zero comma T sub i. In words: forwards projected from P sub j, everything discounted on P sub D. The rules file writes the par rate: S equals the sum over j of tau sub j P sub D of t sub j F superscript X sub j, divided by the sum over i of tau sub i P sub D of t sub i.
+
+The build order. First, the OIS curve from OIS quotes. Second, the projection curve from index swaps, with P sub D held fixed. Or both jointly when instruments entangle, Henrard section 5.7.
+
+Telescoping fails for the index leg. The sum of tau sub k P sub D F sub j is not P sub D at t zero minus P sub D at t n, unless P sub j equals P sub D.
+
+Checklist for part eight. You should be able to explain why collateralised trades discount at OIS, define a projection curve, write the swap value in the multi-curve framework, state the build order, and say why telescoping fails.
+
+Part nine. SOFR and euro short-term rate specifics.
+
+SOFR. Published by the New York Fed for each US business day; actual over 360. OIS legs compound daily in arrears, with a payment lag.
+
+Inputs for a SOFR curve. SOFR fixings at the short end; one-month and three-month SOFR futures, convexity-adjusted; and SOFR OIS swaps at the long end.
+
+Three-month SOFR futures settle on compounded SOFR over the IMM period. So each is a forward-starting OIS period, not a term deposit.
+
+The euro short-term rate. From the European Central Bank, actual over 360. The euro market uses euro short-term rate OIS for discounting and keeps EURIBOR projection curves, so the multi-curve framework is alive in euros.
+
+Jumps. The turn of the year and central-bank meeting dates cause jumps in overnight forwards. A piecewise-flat forward curve with knots at meeting dates captures them.
+
+The deck's pitfall box. A free source of OIS swap quotes was not verified for the lab. Fixings are free, through the New York Fed API and the ECB Data Portal. The fallback is the curve examples in Henrard section 5.13.
+
+Checklist for part nine. You should be able to list the inputs of a SOFR curve, explain what a three-month SOFR future settles on, say why euros remain multi-curve, and explain where knots belong.
+
+Part ten. The Brazilian curve: CDI and DI1.
+
+CDI is an annual rate on business days over 252. One business day accrues one plus CDI sub i, to the power one over 252. B3 applies rounding rules to the daily factor.
+
+The DI1 future pays 100,000 reais at maturity T, in points, and is quoted as a rate r. Its unit price is PU equals 100,000 divided by one plus r, to the power d u over 252. The discount factor is P of zero comma T equals one plus r to the power minus d u over 252. Here d u is the number of Brazilian business days to T, on the CDI calendar, Carreira and Brostowicz section 2.1.1.
+
+The numeraire reading. Daily margining against the CDI makes DI1 behave like a "remaining-maturity bond" whose numeraire is the CDI account: Carreira and Brostowicz section 3.6, "My first numéraire".
+
+The curve. DI1 vertices, plus the overnight CDI, interpolated flat forward 252. For d u between d u one and d u two: one plus r to the d u over 252 equals one plus r one to the d u one over 252, times the ratio of one plus r two to the d u two over 252, divided by one plus r one to the d u one over 252, all raised to the power d u minus d u one, over d u two minus d u one.
+
+The rules file writes the same rule with discount factors, from the B3 Curves Manual: P of d u equals P of d u one times the ratio P of d u two over P of d u one, raised to the power d u minus d u one, over d u two minus d u one.
+
+The reading. Take logs: the log of P of d u is the log of P of d u one plus a fraction, d u minus d u one over d u two minus d u one, of the gap between the two log discount factors. That is linear interpolation of log P in business days, which means a constant overnight forward between vertices.
+
+Checklist for part ten. You should be able to accrue CDI for a day, price a DI1 from its rate, explain the numeraire reading, and show that flat forward 252 is log-linear in business days.
+
+Part eleven. The Treasury par curve, from the rules file.
+
+For a par bond with coupon c paid m times a year: one equals c over m times the sum for i from 1 to n of P of t sub i, plus P of t sub n. In words: a par bond is worth its face value, so the coupons plus the principal, discounted, equal one.
+
+Solve for P of t sub n maturity by maturity. Rearranging: P of t sub n times one plus c over m equals one minus c over m times the sum of the earlier P. Interpolate the par yields at any missing coupon dates.
+
+The caution: check the Treasury methodology for the compounding basis of the published par yields. And the deck's pitfall: Treasury par yields are par coupon yields; they are not zero rates, so bootstrap them first.
+
+Checklist for part eleven. You should be able to write the par-bond condition and solve it for the last discount factor.
+
+Part twelve. Code: the OIS bootstrap and the DI1 flat forward.
+
+The deck's Python is described, not read.
+
+Routine one, the annual OIS bootstrap. Input: a list of par rates, the i-th for maturity i plus one years, annual accruals of one, spot start. Keep a running list of discount factors. For each par rate S, append one minus S times the sum of the factors so far, divided by one plus S. That is the telescoped swap equation of part five with P zero equal to one. Fed the quotes 0.04 and 0.042, it prints 0.961538 and 0.920936, the numbers of part six.
+
+Routine two, the DI1 discount factor. Inputs: the business days d u wanted, the vertex business days and the vertex rates. Convert each vertex rate into a log discount factor, minus the vertex days over 252 times the log of one plus the rate. Interpolate linearly in business days and exponentiate. The vertex list must start with the overnight vertex.
+
+Routine three, the DI1 unit price: 100,000 over one plus r, to the d u over 252.
+
+The lab targets. The DI1 curve reproduces B3's "DI x Pré" vertices to within 0.1 basis points, and every input reprices to within 0.01 basis points.
+
+The trap: leaving out the overnight vertex, so that dates before the first DI1 vertex are clamped to that vertex's discount factor by the linear interpolation.
+
+Checklist for part twelve. You should be able to describe each routine and say why the overnight vertex comes first.
+
+Part thirteen. DV01.
+
+The definition. DV01 equals minus the partial derivative of V with respect to y, times ten to the minus 4: the value change for a one basis point fall in the chosen rate y. Sign conventions vary; state yours.
+
+A zero-coupon bond, notional N, continuous zero rate z. V equals N e to the minus z T. The partial derivative with respect to z is minus N T e to the minus z T, so DV01 equals N T e to the minus z T times ten to the minus 4.
+
+Parallel DV01 depends on what is bumped. Either the zero rates, every z of T by one basis point; or the par quotes, every input instrument by one basis point, then re-bootstrap. The two differ, and the second is what a trader can hedge.
+
+Link to duration, Hull sections 4.8 and 4.9: DV01 is approximately the modified duration times V times ten to the minus 4.
+
+Checklist for part thirteen. You should be able to define DV01 with its sign, compute it for a zero-coupon bond, explain the zero-bump against par-bump distinction, and link it to modified duration.
+
+Part fourteen. Key-rate deltas and the Jacobian.
+
+The key-rate, or bucketed, delta for input q sub i: KR sub i equals V of q plus one basis point times e sub i, minus V of q, re-bootstrapping each time. Here e sub i is the i-th unit vector. The rules file defines it as the partial derivative of V with respect to q sub k, for each input quote bumped one basis point with the curve re-bootstrapped, citing Nawalkha, Soto and Beliaeva chapter 9 and Henrard section 6.7.
+
+To first order, the sum of the KR sub i equals the gradient of V with respect to q, dotted with the vector of ones, times one basis point: the parallel par DV01. The lab asks for agreement within 0.5 per cent. The rules file's argument: because the bootstrap is a smooth map from q to z of q, the sum over k of the partial of V with respect to q sub k equals the derivative of V along the shift q plus epsilon times the vector of ones, at epsilon zero. So key rates sum to the parallel par DV01, to first order.
+
+The chain rule through the curve. The zero rates z are a function of the quotes q. So the partial of V with respect to q equals the partial of V with respect to z times the partial of z with respect to q, which is the partial of V with respect to z times J inverse, where J is the partial of the model quotes with respect to z.
+
+Why J inverse. The rules file's implicit-function argument. The residuals are R sub i equals model sub i of z minus q sub i, and they are held at zero. Differentiate with respect to q: J times the partial of z with respect to q, minus the identity, equals zero. So the partial of z with respect to q equals J inverse. Then the gradient of V with respect to q, as a row, equals the gradient with respect to z, as a row, times J inverse; written as columns, the gradient with respect to q equals J inverse transposed times the gradient with respect to z.
+
+J comes free from the global Newton solve, Henrard section 5.6. One linear solve maps any portfolio's zero risk to par risk.
+
+Hedging. Choose notionals h of the input instruments so that the partial of the hedge with respect to q equals minus the partial of V with respect to q. With par instruments as inputs, each is sensitive, almost, only to its own quote. The rules file's formula: h equals minus the inverse of the partial of the hedges' present values with respect to q, times the gradient of V with respect to q, with the curve instruments themselves as hedges, each hedging exactly one bucket.
+
+Algorithmic differentiation, class 08. One adjoint sweep gives the partial of V with respect to z for any number of pillars; the implicit function theorem gives the rest, through one linear solve with J transposed. The rules file cites Henrard appendix C.3.
+
+Checklist for part fourteen. You should be able to define a key-rate delta, argue why key rates sum to the par DV01 to first order, derive the par-to-zero transform from the implicit function theorem, write the hedge notionals, and say what algorithmic differentiation adds.
+
+Part fifteen. Key-rate shapes, in the style of Nawalkha chapter 9.
+
+The deck's picture. A maturity axis with ticks at zero, one year, two years, five years and ten years; a vertical axis for the rate shift in basis points, up to one.
+
+Four tent-shaped shifts of zero rates. The first is one from zero to one year and falls to zero at two years. The second rises from zero at one year to one at two years and falls back to zero at five years. The third rises from zero at two years to one at five years and falls to zero at ten years. The fourth rises from zero at five years to one at ten years and stays at one beyond.
+
+A dashed horizontal line at one is labelled: the sum of the tents equals the parallel shift.
+
+The caption. Tent-shaped shifts of zero rates at key maturities add up to a parallel shift, so key-rate durations add up to the total duration. Bumping par quotes instead gives the "hedgeable" version.
+
+Checklist for part fifteen. You should be able to describe the four tents and explain why they sum to a parallel shift.
+
+Part sixteen. Risk in the rules file: a recap of the formulas.
+
+DV01 equals minus the partial of V with respect to y times ten to the minus 4, for a parallel one basis point shift, with the sign convention stated.
+
+Key-rate deltas: the partial of V with respect to each quote q sub k, bumped one basis point and re-bootstrapped.
+
+The par-to-zero transform: the gradient with respect to q equals J inverse transposed times the gradient with respect to z.
+
+Algorithmic differentiation: one adjoint sweep for the gradient with respect to z, one linear solve with J transposed for all par sensitivities.
+
+Checklist for part sixteen. You should be able to say these four formulas without notes.
+
+Part seventeen. The deck's pitfalls frame.
+
+Its seven items are merged with the rules file's seven in part twenty, as error-and-correction pairs.
+
+Part eighteen. Lab brief.
+
+The lab folder is lab-12-yield-curve-risk-free, inside the Labs directory. C plus plus and Python.
+
+The engine. A generic bootstrapper, from instrument to residual to Newton on the pillars, with pluggable interpolation: linear on log discount factors, flat forward 252, and monotone convex.
+
+Three curves. (a) The US Treasury zero curve from par yields. (b) The Brazilian Pré curve from B3 DI1 settlements. (c) A SOFR or euro short-term rate OIS curve from published fixings plus any free swap quotes; the source is unverified, and the fallback is Henrard section 5.13.
+
+Risk: DV01 and key-rate deltas, by bump and by algorithmic differentiation, class 08.
+
+Measurable output, five items. Every input reprices to within 0.01 basis points. Forward-curve plots under the three interpolations. Key-rate deltas summing to the parallel DV01 within 0.5 per cent. Agreement between algorithmic differentiation and bumping to ten to the minus 6. And the DI1 curve reproducing B3's "DI x Pré" vertices to within 0.1 basis points.
+
+The data pages named in the rules file: the US Treasury daily par yield curve; the New York Fed SOFR page and its markets API; the ECB euro short-term rate page; and the Brazilian central bank's time-series system, BCB SGS.
+
+Checklist for part eighteen. You should be able to state the engine, the three curves, the risk tasks and the five measurable outputs.
+
+Part nineteen. The summary frame.
+
+A curve reprices its inputs exactly; interpolation, preferably on log P or monotone convex, shapes the forwards and the hedges.
+
+The OIS par rate, S equals P zero minus P n over the sum of tau sub i P sub i, by telescoping; bootstrap one pillar at a time, or globally with a Jacobian.
+
+Collateralised trades discount at OIS; term indices need their own projection curves.
+
+Brazil: P equals one plus r to the minus d u over 252; PU equals 100,000 times P; flat forward 252 between DI1 vertices.
+
+Risk: DV01, key-rate deltas, and the Jacobian map, the partial of V with respect to q equals the partial of V with respect to z times J inverse.
+
+Checklist for part nineteen. You should be able to say these five lines from memory.
+
+Part twenty. Pitfalls.
+
+The error is mixing day counts, actual over 360 against business over 252, or actual over 360 money-market rates with actual over 365 zero rates without conversion, or forgetting spot lags and payment lags. The correction: convert every rate into its own convention before it enters the curve.
+
+The error is using the wrong holiday calendar for d u. One missing holiday moves a DI1 discount factor by about one day of CDI, and the rules file says off-by-one holiday errors move vertices by more than 0.1 basis points. The correction: use the B3 holiday calendar.
+
+The error is treating Treasury par yields as zero rates. They are par coupon yields. The correction: bootstrap them first.
+
+The error is keeping single-curve habits: projecting an index off the OIS curve, or discounting at the index curve. The correction: discount on P sub D, project on P sub j.
+
+The error is using the Fed's GSW curve or Treasury yields as "the" risk-free curve for collateralised swaps. The correction: use the OIS curve.
+
+The error is spline interpolation creating oscillating or negative forwards, especially near the short end, and non-local hedges. The correction: interpolate on log P or use monotone convex.
+
+The error is treating futures as forwards without the convexity adjustment, which is large at long maturities. The correction: subtract the adjustment before using the futures rate as a forward.
+
+The error is bootstrapping a swap whose final pillar is not the last unknown, which leaves J non-square or singular. The correction: one new pillar per instrument, at its maturity.
+
+The error is treating key-rate deltas from zero-rate bumps as hedge ratios. Hedges are against quotes. The correction: map zero risk to par risk through J inverse.
+
+The error is key rates not summing to the parallel DV01, because the bumps are large, which brings in nonlinearity, or because a different object is bumped than in the parallel shift. The correction: small bumps, and bump the same objects in both.
+
+The error is forgetting that finite-difference key-rate bumps need a re-bootstrap for each bump, costing n calibrations. The correction: algorithmic differentiation plus the implicit function theorem avoids it.
+
+Part twenty-one. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: discount factor and zero rate. Pause. P of zero comma T equals e to the minus z of T times T; annual, one plus z sub a to the minus T; simple, one over one plus L tau; Brazilian, one plus r to the minus d u over 252.
+
+Formula two: the simple forward. Pause. One over tau times P of T one over P of T two, minus one.
+
+Formula three: the instantaneous forward. Pause. f equals minus the derivative of log P with respect to T; P equals e to the minus the integral of f; z equals the average of f.
+
+Formula four: the compounded overnight rate. Pause. R equals one over tau times the product of one plus r sub i delta sub i, minus one; the CDI factor is the product of one plus CDI sub i to the one over 252.
+
+Formula five: the overnight leg. Pause. Worth P of zero comma T s minus P of zero comma T e, single-curve.
+
+Formula six: the OIS par rate. Pause. S equals P zero minus P n, over the sum of tau sub i P sub i; spot start, one minus P sub D of T n over the sum.
+
+Formula seven: the deposit pillar. Pause. P one equals P zero over one plus S one tau one.
+
+Formula eight: the swap pillar. Pause. P n equals P zero minus S n times the sum of earlier tau sub i P sub i, over one plus S n tau n.
+
+Formula nine: the global Newton step. Pause. z goes to z minus J inverse R of z, with J sub i k the partial of R sub i with respect to z sub k.
+
+Formula ten: the worked numbers. Pause. P one 0.961538, P two 0.920936, z one 3.922 per cent, z two 4.118 per cent, forward 4.408 per cent.
+
+Formula eleven: the projection forward. Pause. F sub j equals one over tau sub k times P sub j at t sub k minus one over P sub j at t sub k, minus one.
+
+Formula twelve: the multi-curve swap. Pause. Sum of tau sub k P sub D F sub j, minus K times the sum of tau sub i P sub D.
+
+Formula thirteen: the DI1 price. Pause. PU equals 100,000 over one plus r to the d u over 252.
+
+Formula fourteen: flat forward 252. Pause. P of d u equals P of d u one times P of d u two over P of d u one, to the power d u minus d u one over d u two minus d u one.
+
+Formula fifteen: the par bond. Pause. One equals c over m times the sum of P of t sub i, plus P of t sub n.
+
+Formula sixteen: DV01. Pause. Minus the partial of V with respect to y times ten to the minus 4; for a zero, N T e to the minus z T times ten to the minus 4; approximately modified duration times V times ten to the minus 4.
+
+Formula seventeen: the key-rate delta. Pause. KR sub i equals V of q plus one basis point e sub i, minus V of q; the sum is the parallel par DV01 to first order.
+
+Formula eighteen: the par-to-zero transform. Pause. The partial of z with respect to q equals J inverse; the gradient in q equals J inverse transposed times the gradient in z.
+
+Formula nineteen: hedge notionals. Pause. h equals minus the inverse of the partial of the hedge values with respect to q, times the gradient of V with respect to q.
+
+Part twenty-two. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, the annual OIS bootstrap, deck, Python. Described in part twelve. The trap: it assumes annual accruals and spot start; quarterly or forward-starting legs need the general formula.
+
+Routine two, the Treasury par bootstrap, rules file, Python. Input: par yields c sub k for maturities k plus one over m years, already interpolated onto the coupon grid, and m, default 2, for semi-annual coupons. For each n in order, set P n equal to one minus c sub n over m times the sum of the earlier discount factors, all divided by one plus c sub n over m. The trap: feeding par yields that have not been interpolated onto every coupon date, so the sum misses coupons.
+
+Routine three, the flat-forward-252 interpolator. Two versions that differ in their input. The rules file's version takes the vertex business days and the vertex discount factors, interpolates the log discount factors linearly in business days, and exponentiates. The deck's version takes vertex rates instead and first converts each into a log discount factor, minus the days over 252 times the log of one plus the rate; it also warns that the vertex list must start with the overnight vertex. The trap in both: linear interpolation holds the end values flat outside the vertex range, so a missing short vertex silently mis-discounts the front.
+
+Routine four, the qlib Newton bootstrapper, rules file, C plus plus header curve dot hpp, a sketch. An interpolation choice among three options: log-linear, flat forward 252 and monotone convex. A curve object holding the pillar times, the unknowns, for example log discount factors, and the interpolation choice, with a method that returns the discount factor at any time by that interpolation. Each instrument is a residual function of the curve: model par rate minus quote. The bootstrap function takes the curve and the list of residuals, runs Newton with a finite-difference Jacobian to a tolerance of ten to the minus 14 and at most 50 iterations, and returns the Jacobian J for the par-to-zero risk transform. The trap: discarding J after calibration, then paying n re-calibrations for key-rate risk.
+
+Routine five, key-rate risk by two routes. By bump: for each quote, add one basis point, re-bootstrap, reprice, and take the difference; then check the sum against a parallel bump of all quotes. By adjoint: one adjoint sweep for the gradient with respect to z, then one linear solve with J transposed. The lab asks the two to agree to ten to the minus 6. The trap: bumping zero rates in one route and quotes in the other.
+
+Part twenty-three. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Main: Henrard, "Interest Rate Modelling in the Multi-Curve Framework": chapter 2, the multi-curve framework foundations; chapter 4, interpolation; chapter 5, curve calibration, with section 5.6 on root-finding and the Jacobian, 5.7 on joint calibration and 5.13 on examples of standard curves; chapter 6, more instruments, OIS and compounded coupons, with section 6.7 on portfolio hedging; appendix B, conventions; appendix C.3, algorithmic differentiation. The rules file also cites Henrard chapter 3 for the multi-curve set-up.
+
+Main: Hull, ninth global edition: chapter 4, interest rates, with sections 4.5 on Treasury zero rates, 4.6 on forward rates and 4.8 to 4.9 on duration and convexity; chapter 6, interest rate futures; chapter 7, swaps; chapter 9, OIS discounting, credit issues and funding costs, with 9.1 the risk-free rate, 9.2 the OIS rate and 9.3 OIS discounting; chapter 33, swaps revisited.
+
+Risk: Nawalkha, Soto and Beliaeva, chapter 2 and chapter 9, "Key Rate Durations".
+
+Support: Jarrow, "Modeling Fixed Income Securities and Interest Rate Options", chapter 4, the term structure.
+
+Brazil: Carreira and Brostowicz, section 2.1.1 on the CDI calendar; chapter 3, Brazilian rates, DI1, and section 3.6, "my first numéraire"; chapter 4, the zero curve, smoothing, sensitivities and profit-and-loss attribution. The B3 Curves Manual, for "DI x Pré" and flat forward 252.
+
+Not on disk: Andersen and Piterbarg volume one; Tuckman and Serrat, fourth edition.
+
+Exercises: the sources name no specific textbook exercise numbers. The practice for this class is the self-check questions and the lab.
+
+Part twenty-four. Self-test.
+
+Twelve questions, from the deck's seven and the rules file's seven; two pairs that ask the same thing are merged. Pause after each and answer before moving on.
+
+Question one. Prove that a compounded-overnight leg is worth P of zero comma T s minus P of zero comma T e in a single-curve world. Where does the proof break in a multi-curve world? Pause and answer.
+
+Question two. Derive the OIS par rate formula from the telescoping of compounded overnight rates. Pause and answer.
+
+Question three. Extend the worked example with a three-year OIS at 4.30 per cent: find P three and the two-year-into-three-year forward. Pause and answer.
+
+Question four. A DI1 trades at 10.00 per cent with 252 business days to maturity: compute PU. Pause and answer.
+
+Question five. Show that the flat-forward-252 rule is linear interpolation of log P in business days, and compute P halfway between two DI1 vertices. Pause and answer.
+
+Question six. Why is linear interpolation on log P equivalent to piecewise-constant forwards? Pause and answer.
+
+Question seven. Why must an index, or projection, curve be built after the OIS curve? Pause and answer.
+
+Question eight. In a multi-curve set-up, which curve does a three-month-index swap's present value depend on through the fixed leg, and which through the floating leg? Pause and answer.
+
+Question nine. Why do key-rate deltas from par bumps sum to the parallel DV01 only to first order, while zero-rate bucket deltas need not equal par hedge amounts? Pause and answer.
+
+Question ten. Derive that the gradient of V with respect to q equals J inverse transposed times the gradient with respect to z, from the implicit function theorem. What does algorithmic differentiation add? Pause and answer.
+
+Question eleven. What does J inverse do, in words, in the par-risk formula? Pause and answer.
+
+Question twelve. What does Hull section 9.1 give as reasons the Treasury rate is not used as the risk-free rate for derivatives? Pause and answer.
+
+Part twenty-five. Glossary.
+
+Discount factor: the price today of one unit paid at a future date.
+
+Zero rate: the rate that, compounded to T in a stated convention, gives the discount factor.
+
+Simple forward: the simple rate between two future dates implied by two discount factors.
+
+Instantaneous forward: minus the derivative of the log discount factor with respect to maturity.
+
+Day count: the rule turning a date interval into a year fraction, such as actual over 360 or business over 252.
+
+SOFR: the secured overnight financing rate, the US dollar overnight benchmark published by the New York Fed.
+
+Euro short-term rate: the unsecured euro overnight benchmark published by the European Central Bank.
+
+CDI: the Brazilian interbank overnight rate, compounded on business days over 252.
+
+Overnight index swap: a swap exchanging a fixed rate for the compounded overnight rate.
+
+Telescoping: the cancellation that makes a rolled overnight deposit worth the difference of two discount factors.
+
+Par rate: the fixed rate that makes a swap or bond worth par.
+
+Pillar: a maturity at which the curve has an unknown, one per input instrument.
+
+Bootstrapping: solving for the pillars one by one, or jointly, so that every input reprices exactly.
+
+Residual: model value or model par rate minus the market quote for one instrument.
+
+Jacobian: the matrix of partial derivatives of the residuals, or model quotes, with respect to the curve unknowns.
+
+Convexity adjustment: the correction from a futures rate to a forward rate.
+
+Flat forward: interpolation linear in log discount factor, giving constant forwards between pillars.
+
+Monotone convex: Hagan and West's interpolation, giving positive, continuous, almost local forwards.
+
+Credit support annex: the collateral agreement under which collateral earns roughly the overnight rate.
+
+OIS discounting: discounting collateralised cash flows on the curve built from overnight index swaps.
+
+Multi-curve framework: one discount curve plus a separate projection curve per index.
+
+Projection curve: pseudo-discount factors that give an index's forwards.
+
+DI1: the B3 one-day interbank deposit future, paying 100,000 points at maturity and quoted as a rate.
+
+PU: the unit price of a DI1, 100,000 divided by the compounded rate factor.
+
+Flat forward 252: the B3 rule interpolating log discount factors linearly in business days between DI1 vertices.
+
+Pré curve: the Brazilian fixed-rate curve built from DI1 settlements.
+
+Par yield: the coupon rate at which a bond prices at par; not a zero rate.
+
+DV01: the value change for a one basis point fall in a chosen rate, with a stated sign.
+
+Modified duration: the relative price sensitivity to yield, with DV01 approximately modified duration times value times ten to the minus 4.
+
+Key-rate delta: the value change for a one basis point bump of one input quote, with the curve re-bootstrapped.
+
+Par-to-zero transform: the map from zero-rate sensitivities to quote sensitivities through J inverse transposed.
+
+Implicit function theorem: the result giving the derivative of the calibrated curve with respect to the quotes as J inverse.
+
+Part twenty-six. The whole topic in five lines.
+
+One: after the LIBOR transition the risk-free proxies are the overnight rates, SOFR, the euro short-term rate and CDI, and OIS swaps on them give the discount curve for collateralised trades, because collateral earns about the overnight rate.
+
+Two: a compounded overnight leg telescopes to P of T s minus P of T e, so the OIS par rate is P zero minus P n over the sum of tau sub i P sub i, and bootstrapping solves one pillar per instrument, sequentially or by global Newton with a Jacobian.
+
+Three: interpolation is a modelling choice; linear on log P gives flat forwards and local hedges, splines wiggle and leak, monotone convex keeps forwards positive and continuous, and in Brazil flat forward 252 is log-linear in business days with PU equal to 100,000 over one plus r to the d u over 252.
+
+Four: in the multi-curve framework each index has its own projection curve, built after the OIS curve, with forwards projected on P sub j and every cash flow discounted on P sub D.
+
+Five: risk is DV01 and key-rate deltas against the input quotes, which sum to the parallel par DV01 to first order, and the Jacobian maps zero risk to par risk, the gradient in q equals J inverse transposed times the gradient in z, with one adjoint sweep and one linear solve giving everything.

@@ -1,0 +1,551 @@
+% L06 exercise list + answer key (one source). List: pdflatex lista-L06-girsanov-bsm-greeks.tex ; key: pdflatex -jobname=lista-L06-girsanov-bsm-greeks-gabarito "\def\buildkey{}\input{lista-L06-girsanov-bsm-greeks.tex}"
+% Numbers: python check/L06-check.py
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,frame=single,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{black!55},showstringspaces=false}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List \listanum\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags, e.g. (6.9.43).
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\bloco}[3]{\bigskip\noindent
+  {\large\bfseries\color{blue!55!black}Block #1 --- #2}\hfill\textit{(#3)}\par
+  \noindent\rule{\linewidth}{0.3pt}\smallskip}
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\tE}{\widetilde{\mathbb{E}}}
+\newcommand{\tP}{\widetilde{\mathbb{P}}}
+\newcommand{\tW}{\widetilde{W}}
+\newcommand{\listanum}{L06}
+\newcommand{\listatema}{L06 --- Girsanov, Black--Scholes--Merton and the Greeks (first and higher order)}
+
+% =============================================================================
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Class 06 (\texttt{rules/06\_girsanov-bsm-greeks.md}, deck \texttt{Aula/class-06}).
+Ten questions. Nine are book exercises (Shreve II, Hull, Derman--Miller--Park), reproduced verbatim, each opening with its source
+line; what a statement refers to follows in a \emph{Referenced material} block. Question 10 is original (higher-order Greeks: vanna,
+volga, speed, charm), since none of the books on disk has an exercise on them. Greek types covered: delta (Q1, Q3, Q4, Q6, Q7, Q10),
+gamma (Q4--Q6, Q8, Q10), vega (Q4, Q6, Q7, Q9, Q10), theta (Q4--Q6, Q8), rho (Q6, Q7), vanna, volga, speed, charm (Q10).
+Conventions: theta is $\partial V/\partial t$ per year (calendar), vega per unit of volatility, unless a statement says otherwise.
+Difficulty: Questions 3, 4, 8 basic; 1, 2, 5, 6, 9 medium; 7 and 10 hard. Every number in the solutions is reproduced by
+\texttt{Listas/check/L06-check.py}.\par}
+
+% =============================================================================
+\bloco{1}{Change of measure and the BSM formula}{Shreve II ch.~5 \,\textbullet\, Questions 1--2}
+
+% ---------------------------------------------------------------- Q1
+\questao{Delta as a probability under the share measure.}
+\fonte{Shreve II, ch.~5, Exercise 5.3, printed pp.~252--253 [PDF pp.~272--273]; solution in the on-disk S-II solution manual
+(used only to check).}
+
+\textbf{Exercise 5.3.} According to the Black-Scholes-Merton formula, the value at time zero of a European call on a stock whose
+initial price is $S(0)=x$ is given by
+\[
+c(0,x)=xN(d_+(T,x))-Ke^{-rT}N(d_-(T,x)),
+\]
+where
+\[
+d_+(T,x)=\frac{1}{\sigma\sqrt T}\Bigl[\log\frac xK+\Bigl(r+\frac12\sigma^2\Bigr)T\Bigr],\qquad d_-(T,x)=d_+(T,x)-\sigma\sqrt T.
+\]
+The stock is modeled as a geometric Brownian motion with constant volatility $\sigma>0$, the interest rate is constant $r$, the call
+strike is $K$, and the call expiration time is $T$. This formula is obtained by computing the discounted expected payoff of the call
+under the risk-neutral measure,
+\[
+c(0,x)=\tE\bigl[e^{-rT}(S(T)-K)^+\bigr]
+=\tE\Bigl[e^{-rT}\Bigl(x\exp\Bigl\{\sigma\tW(T)+\Bigl(r-\frac12\sigma^2\Bigr)T\Bigr\}-K\Bigr)^+\Bigr],\tag{5.9.2}
+\]
+where $\tW$ is a Brownian motion under the risk-neutral measure $\tP$. In Exercise 4.9(ii), the \emph{delta} of this option is computed
+to be $c_x(0,x)=N(d_+(T,x))$. This problem provides an alternate way to compute $c_x(0,x)$.
+\begin{enumerate}[label=(\roman*)]
+\item We begin with the observation that if $h(s)=(s-K)^+$, then
+\[h'(s)=\begin{cases}0&\text{if }s<K,\\1&\text{if }s>K.\end{cases}\]
+If $s=K$, then $h'(s)$ is undefined, but that will not matter in what follows because $S(T)$ has zero probability of taking the value $K$.
+Using the formula for $h'(s)$, differentiate inside the expected value in (5.9.2) to obtain a formula for $c_x(0,x)$.
+\item Show that the formula you obtained in (i) can be rewritten as
+\[c_x(0,x)=\widehat{\mathbb P}(S(T)>K),\]
+where $\widehat{\mathbb P}$ is a probability measure equivalent to $\tP$. Show that
+\[\widehat W(t)=\tW(t)-\sigma t\]
+is a Brownian motion under $\widehat{\mathbb P}$.
+\item Rewrite $S(T)$ in terms of $\widehat W(T)$, and then show that
+\[
+\widehat{\mathbb P}\{S(T)>K\}=\widehat{\mathbb P}\Bigl\{-\frac{\widehat W(T)}{\sqrt T}<d_+(T,x)\Bigr\}=N(d_+(T,x)).
+\]
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $S(T)=x\exp\{\sigma\tW(T)+(r-\frac12\sigma^2)T\}$; $Z:=e^{-rT}S(T)/x=\exp\{\sigma\tW(T)-\frac12\sigma^2T\}$; $\widehat{\mathbb P}(A):=\tE[Z\mathbb 1_A]$ (the \emph{share measure}, numéraire $S$).
+\end{notacao}
+
+\passo{1 (differentiate inside)}{$\partial S(T)/\partial x=S(T)/x$, and $x\mapsto h(S(T))$ is Lipschitz with constant $S(T)/x$, which is $\tP$-integrable;
+the derivative exists except on $\{S(T)=K\}$, a null set. By dominated convergence (difference quotients bounded by $e^{-rT}S(T)/x$),
+\begin{equation}
+c_x(0,x)=\tE\Bigl[e^{-rT}h'(S(T))\frac{S(T)}{x}\Bigr]=\tE\Bigl[e^{-rT}\frac{S(T)}{x}\mathbb 1_{\{S(T)>K\}}\Bigr].
+\end{equation}
+This is the pathwise delta estimator of Class 07.}
+
+\passo{2 (change of measure)}{$Z>0$ and $\tE Z=e^{-\frac12\sigma^2T}\tE e^{\sigma\tW(T)}=1$, so $\widehat{\mathbb P}$ is a probability measure equivalent to $\tP$ and
+$c_x(0,x)=\tE[Z\mathbb 1_{\{S(T)>K\}}]=\widehat{\mathbb P}(S(T)>K)$. $Z=Z(T)$ with $Z(t)=\exp\{-\int_0^t\Theta\,d\tW-\frac12\int_0^t\Theta^2du\}$ and $\Theta\equiv-\sigma$;
+Girsanov's theorem (S-II Theorem 5.2.3) says $\tW(t)+\int_0^t\Theta\,du=\tW(t)-\sigma t=\widehat W(t)$ is a Brownian motion under $\widehat{\mathbb P}$.}
+
+\passo{3 (compute the probability)}{Substituting $\tW(T)=\widehat W(T)+\sigma T$: $S(T)=x\exp\{\sigma\widehat W(T)+(r+\frac12\sigma^2)T\}$. Then
+\begin{equation}
+S(T)>K\iff\sigma\widehat W(T)>\log\frac Kx-\Bigl(r+\frac12\sigma^2\Bigr)T\iff-\frac{\widehat W(T)}{\sqrt T}<\frac{\log\frac xK+(r+\frac12\sigma^2)T}{\sigma\sqrt T}=d_+(T,x).
+\end{equation}
+Under $\widehat{\mathbb P}$, $-\widehat W(T)/\sqrt T\sim N(0,1)$, so the probability is $N(d_+(T,x))$.}
+
+\passo{4 (numerical check)}{For $x=100$, $K=110$, $r=0.03$, $\sigma=0.25$, $T=0.5$: $N(d_+)=0.357214$; a central difference of the BSM price gives the same to $10^{-8}$;
+simulating $S(T)$ with drift $r+\sigma^2$ (its $\widehat{\mathbb P}$-dynamics), $10^6$ paths, seed 1, gives $\widehat{\mathbb P}(S(T)>K)\approx0.356550$.}
+
+\par\smallskip\noindent\textbf{Answer.} $c_x(0,x)=\tE[e^{-rT}\frac{S(T)}{x}\mathbb 1_{\{S(T)>K\}}]=\widehat{\mathbb P}(S(T)>K)=N(d_+(T,x))$, where $d\widehat{\mathbb P}/d\tP=e^{-rT}S(T)/x$ and
+$\widehat W=\tW-\sigma t$. Likewise $\tP(S(T)>K)=N(d_-)$: the two terms of the BSM formula are $x\cdot$(exercise probability under the share measure)
+and $Ke^{-rT}\cdot$(exercise probability under the risk-neutral measure). Agrees with the S-II solution manual.
+\refbib{S-II \S5.2 (Girsanov, Theorem 5.2.3); rules/06 ``Girsanov'', ``BSM formula''; bridge to rules/07 ``Pathwise''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{BSM with time-varying, non-random rate and volatility.}
+\fonte{Shreve II, ch.~5, Exercise 5.4, printed p.~253 [PDF p.~273]; solution in the on-disk S-II solution manual (used only to check;
+the manual lists the two misprints noted below).}
+
+\textbf{Exercise 5.4 (Black-Scholes-Merton formula for time-varying, non-random interest rate and volatility).} Consider a stock whose
+price differential is
+\[dS(t)=r(t)S(t)\,dt+\sigma(t)\,d\tW(t),\]
+where $r(t)$ and $\sigma(t)$ are nonrandom functions of $t$ and $\tW$ is a Brownian motion under the risk-neutral measure $\tP$. Let $T>0$ be
+given, and consider a European call, whose value at time zero is
+\[c(0,S(0))=\mathbb E\Bigl[\exp\Bigl\{-\int_0^Tr(t)\,dt\Bigr\}(S(T)-K)^+\Bigr].\]
+\begin{enumerate}[label=(\roman*)]
+\item Show that $S(T)$ is of the form $S(0)e^X$, where $X$ is a normal random variable, and determine the mean and variance of $X$.
+\item Let
+\begin{multline*}
+\mathrm{BSM}(T,x;K,R,\Sigma)=xN\Bigl(\frac{1}{\Sigma\sqrt T}\Bigl[\log\frac xK+(R+\Sigma^2/2)T\Bigr]\Bigr)\\
+-e^{-RT}KN\Bigl(\frac{1}{\Sigma\sqrt T}\Bigl[\log\frac xK+(R-\Sigma^2/2)T\Bigr]\Bigr)
+\end{multline*}
+denote the value at time zero of a European call expiring at time $T$ when the underlying stock has constant volatility $\Sigma$ and the interest
+rate $R$ is constant. Show that
+\[
+c(0,S(0))=\mathrm{BSM}\Bigl(S(0),T,\frac1T\int_0^Tr(t)dt,\sqrt{\frac1T\int_0^T\sigma^2(t)dt}\Bigr).
+\]
+\end{enumerate}
+{\footnotesize(As printed. The solution manual corrects two misprints: the diffusion term should read $\sigma(t)S(t)\,d\tW(t)$, and the expectation
+in $c(0,S(0))$ is $\tE$. The solution below uses the corrected forms.)}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $R=\frac1T\int_0^Tr(t)dt$, $\Sigma^2=\frac1T\int_0^T\sigma^2(t)dt$; $D(T)=e^{-\int_0^Tr}=e^{-RT}$ (deterministic).
+\end{notacao}
+
+\passo{1 (solve the SDE)}{Itô on $\log S$: $d\log S=\frac{dS}{S}-\frac{dS\,dS}{2S^2}=(r(t)-\frac12\sigma^2(t))dt+\sigma(t)d\tW(t)$, so $S(T)=S(0)e^X$ with
+\begin{equation}
+X=\int_0^T\Bigl(r(t)-\tfrac12\sigma^2(t)\Bigr)dt+\int_0^T\sigma(t)\,d\tW(t).
+\end{equation}
+An Itô integral of a nonrandom integrand is normal with mean 0 and, by the Itô isometry, variance $\int_0^T\sigma^2$. Hence
+$X\sim N\bigl((R-\frac12\Sigma^2)T,\ \Sigma^2T\bigr)$.}
+
+\passo{2 (match the constant case)}{With constant $R,\Sigma$, the log-return is $N((R-\frac12\Sigma^2)T,\Sigma^2T)$ and the discount factor is $e^{-RT}$, exactly as in Step 1.
+The price $e^{-RT}\tE(S(0)e^X-K)^+$ depends only on the law of $X$ and on the discount factor, so it equals the constant-coefficient price:
+$c(0,S(0))=\mathrm{BSM}(T,S(0);K,R,\Sigma)$ (the arguments are listed in the order of the definition; the printed right-hand side lists $S(0)$ first).
+Explicitly, with $X=(R-\frac12\Sigma^2)T+\Sigma\sqrt TY$, $Y\sim N(0,1)$, the integral over $\{Y>-d_-\}$ produces the two $N(\cdot)$ terms.}
+
+\passo{3 (numerical check)}{$r(t)=0.02+0.02t$, $\sigma(t)=0.2+0.1t$, $S(0)=K=100$, $T=1$: $R=0.03$, $\Sigma^2=0.04+0.02+0.01/3=0.063333$, $\Sigma=0.251661$, price $11.41279$.
+A simulation that steps $\log S$ through 50 sub-intervals with the actual $r(t),\sigma(t)$ (400\,000 paths, seed 3) gives $11.4264$ (s.e.\ $0.0285$), and
+the simulated $\mathrm{Var}\,X=0.06332$.}
+
+\par\smallskip\noindent\textbf{Answer.} $X\sim N\bigl(\int_0^T(r-\frac12\sigma^2)dt,\int_0^T\sigma^2dt\bigr)$ and $c=\mathrm{BSM}(T,S(0);K,R,\Sigma)$ with the time-averaged rate and the
+\emph{root-mean-square} volatility. This is why implied volatilities for different maturities combine through total variance $\Sigma^2T$. Agrees with the S-II solution manual.
+\refbib{S-II \S5.2 and \S4.5; rules/06 ``Risk-neutral measure'', ``BSM formula''.}
+\end{sol}
+
+% =============================================================================
+\bloco{2}{Analytic Greeks}{Hull ch.~19 \,\textbullet\, Questions 3--7}
+
+% ---------------------------------------------------------------- Q3
+\questao{Delta of an at-the-money call.}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), ch.~19, Problem 19.3 (Practice Question),
+printed p.~448 [PDF p.~448]; answer in the Student Solutions Manual, Problem 19.3.}
+
+19.3. Calculate the delta of an at-the-money six-month European call option on a non-dividend-paying stock when the risk-free interest rate is 10\% per
+annum and the stock price volatility is 25\% per annum.
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $S_0=K$, $r=0.10$, $\sigma=0.25$, $T=0.5$; $\Delta_C=N(d_1)$.
+\end{notacao}
+\passo{1}{With $S_0=K$ the log term vanishes: $d_1=\frac{(r+\sigma^2/2)T}{\sigma\sqrt T}=\frac{(0.10+0.03125)(0.5)}{0.25\sqrt{0.5}}=\frac{0.065625}{0.176777}=0.3712$.}
+\passo{2}{$\Delta_C=N(0.3712)=0.6448$.}
+\par\smallskip\noindent\textbf{Answer.} $\Delta\approx0.64$, as in the Solutions Manual. An ATM call has delta above $\frac12$ because $d_1>0$ whenever $r+\sigma^2/2>0$: the forward
+$S_0e^{rT}$ is above the strike.
+\refbib{Hull \S19.4; rules/06 ``First-order Greeks''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Put--call parity and the Greeks.}
+\fonte{Hull 9th Global, ch.~19, Problem 19.23 (Practice Question), printed p.~450 [PDF p.~450]; answer in the Student Solutions Manual, Problem 19.23.}
+
+19.23. Use the put--call parity relationship to derive, for a non-dividend-paying stock, the relationship between:
+\begin{enumerate}[label=(\alph*)]
+\item The delta of a European call and the delta of a European put
+\item The gamma of a European call and the gamma of a European put
+\item The vega of a European call and the vega of a European put
+\item The theta of a European call and the theta of a European put.
+\end{enumerate}
+
+\begin{refmaterial}
+Put--call parity for European options on a non-dividend-paying stock (Hull ch.~11): $c+Ke^{-rT}=p+S_0$, i.e.\ at time $t$ with $T-t$ to expiry,
+$c-p=S-Ke^{-r(T-t)}$.
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $c,p$: call and put prices with the same $K,T$; $\Theta=\partial/\partial t$ (calendar time), $\mathcal V=\partial/\partial\sigma$.
+\end{notacao}
+\passo{1 (delta)}{Differentiate $c-p=S-Ke^{-r(T-t)}$ in $S$: $\Delta_c-\Delta_p=1$.}
+\passo{2 (gamma)}{Differentiate again: $\Gamma_c=\Gamma_p$.}
+\passo{3 (vega)}{The right-hand side does not involve $\sigma$: $\mathcal V_c=\mathcal V_p$. This holds in any model in which parity holds (it is model-free).}
+\passo{4 (theta)}{$\partial_t\bigl(-Ke^{-r(T-t)}\bigr)=-rKe^{-r(T-t)}$, so $\Theta_c-\Theta_p=-rKe^{-r(T-t)}$.}
+\passo{5 (check with the BSM formulas)}{$\Delta_c-\Delta_p=N(d_1)-(N(d_1)-1)=1$; $\Theta_c-\Theta_p=-rKe^{-rT}[N(d_2)+N(-d_2)]=-rKe^{-rT}$. At Hull's Example 19.4 data
+($S=49$, $K=50$, $r=0.05$, $\sigma=0.2$, $T=0.3846$): $\Theta_c=-4.3054$, $\Theta_p=-1.8530$, difference $-2.4524=-0.05\cdot50\,e^{-0.05\cdot0.3846}$.}
+\par\smallskip\noindent\textbf{Answer.} (a) $\Delta_c=\Delta_p+1$; (b) $\Gamma_c=\Gamma_p$; (c) $\mathcal V_c=\mathcal V_p$; (d) $\Theta_c=\Theta_p-rKe^{-rT}$. Agrees with the Solutions Manual.
+\refbib{Hull \S19.4--19.8; rules/06 self-check question 3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{The Black--Scholes PDE written in Greeks.}
+\fonte{Hull 9th Global, ch.~19, Problem 19.18 (Practice Question), printed p.~450 [PDF p.~450]; answer in the Student Solutions Manual, Problem 19.18.}
+
+19.18. Show by substituting for the various terms in equation (19.4) that the equation is true for:
+\begin{enumerate}[label=(\alph*)]
+\item A single European call option on a non-dividend-paying stock
+\item A single European put option on a non-dividend-paying stock
+\item Any portfolio of European put and call options on a non-dividend-paying stock.
+\end{enumerate}
+
+\begin{refmaterial}
+Hull \S19.7, printed p.~437 [PDF p.~437]: the value $\Pi$ of a portfolio of derivatives on a non-dividend-paying stock satisfies
+$\frac{\partial\Pi}{\partial t}+rS\frac{\partial\Pi}{\partial S}+\frac12\sigma^2S^2\frac{\partial^2\Pi}{\partial S^2}=r\Pi$. Since
+$\Theta=\frac{\partial\Pi}{\partial t}$, $\Delta=\frac{\partial\Pi}{\partial S}$, $\Gamma=\frac{\partial^2\Pi}{\partial S^2}$, it follows that
+\[\Theta+rS\Delta+\tfrac12\sigma^2S^2\Gamma=r\Pi\tag{19.4}\]
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $N'(x)=\varphi(x)=e^{-x^2/2}/\sqrt{2\pi}$; $d_{1,2}$ as usual, $T$ time to maturity.
+\end{notacao}
+\passo{1 (call)}{$\Delta=N(d_1)$, $\Gamma=\frac{N'(d_1)}{S\sigma\sqrt T}$, $\Theta=-\frac{SN'(d_1)\sigma}{2\sqrt T}-rKe^{-rT}N(d_2)$. Then $\frac12\sigma^2S^2\Gamma=\frac{SN'(d_1)\sigma}{2\sqrt T}$ cancels the first
+term of $\Theta$, and
+\begin{equation}
+\Theta+rS\Delta+\tfrac12\sigma^2S^2\Gamma=rSN(d_1)-rKe^{-rT}N(d_2)=rc .
+\end{equation}}
+\passo{2 (put)}{$\Delta=N(d_1)-1$, the same $\Gamma$, $\Theta=-\frac{SN'(d_1)\sigma}{2\sqrt T}+rKe^{-rT}N(-d_2)$. The same cancellation leaves
+\begin{equation}
+rS(N(d_1)-1)+rKe^{-rT}N(-d_2)=r\bigl[Ke^{-rT}N(-d_2)-SN(-d_1)\bigr]=rp .
+\end{equation}}
+\passo{3 (portfolio)}{$\Theta,\Delta,\Gamma,\Pi$ are all linear in the holdings: if each option $i$ satisfies (19.4), so does $\sum_iw_i(\cdot)_i$.}
+\passo{4 (numbers)}{At $S=49$, $K=50$, $r=0.05$, $\sigma=0.2$, $T=0.3846$: call $c=2.4005$, $\Delta=0.5216$, $\Gamma=0.0655$, $\Theta=-4.3054$; put $p=2.4481$, $\Delta=-0.4784$, $\Theta=-1.8530$.
+The residual $\Theta+rS\Delta+\frac12\sigma^2S^2\Gamma-r\Pi$ is $0$ to $10^{-12}$ for both.}
+\par\smallskip\noindent\textbf{Answer.} (19.4) holds for the call, the put and, by linearity, every portfolio. For a delta-neutral book it reads $\Theta=r\Pi-\frac12\sigma^2S^2\Gamma$: long gamma pays theta. Agrees with the Solutions Manual.
+\refbib{Hull \S19.7; rules/06 ``BS PDE in Greeks''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{All first-order Greeks of a short FX call position.}
+\fonte{Hull 9th Global, ch.~19, Problem 19.14 (Practice Question), printed p.~449 [PDF p.~449]; answer in the Student Solutions Manual, Problem 19.14.}
+
+19.14. A financial institution has just sold 1,000 7-month European call options on the Japanese yen. Suppose that the spot exchange rate is 0.80 cent per yen,
+the exercise price is 0.81 cent per yen, the risk-free interest rate in the United States is 8\% per annum, the risk-free interest rate in Japan is 5\% per
+annum, and the volatility of the yen is 15\% per annum. Calculate the delta, gamma, vega, theta, and rho of the financial institution's position. Interpret each number.
+
+\begin{refmaterial}
+Not cited by the problem; reproduced for convenience. Hull Table 19.6 (printed p.~442) gives the Greeks of a European call on an asset with yield $q$; ``by setting $q$ equal to the foreign risk-free rate, we obtain the Greek letters for European options on a currency'':
+$\Delta=e^{-r_fT}N(d_1)$, $\Gamma=\frac{N'(d_1)e^{-r_fT}}{S_0\sigma\sqrt T}$, $\mathcal V=S_0\sqrt TN'(d_1)e^{-r_fT}$,
+$\Theta=-\frac{S_0N'(d_1)\sigma e^{-r_fT}}{2\sqrt T}+r_fS_0N(d_1)e^{-r_fT}-rKe^{-rT}N(d_2)$, $\rho=KTe^{-rT}N(d_2)$; the foreign-rate rho of a call is $-Te^{-r_fT}S_0N(d_1)$.
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $S_0=0.80$, $K=0.81$ (US cents per yen), $r=0.08$, $r_f=0.05$, $\sigma=0.15$, $T=7/12=0.5833$; one option is on one yen.
+\item Position $=-1000\times$ (per-option Greek).
+\end{notacao}
+\passo{1 ($d_1,d_2$)}{$d_1=\frac{\ln(0.80/0.81)+(0.08-0.05+0.01125)(0.5833)}{0.15\sqrt{0.5833}}=0.1016$, $d_2=d_1-0.15\sqrt{0.5833}=-0.0130$;
+$N(d_1)=0.5405$, $N(d_2)=0.4948$, $N'(d_1)=0.3969$, $e^{-r_fT}=0.9713$, $e^{-rT}=0.9544$.}
+\passo{2 (per option)}{
+\begin{align}
+\Delta&=0.9713\times0.5405=0.5250,\qquad \Gamma=\frac{0.3969\times0.9713}{0.80\times0.15\times0.7638}=4.2059,\\
+\mathcal V&=0.80\times0.7638\times0.3969\times0.9713=0.2355,\\
+\Theta&=-0.0399\ \text{per year (below)},\\
+\rho&=0.81\times0.5833\times0.9544\times0.4948=0.2231 .
+\end{align}
+(Theta in full: $-\frac{0.80\cdot0.3969\cdot0.15\cdot0.9713}{2\cdot0.7638}+0.05\cdot0.80\cdot0.5405\cdot0.9713-0.08\cdot0.81\cdot0.9544\cdot0.4948=-0.0303+0.0210-0.0306=-0.0399$.)
+Central differences of the price ($0.037406$ cents) in $T$ and $r$ reproduce $\Theta$ and $\rho$ to $10^{-7}$. The foreign-rate rho is $\rho_f=-TS_0e^{-r_fT}N(d_1)=-0.2450$.}
+\passo{3 (position and interpretation)}{
+\begin{itemize}[leftmargin=1.4em]
+\item Delta $-525$: if the yen rises by 0.01 cent, the position loses $\approx5.25$ cents; hedge by buying 525 yen.
+\item Gamma $-4206$: a 0.01-cent rise in the yen lowers the position delta by $\approx42$; short gamma loses on large moves either way.
+\item Vega $-235.5$: one volatility point ($0.01$) higher costs $\approx2.36$ cents.
+\item Theta $+39.9$ per year ($+0.109$ cents per calendar day): the short position earns time decay.
+\item Rho $-223.1$: a 1-point rise in US rates costs $\approx2.23$ cents (and $\rho_f$ gives $+245$ for the yen rate).
+\end{itemize}}
+\par\smallskip\noindent\textbf{Answer.} Per option: $\Delta=0.5250$ (unrounded $0.524928$), $\Gamma=4.206$, $\mathcal V=0.2355$, $\Theta=-0.0399$, $\rho=0.2231$; the institution's position is $-1000$ times these:
+$\Delta=-525$, $\Gamma=-4206$, $\mathcal V=-235.5$, $\Theta=+39.9$ per year, $\rho=-223.1$. Agrees with the Solutions Manual (which reports the per-option values).
+\refbib{Hull \S19.12, Table 19.6; rules/06 ``First-order Greeks'' with $q=r_f$ (Unit 10).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{Greeks of a futures option; why rho differs.}
+\fonte{Hull 9th Global, ch.~19, Problem 19.28 (Further Question), printed p.~451 [PDF p.~451]; no answer in the Student Solutions Manual (Further Questions are not covered).}
+
+19.28. The formula for the price $c$ of a European call futures option in terms of the futures price $F_0$ is given in Chapter 18 as
+\[c=e^{-rT}[F_0N(d_1)-KN(d_2)]\]
+where
+\[d_1=\frac{\ln(F_0/K)+\sigma^2T/2}{\sigma\sqrt T}\quad\text{and}\quad d_2=d_1-\sigma\sqrt T\]
+and $K$, $r$, $T$, and $\sigma$ are the strike price, interest rate, time to maturity, and volatility, respectively.
+\begin{enumerate}[label=(\alph*)]
+\item Prove that $F_0N'(d_1)=KN'(d_2)$.
+\item Prove that the delta of the call price with respect to the futures price is $e^{-rT}N(d_1)$.
+\item Prove that the vega of the call price is $F_0\sqrt TN'(d_1)e^{-rT}$.
+\item Prove the formula for the rho of a call futures option given in Section 19.12.
+\end{enumerate}
+The delta, gamma, theta, and vega of a call futures option are the same as those for a call option on a stock paying dividends at rate $q$, with $q$ replaced by
+$r$ and $S_0$ replaced by $F_0$. Explain why the same is not true of the rho of a call futures option.
+
+\begin{refmaterial}
+Hull \S19.12, printed p.~442: ``The rho for a call futures option is $-cT$ and the rho for a European put futures option is $-pT$.''
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $N'=\varphi$; $\partial d_1/\partial F_0=\partial d_2/\partial F_0=\frac{1}{F_0\sigma\sqrt T}$; $\partial d_1/\partial\sigma=-d_2/\sigma$, $\partial d_2/\partial\sigma=-d_1/\sigma$.
+\end{notacao}
+\passo{(a)}{$N'(d_2)=N'(d_1)\exp\{\frac{d_1^2-d_2^2}{2}\}=N'(d_1)\exp\{\frac{(d_1-d_2)(d_1+d_2)}{2}\}=N'(d_1)\exp\{\sigma\sqrt T\cdot\frac{\ln(F_0/K)}{\sigma\sqrt T}\}=N'(d_1)\frac{F_0}{K}$,
+using $d_1+d_2=\frac{2\ln(F_0/K)}{\sigma\sqrt T}$. Hence $KN'(d_2)=F_0N'(d_1)$.}
+\passo{(b)}{$\frac{\partial c}{\partial F_0}=e^{-rT}\bigl[N(d_1)+\bigl(F_0N'(d_1)-KN'(d_2)\bigr)\frac{1}{F_0\sigma\sqrt T}\bigr]=e^{-rT}N(d_1)$ by (a).}
+\passo{(c)}{$\frac{\partial c}{\partial\sigma}=e^{-rT}\bigl[F_0N'(d_1)\frac{\partial d_1}{\partial\sigma}-KN'(d_2)\frac{\partial d_2}{\partial\sigma}\bigr]=e^{-rT}F_0N'(d_1)\frac{\partial(d_1-d_2)}{\partial\sigma}=F_0\sqrt TN'(d_1)e^{-rT}$, by (a) and $d_1-d_2=\sigma\sqrt T$.}
+\passo{(d)}{Rho is taken with $F_0$ fixed (the futures price is quoted in the market). $d_1,d_2$ do not contain $r$, so $\frac{\partial c}{\partial r}=-Te^{-rT}[F_0N(d_1)-KN(d_2)]=-cT$. Same for the put: $-pT$.}
+\passo{(e) why rho differs}{The stock-with-yield formula $c=S_0e^{-qT}N(d_1)-Ke^{-rT}N(d_2)$, $d_1=\frac{\ln(S_0/K)+(r-q+\sigma^2/2)T}{\sigma\sqrt T}$, has rho $KTe^{-rT}N(d_2)$
+computed at fixed $S_0$ and \emph{fixed} $q$. Mapping to the futures option sets $q=r$ and $S_0=F_0$; a change in $r$ then moves $q$ too. The total derivative
+is $\partial_r+\partial_q$ at fixed $S_0=F_0$:
+\begin{equation}
+KTe^{-rT}N(d_2)-TF_0e^{-rT}N(d_1)=-T\,e^{-rT}[F_0N(d_1)-KN(d_2)]=-cT ,
+\end{equation}
+using $\partial c/\partial q=-TS_0e^{-qT}N(d_1)$ (the $N'$ terms cancel as in (b)). Delta, gamma, theta and vega involve no derivative in $r$, so the substitution is harmless for them.}
+\passo{(numbers)}{$F_0=40$, $K=42$, $r=0.05$, $\sigma=0.3$, $T=0.75$: $c=3.189834$, $\Delta=0.459365$, $\mathcal V=13.288836$, $\rho=-cT=-2.392376$; central differences agree to $10^{-6}$ and $F_0N'(d_1)-KN'(d_2)=0$ to $10^{-12}$.}
+\par\smallskip\noindent\textbf{Answer.} (a)--(d) as shown; $\rho=-cT$ because, with $F_0$ held fixed, $r$ enters only through the discount factor. The yield-$q$ analogy fails for rho since it would hold $q$ fixed while $r$ moves.
+\refbib{Hull \S18.8 (Black's model) and \S19.12; rules/06 ``First-order Greeks''.}
+\end{sol}
+
+% =============================================================================
+\bloco{3}{Hedged P\&L: gamma, theta and discrete rebalancing}{Derman--Miller--Park ch.~3, 6 \,\textbullet\, Questions 8--9}
+
+% ---------------------------------------------------------------- Q8
+\questao{Gamma--theta P\&L of a delta-hedged put position.}
+\fonte{E. Derman and M.\,B. Miller, with D. Park, \textit{The Volatility Smile} (Wiley, 2016), ch.~3, End-of-Chapter Problems 3-3 and 3-4, printed p.~54
+[PDF p.~70]; answers in the book's ``Answers to End-of-Chapter Problems'', printed pp.~434--435 [PDF pp.~450--451].}
+
+3-3. Your firm owns 100 puts. Each put has a delta of $-0.40$, gamma of 0.04, and theta of $-7.3$. The underlying price is \$100. How many shares should you
+buy or short in order to delta-hedge this position? After you have delta-hedged the position, how much would you expect to make if, by the end of the next day,
+the stock moved up 1\%? Down 1\%? Assume 365 days per year and a riskless rate of 0\%.
+
+3-4. Using the same information from the previous question, what would happen if the stock moved up 4\%?
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $\Delta=-0.40$, $\Gamma=0.04$, $\Theta=-7.3$ per year (per put); $dt=1/365$; $dS$: one-day stock move; $r=0$.
+\end{notacao}
+\passo{1 (hedge)}{Position delta $100\times(-0.40)=-40$: \textbf{buy 40 shares}.}
+\passo{2 (P\&L of the hedged position)}{Taylor in $(t,S)$ to first order in $dt$ and second in $dS$: $dV=\Theta dt+\Delta dS+\frac12\Gamma dS^2$. The shares add $+0.40\,dS$
+per put, cancelling $\Delta dS$, and with $r=0$ there is no financing cost:
+\begin{equation}
+d\Pi=\Theta\,dt+\tfrac12\Gamma\,dS^2\ \text{per put}.
+\end{equation}}
+\passo{3 (3-3)}{$dS=\pm1$: $-7.3/365+\frac12(0.04)(1)=-0.02+0.02=0$ per put, so \$0 for the 100 puts, up or down.}
+\passo{4 (3-4)}{$dS=+4$: $-0.02+\frac12(0.04)(16)=-0.02+0.32=0.30$ per put, \textbf{\$30} for the position.}
+\passo{5 (why 1\% is break-even)}{With $r=0$ the BS PDE gives $\Theta=-\frac12\sigma^2S^2\Gamma$, so the implied volatility is $\sigma=\sqrt{2\cdot7.3/(100^2\cdot0.04)}=0.19105$ and the
+expected one-day move is $\sigma S\sqrt{dt}=0.19105\cdot100/\sqrt{365}=1.00$: a 1\% move is exactly the move priced in. Bigger realised moves (realised vol $>$ implied) make the long-gamma book money.}
+\par\smallskip\noindent\textbf{Answer.} Buy 40 shares; P\&L \$0 for a 1\% move either way; \$30 for a 4\% up-move. Agrees with the book's answers.
+\refbib{DE ch.~3 (eq.~3.12) and ch.~5; rules/06 ``BS PDE in Greeks'' (gamma--theta P\&L).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{Hedging error from discrete rebalancing.}
+\fonte{Derman--Miller--Park, \textit{The Volatility Smile}, ch.~6, End-of-Chapter Problems 6-1, 6-2 and 6-3, printed p.~116 [PDF p.~132]; answers in the
+book's ``Answers to End-of-Chapter Problems'', from printed p.~444 [PDF p.~460].}
+
+6-1. The S\&P 500 (SPX) is currently trading at 2,000. Assume that implied and realized volatility are identical and equal to 20\%, that the SPX evolves according
+to geometric Brownian motion, and that interest rates and dividends are zero. For a three-month at-the-money European call option, use Equations 6.12 and 6.15 to
+calculate the standard deviation of the hedging error when rebalancing weekly, daily, or four times per day. Assume 21 business days per month. Express the standard
+deviation as a percentage of the current call price calculated using the BSM formula.
+
+6-2. Recalculate the hedging error in the previous problem using the approximation given in Equation 6.18.
+
+6-3. Derive Equation 6.17, which provides an approximation for the value of an at-the-money vanilla European call option based on the BSM formula. You can assume that
+both dividends and the riskless rate are zero. Hint: Use a first-order Taylor expansion of the cumulative normal distribution around zero.
+
+\begin{refmaterial}
+DE ch.~6, printed pp.~112--114 [PDF pp.~128--130]; $n=\frac{T-t}{dt}$ is the number of rebalancings and $\tau$ the time to expiry.
+\[
+\sigma_{HE}\approx\sqrt{\frac\pi4}\,\frac{\sigma}{\sqrt n}\,\frac{\partial C}{\partial\sigma}\tag{6.12}
+\]
+\[
+V=\frac{\partial C}{\partial\sigma}=\frac{S\sqrt\tau}{\sqrt{2\pi}}e^{-\frac12d_1^2}\tag{6.15}
+\]
+(``when the riskless rate is zero and there are no dividends, the BSM vega of a vanilla European call or put is'' (6.15)),
+\[
+C\approx\frac{S\sigma\sqrt\tau}{\sqrt{2\pi}}\tag{6.17}
+\]
+(``the price of an at-the-money call for small volatility''), and, ``using Equations 6.12 and 6.14'',
+\[
+\frac{\sigma_{HE}}{C}\approx\sqrt{\frac{\pi}{4n}}\approx\frac{0.89}{\sqrt n}\tag{6.18}
+\]
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $S=K=2000$, $\sigma=0.20$, $\tau=0.25$, $v=\sigma\sqrt\tau=0.10$, $d_{1,2}=\pm v/2=\pm0.05$; $n$: rebalancings over the life (63 business days).
+\end{notacao}
+\passo{1 (price and vega)}{$C=S[N(0.05)-N(-0.05)]=79.7552$ (the book's rounded $N$ values give 79.76); $\frac{\partial C}{\partial\sigma}=\frac{2000\cdot0.5}{\sqrt{2\pi}}e^{-0.00125}=398.444$.}
+\passo{2 (6-1)}{$\sigma_{HE}=\sqrt{\pi/4}\,(0.20)(398.444)/\sqrt n=70.622/\sqrt n$. Weekly $n=63/5=12.6$, daily $n=63$, four times a day $n=252$:
+\begin{equation}
+\sigma_{HE}=19.896,\ 8.898,\ 4.449\quad\Rightarrow\quad 24.95\%,\ 11.16\%,\ 5.58\%\ \text{of }C .
+\end{equation}}
+\passo{3 (6-2)}{(6.18): $\sqrt{\pi/(4n)}=24.97\%$, $11.17\%$, $5.58\%$, within 0.02 points of 6-1 (the difference is the $v^2$ terms ignored by (6.17)).}
+\passo{4 (6-3)}{With $r=q=0$, $S=K$: $C=S[N(v/2)-N(-v/2)]$. First-order Taylor $N(x)\approx\frac12+xN'(0)$, $N'(0)=1/\sqrt{2\pi}$, gives
+\begin{equation}
+C\approx S\Bigl[\tfrac12+\tfrac{v}{2\sqrt{2\pi}}-\tfrac12+\tfrac{v}{2\sqrt{2\pi}}\Bigr]=\frac{S\sigma\sqrt\tau}{\sqrt{2\pi}}\approx0.4\,S\sigma\sqrt\tau ,
+\end{equation}
+which is (6.17); here $79.7885$ against the exact $79.7552$ (the error is $O(v^3)$ since $N$ is odd about 0 up to the constant).}
+\passo{5 (why $n^{-1/2}$)}{Over one interval the hedged P\&L is $\frac12\Gamma S^2(\Delta S^2/S^2-\sigma^2\Delta t)=\frac12\Gamma S^2\sigma^2\Delta t(Z^2-1)$, mean 0 and variance
+$\frac12\Gamma^2S^4\sigma^4\Delta t^2$. Summing $n=\tau/\Delta t$ roughly independent terms gives variance $\propto n\Delta t^2\propto1/n$: the standard deviation halves
+only when the rebalancing frequency quadruples, as the three numbers show.}
+\par\smallskip\noindent\textbf{Answer.} $C=79.76$; hedging-error s.d.\ $19.90$, $8.90$, $4.45$ ($24.95\%$, $11.16\%$, $5.58\%$ of $C$); by (6.18) $24.97\%$, $11.17\%$, $5.58\%$; (6.17) follows from
+$N(x)\approx\frac12+x/\sqrt{2\pi}$. Agrees with the book's answers (19.90, 8.90, 4.45; 24.95\%, 11.16\%, 5.58\%).
+\refbib{DE ch.~6; rules/06 ``Discrete hedging''.}
+\end{sol}
+
+% =============================================================================
+\bloco{4}{Original exercise: higher-order Greeks}{Question 10}
+
+% ---------------------------------------------------------------- Q10
+\questao{Vanna, volga, speed and charm: derivation and numbers.}
+\origem{original exercise on higher-order Greeks (rules/06 ``Higher-order Greeks'', self-check question 4), built on the deck \texttt{Aula/class-06} and Hull
+\S19.4--19.8, printed pp.~424--438; none of the books on disk has an exercise on these Greeks.}
+
+Under BSM with continuous yield $q$ and time to expiry $T$, let
+\[C=Se^{-qT}N(d_1)-Ke^{-rT}N(d_2),\qquad d_{1,2}=\frac{\ln(S/K)+(r-q\pm\frac12\sigma^2)T}{\sigma\sqrt T}.\]
+\begin{enumerate}[label=(\alph*)]
+\item Prove $Se^{-qT}\varphi(d_1)=Ke^{-rT}\varphi(d_2)$, and $\partial d_1/\partial\sigma=-d_2/\sigma$, $\partial d_2/\partial\sigma=-d_1/\sigma$.
+\item Derive $\Delta=e^{-qT}N(d_1)$, $\Gamma$ and $\mathcal V=Se^{-qT}\varphi(d_1)\sqrt T$.
+\item Derive vanna $=\partial^2C/\partial S\partial\sigma=-e^{-qT}\varphi(d_1)d_2/\sigma$, volga $=\partial^2C/\partial\sigma^2=\mathcal V d_1d_2/\sigma$ and speed $=\partial\Gamma/\partial S=-\frac{\Gamma}{S}\bigl(\frac{d_1}{\sigma\sqrt T}+1\bigr)$.
+\item Derive charm $=\partial\Delta/\partial t=-\partial\Delta/\partial T=qe^{-qT}N(d_1)-e^{-qT}\varphi(d_1)\frac{2(r-q)T-d_2\sigma\sqrt T}{2T\sigma\sqrt T}$.
+\item Evaluate price, $\Delta,\Gamma,\mathcal V$, vanna, volga, speed and charm for $S=100$, $K=110$, $r=0.03$, $q=0.01$, $\sigma=0.20$, $T=1$. Use vanna to predict the change
+in delta for $+1$ vol point, and vega plus volga to predict the price change for $\sigma:0.20\to0.21$; compare with the exact repricing.
+\item Interpret the signs: when is volga positive, and what does a positive vanna mean for a delta hedger when spot and volatility move together?
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $u=\sigma\sqrt T$; $\varphi$: standard normal density, $\varphi'(x)=-x\varphi(x)$; $\mathcal V$: vega per unit of $\sigma$; charm per year of calendar time.
+\end{notacao}
+\passo{1 (identities)}{$d_1^2-d_2^2=(d_1-d_2)(d_1+d_2)=u\cdot\frac{2\ln(S/K)+2(r-q)T}{u}$, so $\frac{\varphi(d_2)}{\varphi(d_1)}=e^{\ln(S/K)+(r-q)T}=\frac{Se^{-qT}}{Ke^{-rT}}$. Writing
+$d_1=\frac{\ln(S/K)+(r-q)T}{u}+\frac u2$: $\partial_\sigma d_1=-\frac{\ln(S/K)+(r-q)T}{\sigma u}+\frac{\sqrt T}{2}=-\frac{d_1-u/2}{\sigma}+\frac{u}{2\sigma}=-\frac{d_1-u}{\sigma}=-\frac{d_2}{\sigma}$; and
+$\partial_\sigma d_2=\partial_\sigma d_1-\sqrt T=-\frac{d_2+u}{\sigma}=-\frac{d_1}{\sigma}$.}
+\passo{2 (first order)}{$\partial_SC=e^{-qT}N(d_1)+[Se^{-qT}\varphi(d_1)-Ke^{-rT}\varphi(d_2)]\partial_Sd_1=e^{-qT}N(d_1)$, the bracket being 0 by (a) and $\partial_Sd_1=\partial_Sd_2$. Then
+$\Gamma=e^{-qT}\varphi(d_1)\partial_Sd_1=\frac{e^{-qT}\varphi(d_1)}{Su}$. For vega the $N$-terms have no explicit $\sigma$:
+$\mathcal V=Se^{-qT}\varphi(d_1)\partial_\sigma d_1-Ke^{-rT}\varphi(d_2)\partial_\sigma d_2=Se^{-qT}\varphi(d_1)\partial_\sigma(d_1-d_2)=Se^{-qT}\varphi(d_1)\sqrt T$.}
+\passo{3 (vanna, volga, speed)}{
+\begin{align}
+\text{vanna}&=\partial_\sigma\Delta=e^{-qT}\varphi(d_1)\partial_\sigma d_1=-e^{-qT}\varphi(d_1)\frac{d_2}{\sigma},\\
+\text{volga}&=\partial_\sigma\mathcal V=Se^{-qT}\sqrt T\varphi'(d_1)\partial_\sigma d_1=Se^{-qT}\sqrt T\varphi(d_1)(-d_1)\Bigl(-\frac{d_2}{\sigma}\Bigr)=\mathcal V\frac{d_1d_2}{\sigma},\\
+\text{speed}&=\partial_S\frac{e^{-qT}\varphi(d_1)}{Su}=-\frac{\Gamma}{S}+\frac{e^{-qT}\varphi'(d_1)}{Su}\cdot\frac{1}{Su}=-\frac{\Gamma}{S}\Bigl(1+\frac{d_1}{u}\Bigr).
+\end{align}
+These are the same for a put (by Question 4 the put differs by a term linear in $S$ and free of $\sigma$).}
+\passo{4 (charm)}{$\partial_T\Delta=-qe^{-qT}N(d_1)+e^{-qT}\varphi(d_1)\partial_Td_1$. From $d_1=\frac{\ln(S/K)}{\sigma\sqrt T}+\frac{(r-q+\sigma^2/2)\sqrt T}{\sigma}$,
+\begin{equation}
+\partial_Td_1=-\frac{\ln(S/K)}{2\sigma T^{3/2}}+\frac{r-q+\sigma^2/2}{2\sigma\sqrt T}=-\frac{d_1}{2T}+\frac{r-q+\sigma^2/2}{\sigma\sqrt T}=\frac{r-q}{\sigma\sqrt T}-\frac{d_2}{2T}=\frac{2(r-q)T-d_2u}{2Tu},
+\end{equation}
+using $\ln(S/K)=d_1u-(r-q+\sigma^2/2)T$ and $d_1=d_2+u$. Hence charm $=-\partial_T\Delta=qe^{-qT}N(d_1)-e^{-qT}\varphi(d_1)\frac{2(r-q)T-d_2u}{2Tu}$.}
+\passo{5 (numbers)}{$d_1=-0.276551$, $d_2=-0.476551$:
+\begin{center}\small
+\begin{tabular}{cccc}
+\toprule
+$C$ & $\Delta$ & $\Gamma$ & $\mathcal V$\\
+4.894675 & 0.387171 & 0.019008 & 38.015404\\
+\midrule
+vanna & volga & speed & charm (per year)\\
+0.905814 & 25.050361 & $7.275\times10^{-5}$ & $-0.124725$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Charm per calendar day $=-0.124725/365=-3.417\times10^{-4}$. Each Greek matches a central finite difference of the price (check script) to $10^{-6}$ or better.
+$+1$ vol point: $\Delta$ rises by $\approx0.905814\times0.01=0.00906$. Price: $\mathcal V(0.01)+\frac12\text{volga}(0.01)^2=0.380154+0.001253=0.381407$ against the exact repricing
+$C(0.21)-C(0.20)=0.381343$; vega alone misses by $0.00119$, vega plus volga by $6\times10^{-5}$.}
+\passo{6 (signs)}{Volga $>0$ iff $d_1d_2>0$, i.e.\ both $d$'s of the same sign: away from the money (here OTM: both negative). Long OTM wings are long volatility-of-volatility,
+which is what the smile prices (Unit 11). Vanna $>0$ here ($d_2<0$): if spot and vol rise together the call's delta rises by more than gamma alone predicts, so a
+delta hedger short this call must buy more. Speed $>0$ ($d_1/u<-1$): below the gamma peak, gamma increases with $S$. Charm $<0$: with spot unchanged this OTM
+call loses delta as time passes, so the hedge must be reduced each day.}
+\par\smallskip\noindent\textbf{Answer.} vanna $=-e^{-qT}\varphi(d_1)d_2/\sigma$, volga $=\mathcal Vd_1d_2/\sigma$, speed $=-\frac{\Gamma}{S}(1+\frac{d_1}{\sigma\sqrt T})$, charm as in (d); numbers in the table.
+\refbib{rules/06 ``Higher-order Greeks'' (formulas checked there against FD); deck \texttt{Aula/class-06}; Hull \S19.4--19.8.}
+\end{sol}
+
+\end{document}

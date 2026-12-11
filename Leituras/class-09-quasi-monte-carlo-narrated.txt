@@ -1,0 +1,555 @@
+Class 09. Quasi-Monte Carlo. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 09 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: Monte Carlo seen as integration on the unit cube; star discrepancy; the Koksma–Hlawka inequality, with its proof in one dimension and the reasons it is not an error bar; van der Corput and Halton points; Sobol points built from primitive polynomials, direction numbers and the Gray code; lattice rules; randomised quasi-Monte Carlo, with random shifts, digital shifts and Owen scrambling; honest error bars from independent replicates; the finance setting, where uniforms become Brownian paths through the incremental, Brownian-bridge and principal-component constructions; effective dimension; the worked Asian-option example; the pitfalls and the self-check questions.
+
+The script has twenty-six parts. Parts one to nineteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts twenty to twenty-six are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "Quasi-Monte Carlo" is shortened to QMC once it has been said, and "randomised quasi-Monte Carlo" to RQMC. "MC" is plain Monte Carlo. "d" is the dimension, the number of uniforms one path consumes. "N" is the number of points. "x sub i" is the i-th point of a deterministic point set. "D star sub N" is the star discrepancy of N points. "V sub H K" is the variation of a function in the sense of Hardy and Krause. "Phi inverse" is the inverse of the standard normal distribution function, the map that turns a uniform into a standard normal. "phi sub b of n", with a lower-case phi, is the radical inverse of the integer n in base b; the two phis are different objects, and each time one is used you will hear which. "XOR" is the bitwise exclusive or. After each formula you will hear what it means.
+
+A warning about letters, because this class reuses several. The letter u is a uniform point in the cube for most of the class, but in the deck's Brownian-bridge formula u is also a later time. The letter s is a time in the bridge formula, the dimension in the phrase "t, m, s net", the degree of a primitive polynomial, a candidate effective dimension, and, with a subscript R, the standard deviation across replicates. The letter v is a direction number in the Sobol construction, a subset of coordinates in the deck's ANOVA decomposition, and the conditional variance in the bridge. Each time the letter appears you will hear which meaning is in force.
+
+Four scope notes from the source. First, the Koksma–Hlawka inequality is proved here only in one dimension; the d-dimensional version rests on the Hlawka–Zaremba identity, which is named, not proved. Second, Owen's 1997 variance rates for scrambled nets are stated, not proved, and the rules file calls them asymptotic and dimension-dependent. Third, Lemieux's book "Monte Carlo and Quasi-Monte Carlo Sampling" is not on disk; Owen's draft QMC chapters are listed as an optional free alternative, also not on disk. Fourth, the on-disk PDF titled "quasi-monte carlo" turned out to be an econometric application, not a QMC text; the deck says it is not used and the rules file says it has been removed. The deck's figures, a scatter of random against Halton points and a picture of the bridge construction, are described in words.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous class, class 08: algorithmic and adjoint differentiation, built on top of the class 07 Monte Carlo engine.
+
+This class: replace pseudo-random points by low-discrepancy points, then randomise them so that honest error bars survive.
+
+Next class, class 10: change of numeraire, foreign exchange and quantos, which is a return to pricing theory.
+
+What it builds on: the class 03 path builders, the incremental construction, the Brownian bridge and principal-component analysis. In class 03 they were three ways to draw the same path. Here they become variance-concentration devices.
+
+The model course: Martin Haugh's Columbia IEOR E4703, "Monte-Carlo Simulation", Spring 2017, block eight, "other topics", which covers QMC and low-discrepancy sequences. For the finance angle, the Oxford QMC lectures by Mike Giles, lecture 13, with Christoph Reisinger's companion material named in the rules file.
+
+Five learning goals from the deck. One: define star discrepancy, and state and prove, in one dimension, the Koksma–Hlawka inequality. Two: construct van der Corput, Halton and Sobol points by hand, using the radical inverse, direction numbers and the Gray code. Three: explain random shifts and Owen scrambling, and build an RQMC confidence interval from independent replicates. Four: map a path-dependent payoff to the unit cube and choose the incremental, Brownian-bridge or principal-component construction. Five: define truncation and superposition effective dimension and estimate them from ANOVA variance shares.
+
+The rules file states its goals with different emphasis. It adds three things. First, explain why Koksma–Hlawka is an error bound and not an error estimate. Second, know the failure modes of Halton and Sobol, not only how to build them. Third, decide when QMC beats MC for a given payoff and dimension from a fitted slope of the root-mean-square error, not from a belief.
+
+Checklist for part one. You should be able to say what class 03 contributed, what this class adds to the class 07 engine, and why the decision between QMC and MC is made from a fitted slope.
+
+Part two. Motivation: Monte Carlo as integration on the unit cube.
+
+The claim first. Every Monte Carlo price is an integral over the unit cube, so the question of Monte Carlo accuracy is a question of how well a set of points fills the cube.
+
+Write it out. Any Monte Carlo price I equals the expectation of f of U, where U is uniform on the cube, which is the integral over the half-open unit cube in d dimensions of f of u, d u. Here d is the number of uniforms one path consumes: the number of time steps times the number of factors.
+
+The rules file says the same thing from the other side. After the inverse distribution map, u goes to Phi inverse of u, and after a path construction, every finance Monte Carlo estimator takes this form.
+
+Plain Monte Carlo. The estimator I hat sub N equals one over N times the sum, for i from 1 to N, of f of U sub i, with independent uniform U sub i. Its error is about sigma sub f divided by the square root of N, where sigma sub f is the standard deviation of f of U. That error does not depend on d, which is the good news, but it falls only like one over the square root of N, which is slow.
+
+QMC. Replace the random U sub i by deterministic points x sub 1 up to x sub N chosen to fill the cube evenly. The rules file calls the set P sub N, the set of points x sub 1 to x sub N, and the estimator is the same average, one over N times the sum of f of x sub i.
+
+The rate. The best-known sequences reach an error of order log N to the power d, divided by N, for integrands of bounded variation. For moderate d and the integrands of finance, which are effectively low-dimensional, the observed rate is often close to one over N.
+
+The key idea of the frame. QMC does not make the integrand smoother; it makes the points more uniform. Its success therefore depends on how the payoff is mapped onto the cube.
+
+Checklist for part two. You should be able to write a Monte Carlo price as an integral over the cube, say what d counts, compare the plain Monte Carlo rate with the QMC rate, and explain why the mapping onto the cube matters.
+
+Part three. A picture: random points against Halton points, with N equal to 64.
+
+The deck draws two unit squares side by side, each with 64 points.
+
+The left square holds pseudo-random points. The eye sees clusters and holes: some regions are crowded, others are empty.
+
+The right square holds the first 64 Halton points in bases 2 and 3. They spread evenly, with no large holes and no clumps. On this square the deck draws a dashed box anchored at the origin, running from zero to 0.6 horizontally and from zero to 0.45 vertically, labelled "box from zero to u".
+
+The caption: the discrepancy compares the fraction of points in every anchored box from zero to u with the volume of that box. A well-spread set has, in every such box, a fraction of points close to the box's area.
+
+Checklist for part three. You should be able to describe what distinguishes the two pictures and what an anchored box is.
+
+Part four. Discrepancy.
+
+The definition, star discrepancy. Take points P sub N, the set x sub 1 to x sub N inside the unit cube, and a corner point u in the closed unit cube. Let A of u and P sub N be the number of indices i such that x sub i lies in the box from zero to u, the box anchored at the origin with opposite corner u. Then D star sub N of P sub N equals the supremum, over all u in the cube, of the absolute value of A of u and P sub N divided by N, minus the product over j from 1 to d of u sub j.
+
+In words: for every box anchored at the origin, compare the fraction of points inside it with its volume, the product of its side lengths, and take the worst case. The rules file writes the same thing with the corner called a, and the box as the product over j of the intervals from zero to a sub j.
+
+The extreme discrepancy, D sub N without the star, takes the supremum over all boxes from a to b, not only anchored ones. The two are related: D star sub N is at most D sub N, and D sub N is at most two to the power d times D star sub N.
+
+Low discrepancy. A sequence is low-discrepancy if D star sub N is of order log N to the power d, divided by N. Halton, Sobol, Faure and Niederreiter sequences all qualify.
+
+Roth's lower bound. For d at least 2, every set of N points has D star sub N at least c sub d times log N to the power d minus one over two, all divided by N, where c sub d is a constant depending on the dimension. So one over N, up to logarithmic factors, is the best possible.
+
+Independent uniforms. For i.i.d. uniform points D star sub N is of order the square root of log log N divided by N. That comes from the law of the iterated logarithm, and the rules file adds that it holds almost surely. Compare: random points have discrepancy near one over the square root of N; low-discrepancy points near one over N.
+
+Checklist for part four. You should be able to define the star discrepancy, relate it to the extreme discrepancy, state what makes a sequence low-discrepancy, state Roth's lower bound, and give the rate for random points.
+
+Part five. The Koksma–Hlawka inequality.
+
+The theorem. If f has bounded variation V sub H K of f in the sense of Hardy and Krause, then for any points x sub 1 to x sub N in the cube, the absolute value of one over N times the sum of f of x sub i, minus the integral over the cube of f of u, d u, is at most V sub H K of f times D star sub N of the points.
+
+In words: the integration error is at most the variation of the integrand times the discrepancy of the points.
+
+Three readings from the deck. First, the bound separates the integrand, through V sub H K, from the point set, through D star sub N. Second, V sub H K sums the Vitali variations of f restricted to every face of the cube anchored at the corner one; in one dimension it is the total variation, the integral from zero to one of the absolute value of f prime of u, d u. Third, with a low-discrepancy sequence, the error is of order V sub H K of f times log N to the power d, divided by N.
+
+The rules file draws three consequences. One: the error is of order log N to the power d over N for smooth enough f. Two: the bound is useless for indicators of sets not aligned with the axes, such as digitals and barriers, where V sub H K is infinite. Three: neither factor is computable in practice, so error bars must come from randomisation.
+
+Checklist for part five. You should be able to state the inequality, say what each factor measures, give the one-dimensional variation, and list the three consequences.
+
+Part six. Proof in one dimension, step by step.
+
+The claim to prove: in one dimension, the error of the point average is at most the star discrepancy times the total variation.
+
+Set-up. Let f be continuously differentiable on the interval from zero to one. Define the local discrepancy Delta of u as one over N times the sum over i of the indicator that x sub i is less than u, minus u. In words: the fraction of points to the left of u, minus the length of the interval to the left of u.
+
+Step one, one point at a time. The integral from zero to one of f prime of u times the indicator that x sub i is less than u, d u, equals f of 1 minus f of x sub i. The indicator switches on at x sub i, so this is the integral of f prime from x sub i to 1.
+
+Step two, integration by parts. The integral from zero to one of f prime of u times u, d u, equals f of 1 minus the integral from zero to one of f of u, d u.
+
+Step three, average step one over i and subtract step two. The integral from zero to one of f prime of u times Delta of u, d u, equals the quantity f of 1 minus one over N times the sum of f of x sub i, minus the quantity f of 1 minus the integral of f. The two f of 1 terms cancel, leaving the integral of f minus one over N times the sum over i of f of x sub i. So the integration error is exactly the integral of f prime against the local discrepancy.
+
+Step four, bound the integral. Take absolute values. The absolute value of one over N times the sum of f of x sub i, minus the integral of f, is at most the supremum over u of the absolute value of Delta of u, times the integral from zero to one of the absolute value of f prime of u, d u. The first factor is D star sub N, the second is the variation V of f. That ends the proof.
+
+In d dimensions, the same idea uses the Hlawka–Zaremba identity, summing over all faces of the cube. The deck names it and does not prove it.
+
+Checklist for part six. You should be able to define the local discrepancy and reproduce the four steps, including the cancellation of f of 1 in step three.
+
+Part seven. Why Koksma–Hlawka is not an error bar.
+
+Three reasons from the deck.
+
+First, financial payoffs have infinite Hardy–Krause variation. A call payoff, x minus K, positive part, has a kink, and after the path construction that kink is not aligned with the axes. Indicators, as in digitals and barriers, are worse. And the map from u to Phi inverse of u is itself unbounded at zero and at one.
+
+Second, even when V sub H K is finite, it and D star sub N are practically impossible to compute in high dimension, and the bound is very loose.
+
+Third, the bound is a worst case. It says nothing about the distribution of the error.
+
+The deck's pitfall box. Never report a QMC price with a "Koksma–Hlawka error", nor with the standard deviation of the values f of x sub i. The points are not independent, so s over the square root of N, here s being the sample standard deviation of the f of x sub i, is meaningless. Use randomised QMC, which comes later in this class.
+
+Checklist for part seven. You should be able to give the three reasons and say why the sample standard deviation of one QMC run is not a standard error.
+
+Part eight. Van der Corput and Halton.
+
+The radical inverse in base b. Write the integer n as the sum over k from zero of a sub k of n times b to the power k, with digits a sub k between zero and b minus one. Then phi sub b of n, lower-case phi, the radical inverse, equals the sum over k from zero of a sub k of n times b to the power minus k minus one. In words: write n in base b and reflect its digits about the radix point.
+
+The deck's example in base 2. n equals 6, which is one, one, zero in binary. Reflect: zero point zero, one, one in binary, which is one quarter plus one eighth, three eighths. So phi sub 2 of 6 equals 3 over 8.
+
+The van der Corput sequence. x sub n equals phi sub b of n. Every block of b to the power m consecutive points hits each interval from j times b to the minus m, to j plus one times b to the minus m, exactly once. The rules file's self-check makes this concrete: phi sub 2 of the integers zero to seven is a permutation of zero, one eighth, two eighths, and so on up to seven eighths.
+
+Halton in d dimensions. x sub n equals the vector phi sub p 1 of n, phi sub p 2 of n, and so on up to phi sub p d of n, where p 1 to p d are the first d primes. The deck's picture used bases 2 and 3.
+
+The problem. For large primes, for example the 30th prime, 113, and the 31st, 127, the first points of the two coordinates move almost in lockstep. The pairwise projections, the plots of coordinate j against coordinate j plus one, show strong lines until N is very large. The rules file says the points lie on a few lines in that plane for small N, and points to Jäckel's section on pairwise projections, which shows them.
+
+The remedies: skip or leap through the sequence, permute the digits, which is scrambled Halton, or use Sobol instead.
+
+Checklist for part eight. You should be able to compute a radical inverse by hand, state the stratification property of van der Corput, build a Halton point, and explain the failure in high dimension and its remedies.
+
+Part nine. Sobol points: a digital sequence in base 2.
+
+The construction in six steps from the deck.
+
+Step one. For coordinate j, pick a primitive polynomial over the field with two elements: x to the power s, plus a sub 1 x to the power s minus one, plus and so on, plus a sub s minus one times x, plus one. Here s is the degree of the polynomial.
+
+Step two. Choose odd initial integers m sub 1 up to m sub s, with m sub k less than two to the power k. The Joe–Kuo tables give good choices.
+
+Step three, the recurrence, using bitwise XOR. m sub k equals two a sub 1 m sub k minus one, XOR two squared a sub 2 m sub k minus two, XOR and so on, XOR two to the power s minus one times a sub s minus one times m sub k minus s plus one, XOR two to the power s times m sub k minus s, XOR m sub k minus s. In words: each new integer is built from the previous s integers, shifted by powers of two and switched on or off by the polynomial's coefficients, with the last one entering twice, once shifted by s and once unshifted.
+
+Step four, the direction numbers. v sub k equals m sub k divided by two to the power k, stored in practice as the integer m sub k times two to the power 32 minus k. Here v is a direction number, not a subset.
+
+Step five, the point. Write n in binary, with bits b sub 0, b sub 1, b sub 2 and so on from the right. Then x sub n equals b sub 0 v sub 1, XOR b sub 1 v sub 2, XOR b sub 2 v sub 3, and so on. In words: each bit of n that is switched on selects one direction number, and the selected direction numbers are XORed together.
+
+Step six, Gray-code order, due to Antonov and Saleev. x sub n plus one equals x sub n XOR v sub c of n, where c of n is the position of the rightmost zero bit of n. That is one XOR per coordinate per point. The rules file writes the Gray code itself: g of n equals n XOR n shifted right by one bit. Consecutive Gray codes differ in exactly one bit, which is why only one direction number changes from one point to the next. The rules file calls c of n the index of the lowest zero bit of n; it is the same thing.
+
+The net property. A t, m, s net, where s here is the dimension, is a set of two to the power m points in which every elementary box of volume two to the power t minus m holds exactly two to the power t of the points. The first two to the power m Sobol points form such a net. So use N equal to two to the power m: the balance properties hold only at powers of two.
+
+The rules file's advice on direction numbers: use the Joe–Kuo ones, which are the ones scipy's Sobol generator ships.
+
+Checklist for part nine. You should be able to name the ingredients, a primitive polynomial and odd initial integers, run the recurrence, form a point from the bits of n, explain the Gray-code update and why it costs one XOR, and state the net property and why N must be a power of two.
+
+Part ten. Sobol in C plus plus: one coordinate, in Gray-code order.
+
+The deck shows a short C plus plus routine. It is not read; here is its order of operations.
+
+First function, the direction numbers. Input: the integers m sub 1 to m sub L for one coordinate, the initial values plus the recurrence values from the Joe–Kuo tables. For each k from 1 to L, shift m sub k left by 32 minus k bits. That stores v sub k, which is m sub k over two to the power k, as a 32-bit integer.
+
+Second function, the points. Start with the integer x equal to zero. For n from zero to N minus one: first output x times two to the power minus 32, which is a number in the unit interval; then find c, the position of the rightmost zero bit of n, by counting how many times n can be shifted right while its lowest bit is one, starting the count at one; then XOR x with v sub c.
+
+Note what comes out first: x sub 0 equals zero. The deck's lab test: these points must equal scipy's unscrambled Sobol points bit for bit.
+
+The trap: the first point is exactly zero, and Phi inverse of zero is minus infinity. The rules file's version, described later in the implementation part, avoids it by returning the point after zero on the first call.
+
+Checklist for part ten. You should be able to describe how direction numbers are stored as integers, how the rightmost zero bit is found, and what the first output is.
+
+Part eleven. Lattice rules, in brief.
+
+The rank-1 lattice. x sub i equals the fractional part of i times z divided by N, for i from zero to N minus one, with a generating vector z whose entries lie between 1 and N minus one. The fractional part drops the integer part, so each point folds back into the cube.
+
+Properties. A lattice rule is exact for trigonometric polynomials whose frequencies avoid the dual lattice, and very good for smooth periodic integrands. Good generating vectors are found by component-by-component search, abbreviated CBC.
+
+The catch. Finance integrands are not periodic. Either periodise, for example with the baker's transform, which sends u to one minus the absolute value of two u minus one, or accept a slower rate.
+
+Randomise with a random shift: x sub i goes to the fractional part of x sub i plus Delta, with Delta uniform on the cube.
+
+The key idea. Lattices are fixed-N point sets; Sobol is an extensible sequence. For adaptive N in a pricing library, prefer Sobol.
+
+Checklist for part eleven. You should be able to write a rank-1 lattice point, say what it integrates well and why finance integrands need a periodising transform, and why a library prefers Sobol.
+
+Part twelve. Randomised QMC: shifts and Owen scrambling.
+
+The goal. Random points x tilde sub i such that, first, each x tilde sub i is uniform on the cube, and second, the set keeps its low discrepancy. The rules file puts it as making each point marginally uniform while keeping the low discrepancy.
+
+The random shift, due to Cranley and Patterson. x tilde sub i equals the fractional part of x sub i plus Delta, with one uniform Delta for the whole set. It is simple, and it destroys the net property.
+
+The digital shift. x tilde sub i equals x sub i XOR Delta, bit by bit. It keeps the net property.
+
+Owen scrambling, also called nested uniform scrambling. In each coordinate, the k-th digit is permuted by a random permutation that depends on the first k minus one digits: a tilde sub k equals pi sub a 1 a 2 up to a k minus one, applied to a sub k. In words: the permutation used on a digit is chosen according to the digits before it, so the scrambling is nested on the leading digits. Each point becomes uniform on the cube, and a t, m, s net stays a t, m, s net.
+
+Owen's 1997 result, stated, not proved. For any square-integrable f, the variance of the scrambled estimator is little o of one over N, which means it falls faster than plain Monte Carlo. For smooth f the variance is of order N to the power minus 3 times log N to the power d minus one, so the root-mean-square error is near N to the power minus three halves. The rules file adds that this rate is asymptotic and dimension-dependent.
+
+In practice. Linear matrix scrambling plus a digital shift, which is what scipy does, is a cheaper approximation to full Owen scrambling.
+
+Checklist for part twelve. You should be able to state the two goals of randomisation, describe the random shift, the digital shift and Owen scrambling, say which keep the net property, and state Owen's variance rates.
+
+Part thirteen. RQMC error bars: the derivation.
+
+The claim. Independent randomisations of one point set give independent, unbiased estimates, and the ordinary t interval applies to them.
+
+Step one. Draw R independent randomisations of the same N-point set. Replicate r gives I hat superscript r equals one over N times the sum, for i from 1 to N, of f of x tilde sub i superscript r.
+
+Step two, unbiasedness. The expectation of I hat superscript r equals one over N times the sum over i of the expectation of f of x tilde sub i superscript r, which equals I, because every randomised point is uniform on the cube. Each point on its own is a perfect Monte Carlo draw; only their joint behaviour is not independent.
+
+Step three, the standard error. The R replicates are independent and identically distributed. So the grand mean I bar equals one over R times the sum of the replicates, and its estimated standard error equals s sub R over the square root of R. Here s sub R squared equals one over R minus one, times the sum over r of the squared deviations, I hat superscript r minus I bar, squared. The rules file writes the same thing with plain s squared.
+
+Step four, the interval. I bar, plus or minus t sub R minus one, 0.975, times s sub R over the square root of R. That t is the 97.5 per cent quantile of Student's t with R minus one degrees of freedom. The lab uses R equal to 32; R between 10 and 50 is common.
+
+The rules file's warning. The replicates are independent and unbiased, so the central limit theorem and the t interval are valid. The points within one replicate are not independent and must never be used for a variance.
+
+Step five, the variance-reduction factor at equal cost, with n equal to N times R points in total. VRF equals sigma hat sub f squared over N R, divided by s sub R squared over R, which simplifies to sigma hat sub f squared divided by N times s sub R squared. In words: the plain Monte Carlo variance at the same budget, divided by the RQMC variance of the grand mean.
+
+The trade-off. A larger N per replicate exploits the QMC rate; a larger R gives a more reliable variance estimate.
+
+Checklist for part thirteen. You should be able to prove unbiasedness of one replicate, write the grand mean, the standard error and the t interval, explain why within-replicate points never give a variance, and compute a variance-reduction factor at equal cost.
+
+Part fourteen. The finance setting: from uniforms to Brownian paths.
+
+Monitoring dates t sub 1 less than and so on up to t sub d. The target vector W, the Brownian values at those dates, is normal with mean zero and covariance C, whose entry i j equals the minimum of t sub i and t sub j.
+
+The chain. A uniform point u in the cube becomes Z sub j equals Phi inverse of u sub j, coordinate by coordinate, and then W equals A times Z, for any matrix A with A times A transposed equal to C.
+
+Every factorisation A gives the same distribution of the path, so plain Monte Carlo does not care which is used. But each gives a different integrand, the map from u to f of A times Phi inverse of u.
+
+QMC coordinates are not equally good: the first few are the most uniform. So put the most important randomness in the first coordinates.
+
+The deck's table, walked by row, naming the matrix A and what the first coordinate drives. Row one, the incremental construction: A is the Cholesky factor, lower triangular; the first coordinate drives only W at t sub 1. Row two, the Brownian bridge: A follows the bridge order; the first coordinate drives W of T, the terminal value. Row three, principal-component analysis, PCA: A equals V times Lambda to the power one half; the first coordinate drives the largest eigen-mode.
+
+The rules file's statement of the three. The incremental, or Cholesky, construction: W at t sub k equals W at t sub k minus one plus the square root of delta t times Z sub k, which spreads the variance evenly over the coordinates. The Brownian bridge, given in the next part. And PCA, A equals V times Lambda to the power one half from the eigen-decomposition C equals V Lambda V transposed, which maximises the variance captured by the first k coordinates. Its cost is of order d squared per path, against order d for the bridge.
+
+The rules file's conclusion. All three give the same law of the path, so Monte Carlo prices are identical in distribution. With QMC they differ, because the low-dimensional coordinates are the well-distributed ones.
+
+Checklist for part fourteen. You should be able to write the covariance of the Brownian vector, trace a uniform point to a path, explain why the factorisation is irrelevant for Monte Carlo but decisive for QMC, and say what the first coordinate drives under each construction.
+
+Part fifteen. The Brownian bridge construction.
+
+The conditional law. In the deck's notation, given W of s and W of u, for times s less than t less than u, W of t is normal with mean mu sub t and variance v sub t. Here u is a later time, not a uniform, and v sub t is a variance, not a direction number.
+
+The mean: mu sub t equals the quantity u minus t times W of s, plus t minus s times W of u, all divided by u minus s. In words: linear interpolation between the two known values, weighted by how close t is to each end.
+
+The variance: v sub t equals t minus s times u minus t, divided by u minus s. In words: zero at either end, largest in the middle.
+
+The rules file writes the same law with different letters: W of s, given W at t sub 1 and W at t sub 2, is normal with mean the quantity t sub 2 minus s times W at t sub 1, plus s minus t sub 1 times W at t sub 2, all over t sub 2 minus t sub 1, and variance s minus t sub 1 times t sub 2 minus s, over t sub 2 minus t sub 1. There s is the intermediate time.
+
+The algorithm for d equal to two to the power k dates. Step one: W of T equals the square root of T times Z sub 1. Step two: W of T over 2 from the bridge between zero and T, using Z sub 2. Step three: W of T over 4 and W of three T over 4, using Z sub 3 and Z sub 4. And so on, halving the gaps each round. Coarse features first, fine detail last.
+
+The deck's picture. A time axis from zero to T with eight ticks. The first point placed is at T, drawn with Z sub 1, joined to the origin by a dashed straight line. The second is at the midpoint, from Z sub 2, so the path becomes two segments. The third and fourth are at the quarter and three-quarter points, from Z sub 3 and Z sub 4, so the path has four segments. The remaining four points, Z sub 5 to Z sub 8, are drawn in grey at the odd ticks: the finest detail, filled in last.
+
+Checklist for part fifteen. You should be able to state the conditional mean and variance of the bridge, in either notation, and run the bisection order for eight dates.
+
+Part sixteen. The PCA construction, and how much variance the first factor carries.
+
+The construction. Take the eigen-decomposition C equals V Lambda V transposed, with eigenvalues lambda sub 1 at least lambda sub 2, and so on down to lambda sub d. Take A equals V times Lambda to the power one half, so that Z sub 1 loads on the top mode.
+
+Explicit eigenvalues. For equally spaced dates, t sub i equals i times delta t, the eigenvalues are lambda sub k equals delta t divided by four times the sine squared of the quantity two k minus one, times pi, over two times two d plus one, for k from 1 to d.
+
+Check with d equal to 1. Then the angle is pi over 6, the sine is one half, its square is one quarter, four times that is one, so lambda sub 1 equals delta t. That is right: with one date the variance is delta t.
+
+The continuous limit, as d tends to infinity. There lambda sub k equals T squared divided by the quantity k minus one half, squared, times pi squared. The sum of all eigenvalues is the trace of the covariance, the integral from zero to T of t, d t, which is T squared over 2. The first eigenvalue, with k equal to 1, is T squared over one quarter pi squared, which is four T squared over pi squared.
+
+So the share of the first factor is four T squared over pi squared, divided by T squared over two, which is 8 over pi squared, about 0.81.
+
+In words: one factor carries about 81 per cent of the total path variance. With d equal to 64, the first three carry about 93 per cent.
+
+Cost. A times Z is of order d squared per path, while the bridge is of order d. An FFT-type trick exists for Brownian PCA.
+
+Checklist for part sixteen. You should be able to build A from the eigen-decomposition, state the eigenvalue formula, check it at d equal to 1, derive the 8 over pi squared share in the continuous limit, and compare the cost with the bridge.
+
+Part seventeen. Effective dimension, through the ANOVA decomposition.
+
+The ANOVA decomposition. f of u equals the sum, over all subsets of the coordinates one to d, of a component f sub v of u sub v, where v is a subset of coordinates and u sub v keeps only those coordinates. The components are orthogonal, so the variance splits: sigma squared equals the sum over non-empty subsets of sigma sub v squared. The rules file writes the subsets with the letter u instead of v, and sums over all subsets.
+
+Truncation dimension, d sub T. The smallest s such that the sum of sigma sub v squared over subsets contained in the first s coordinates is at least p times sigma squared, for example with p equal to 0.99. In words: how many leading coordinates carry almost all the variance.
+
+Superposition dimension, d sub S. The smallest s such that the sum of sigma sub v squared over non-empty subsets of size at most s is at least p times sigma squared. In words: the order of interaction that carries almost all the variance.
+
+The point. QMC works well when d sub T or d sub S is small, even if the nominal d is 256.
+
+The rules file's addition. The bridge and PCA lower d sub T, which is why they help QMC; they do nothing for the plain Monte Carlo variance.
+
+The estimator, Sobol's pick-freeze method. Take two independent uniform points u and z, and form w by keeping the first s coordinates of u and the remaining coordinates of z. Then underline tau squared for the first s coordinates, which is the variance of the conditional expectation of f given the first s coordinates of u, equals the expectation of f of u times f of w, minus I squared. In words: two evaluations that share only the first s coordinates have a covariance equal to the variance explained by those coordinates.
+
+What to report: the share, underline tau squared for coordinates 1 to s, divided by sigma squared, for s equal to 1, 2, 4, 8 and so on, under each path construction.
+
+Checklist for part seventeen. You should be able to write the ANOVA decomposition, define truncation and superposition dimension, explain the pick-freeze estimator, and say which dimension the bridge and PCA lower.
+
+Part eighteen. Worked example: an arithmetic Asian call with scrambled Sobol and the bridge.
+
+The parameters from the deck. Spot S sub 0 equal to 100, strike K equal to 100, rate r equal to 0.03, volatility sigma equal to 0.2, maturity T equal to 1, and d equal to 64 monitoring dates, which is two to the power 6, so delta t equals T over 64.
+
+The bridge routine, described. Input: a matrix of normals with one row per point and d columns. Create a matrix for W with d plus one columns, column zero for time zero. Set the last column, W of T, to the square root of T times the first normal. Then set the gap h to d, and while h is greater than one, walk through the blocks of length h: for each block from "left" to "right", fill the midpoint with the average of the two ends, plus the square root of h times delta t over 4 times the next unused normal. Then halve h. Return all columns except the time-zero one.
+
+Why h times delta t over 4. The bridge spans a gap of h times delta t, and the midpoint sits at distance h times delta t over 2 from each end. Put those into the variance formula: the product of the two distances, over the gap, is h delta t over 2 times h delta t over 2, divided by h delta t, which is h delta t over 4.
+
+The pricing routine, described. Map the uniforms through Phi inverse, build W with the bridge, form the dates t equal to delta t times 1, 2, up to d, and set S equal to S sub 0 times e to the power of the quantity r minus one half sigma squared times t, plus sigma W. Average S over the dates, subtract K, take the positive part, average over points, and multiply by e to the power minus r T.
+
+The replicates. 32 independent scrambled Sobol sets, with seeds zero to 31, each of two to the power 12 points, drawn with scipy's random base 2 method. Print the mean of the 32 estimates, and their standard deviation with R minus one in the denominator, divided by the square root of 32: the RQMC mean and standard error.
+
+The numbers. The deck gives no price: measure them in the lab.
+
+The trap: the bridge loop assumes d is a power of two. For other d the bisection order needs care, and the covariance should be tested.
+
+Checklist for part eighteen. You should be able to state the parameters, derive the midpoint variance h delta t over 4, and describe the pricing and replication steps.
+
+Part nineteen. Lab brief.
+
+The lab folder is lab-09-quasi-monte-carlo, inside the Labs directory. Python first, using scipy's stats dot qmc module, then C plus plus.
+
+Three tasks. One: price an arithmetic Asian option, with d equal to 64 and 256, and a 32-asset basket, by Monte Carlo, Sobol with the incremental construction, Sobol with the Brownian bridge, and Sobol with PCA, each scrambled, with 32 independent replicates. Two: estimate the truncation effective dimension from ANOVA variance shares. Three: port the Sobol generator to C plus plus with Joe–Kuo direction numbers, and test it against scipy.
+
+Data: none; everything is synthetic.
+
+Measurable output, four items. A log-log plot of root-mean-square error against N, with the Monte Carlo slope near minus one half and RQMC with the bridge or PCA steeper, around minus 0.8 to minus 1, reported as fitted. A table of variance-reduction factors. The share of variance in the first k coordinates for each construction. And C plus plus Sobol points equal to scipy's unscrambled points, bit for bit.
+
+Checklist for part nineteen. You should be able to state the three tasks, the four constructions compared, and the four measurable outputs.
+
+Part twenty. Pitfalls.
+
+The error is feeding u equal to zero into Phi inverse. The unscrambled Sobol sequence starts at x sub 0 equal to zero, and Phi inverse of zero is minus infinity. The correction: scramble, or never feed the raw first point to the inverse normal; drop it.
+
+The error is using a number of points that is not a power of two with Sobol. That breaks the net balance. The correction: use N equal to two to the power m, which is what scipy's random base 2 method gives.
+
+The error is skipping points "to warm up", or skipping the first point inconsistently between implementations. Burning in destroys the net property of scrambled Sobol. The correction: do not burn in, and make every implementation agree on whether the zero point is included.
+
+The error is assigning coordinates naively, for instance in a basket on a path giving the first coordinates to "asset one, all dates". The correction: put the leading bridge or PCA factors in the first coordinates.
+
+The error is running one replicate, or treating the N QMC points as independent to compute a standard error. Either way there is no valid error bar. The correction: use R of at least 10 independent scramblings and compute the error from the replicates.
+
+The error is plotting root-mean-square error against N for a single deterministic sequence. The error oscillates. The correction: fit slopes on the RQMC root-mean-square error.
+
+The error is expecting QMC gains for discontinuous payoffs, digitals and barriers, at the rates seen for smooth ones. They lose most of the gain. The correction: smooth or condition first, by a conditional expectation, where possible.
+
+The error is building a bridge for a number of dates that is not a power of two without care. The correction: order the bisection carefully, and test the covariance of the resulting paths.
+
+The error is comparing methods at equal N but unequal cost: PCA costs order d squared per path. The correction: report work-normalised error.
+
+The error is using plain Halton with high-index coordinates. They correlate. The correction: do not use plain Halton past a few dozen dimensions.
+
+Part twenty-one. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: the integral and its estimator. Pause. I equals the integral over the unit cube of f of u, d u; I hat sub N equals one over N times the sum of f at the points.
+
+Formula two: the plain Monte Carlo error. Pause. About sigma sub f over the square root of N, independent of d.
+
+Formula three: the star discrepancy. Pause. D star sub N equals the supremum over corners u of the absolute value of the fraction of points in the box from zero to u, minus the product of the u sub j.
+
+Formula four: the discrepancy orders. Pause. Low-discrepancy means order log N to the d, over N; Roth's lower bound is c sub d times log N to the power d minus one over two, over N; random points give the square root of log log N over N.
+
+Formula five: extreme against star discrepancy. Pause. D star sub N is at most D sub N, which is at most two to the d times D star sub N.
+
+Formula six: Koksma–Hlawka. Pause. The absolute error of the point average is at most V sub H K of f times D star sub N.
+
+Formula seven: the one-dimensional identity. Pause. The integral of f minus the point average equals the integral from zero to one of f prime of u times Delta of u, d u, where Delta of u is the fraction of points below u minus u.
+
+Formula eight: the radical inverse. Pause. If n equals the sum of a sub k times b to the k, then phi sub b of n equals the sum of a sub k times b to the minus k minus one; phi sub 2 of 6 equals 3 over 8.
+
+Formula nine: the Halton point. Pause. x sub n equals phi sub p 1 of n up to phi sub p d of n, over the first d primes.
+
+Formula ten: the Sobol recurrence. Pause. m sub k equals two a sub 1 m sub k minus one, XOR four a sub 2 m sub k minus two, and so on, XOR two to the s m sub k minus s, XOR m sub k minus s.
+
+Formula eleven: direction numbers and points. Pause. v sub k equals m sub k over two to the k; x sub n is the XOR of the v sub k selected by the bits of n.
+
+Formula twelve: the Gray-code update. Pause. g of n equals n XOR n shifted right by one; x sub n plus one equals x sub n XOR v sub c of n, with c of n the rightmost zero bit of n.
+
+Formula thirteen: the net property. Pause. Every elementary box of volume two to the t minus m holds exactly two to the t of the first two to the m points.
+
+Formula fourteen: the rank-1 lattice. Pause. x sub i equals the fractional part of i z over N.
+
+Formula fifteen: the randomisations. Pause. Random shift, the fractional part of x plus Delta; digital shift, x XOR Delta; Owen, a tilde sub k equals pi indexed by the first k minus one digits, applied to a sub k.
+
+Formula sixteen: Owen's rates. Pause. Variance little o of one over N for square-integrable f; order N to the minus 3 times log N to the d minus one for smooth f; root-mean-square error near N to the minus three halves.
+
+Formula seventeen: the RQMC interval. Pause. I bar plus or minus t sub R minus one, 0.975, times s sub R over the square root of R, with s sub R squared the sample variance of the R replicates.
+
+Formula eighteen: the variance-reduction factor. Pause. VRF equals sigma hat sub f squared divided by N times s sub R squared.
+
+Formula nineteen: Brownian covariance and the factorisation. Pause. C i j equals the minimum of t sub i and t sub j; W equals A Z with A A transposed equal to C.
+
+Formula twenty: the bridge. Pause. Given W of s and W of u, W of t has mean u minus t times W of s plus t minus s times W of u, over u minus s, and variance t minus s times u minus t, over u minus s.
+
+Formula twenty-one: the midpoint variance. Pause. h delta t over 4 for a gap of h delta t.
+
+Formula twenty-two: the PCA eigenvalues. Pause. lambda sub k equals delta t over four sine squared of two k minus one, times pi, over two times two d plus one.
+
+Formula twenty-three: the first-factor share. Pause. Four T squared over pi squared, divided by T squared over two, equals 8 over pi squared, about 0.81.
+
+Formula twenty-four: pick-freeze. Pause. underline tau squared for the first s coordinates equals the expectation of f of u times f of w, minus I squared, with w sharing the first s coordinates of u.
+
+Part twenty-two. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, the RQMC estimator, from the rules file, in Python. Inputs: a payoff function f of a matrix of normals, the dimension d, the exponent m, the number of replicates R, default 32, and a base seed, default zero. For each r from zero to R minus one: create a scrambled Sobol generator in dimension d with seed equal to the base seed plus r; draw two to the power m points with the random base 2 method; map them through the inverse normal; apply f and average. Collect the R averages. Return their mean, and the 95 per cent half-width: the 97.5 per cent Student t quantile with R minus one degrees of freedom, times the standard deviation of the averages with R minus one in the denominator, divided by the square root of R. The trap: forgetting to change the seed between replicates, which makes the R replicates identical and the half-width zero.
+
+The deck's worked example does the same replication inline, with seeds zero to 31, two to the power 12 points each, and reports the mean and standard error rather than a t half-width. The rules file's routine adds the t quantile. Both are consistent with the derivation in part thirteen.
+
+Routine two, the PCA factor, from the rules file. The rules file names this function "bridge matrix", but its docstring says it builds the factor by PCA, and that is what it does; it is not the Brownian bridge. Input: the vector of dates. Build C as the outer minimum of the dates with themselves. Take the symmetric eigen-decomposition. Sort the eigenvalues in decreasing order, reorder the eigenvectors to match, and scale each eigenvector column by the square root of its eigenvalue. The result A satisfies A A transposed equal to C, with columns sorted by eigenvalue. The trap: the symmetric eigen-solver returns eigenvalues in increasing order; without the reversal, the smallest mode lands on the first QMC coordinate, the opposite of what is wanted.
+
+Routine three, the bridge, from the deck's worked example, described in part eighteen. The trap: it is written for d a power of two.
+
+Routine four, Sobol in C plus plus, two versions, and they differ.
+
+The deck's version, one coordinate at a time. Store v sub k as m sub k shifted left by 32 minus k. Start from x equal to zero, output x first, then find the rightmost zero bit of n by a shift loop and XOR in that direction number. Its first output is the zero point, and it is tested to equal scipy's unscrambled Sobol output, bit for bit.
+
+The rules file's version, a small qlib class in the file sobol dot hpp under Labs, qlib, include, qlib. It holds, for every coordinate, the table of direction numbers, the current 32-bit state per coordinate, and a counter n starting at zero. Its comment says the Joe–Kuo entries are stored as m sub j, k plus one, shifted left by 31 minus k; with k counted from zero this is the same as the deck's shift by 32 minus k with k counted from one. Each call to "next" first computes c as the number of trailing one bits of n, which is the index of the lowest zero bit, using the standard library's count-trailing-ones function, then increments n; then, for every coordinate, XORs the state with that coordinate's direction number c and writes the state times two to the minus 32 into the output vector. Because the XOR happens before the output, the first call returns the point after zero. The rules file describes this as matching scipy with the zero point skipped.
+
+So the difference: the deck's routine includes the zero point first; the rules file's class skips it. Both produce the same sequence otherwise, both use Gray-code order and 32-bit integers. When testing against scipy, make sure both sides agree on whether the zero point is included. The trap common to both: feeding the zero point to the inverse normal.
+
+Routine five, the effective-dimension estimate. For each construction and each s in 1, 2, 4, 8 and so on, draw independent uniform points u and z, form w from the first s coordinates of u and the rest of z, average f of u times f of w, subtract the squared price, and divide by the total variance. The trap: computing it for one construction only; the point of the measurement is the comparison between incremental, bridge and PCA.
+
+Routine six, the slope fit. For a ladder of N equal to powers of two, compute the RQMC root-mean-square error over replicates, and fit the slope of log error against log N. The trap: fitting the slope on a single deterministic sequence, whose error oscillates.
+
+Part twenty-three. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Main: Glasserman, "Monte Carlo Methods in Financial Engineering", chapter 5: section 5.1, General Principles; 5.2, Low-Discrepancy Sequences; 5.3, Lattice Rules; 5.4, Randomized QMC; 5.5, The Finance Setting.
+
+Review: Glasserman, section 3.1, Brownian Motion: the random-walk, Brownian-bridge and PCA constructions.
+
+Jäckel, "Monte Carlo Methods in Finance": the chapter "Low-discrepancy numbers", covering discrepancy, Halton, Sobol, Niederreiter, pairwise projections and empirical discrepancies; and, in "Variance reduction techniques", the section "Path construction", for the bridge and PCA.
+
+Free material: Haugh's IEOR E4703 "Other Topics" slides; the Oxford QMC lectures by Giles, lecture 13, and the two companion Oxford course resources the rules file links; and the scipy documentation for the stats dot qmc module.
+
+Optional: Owen's draft QMC chapters, a free alternative to Lemieux; not on disk. Lemieux's "Monte Carlo and Quasi-Monte Carlo Sampling" is also not on disk; the course program file records it.
+
+Not used: the on-disk PDF titled "quasi-monte carlo", which is an econometric application.
+
+Exercises: the sources name no specific textbook exercise numbers. The practice for this class is the self-check questions and the lab.
+
+Part twenty-four. Self-test.
+
+Fifteen questions, seven from the deck and eight from the rules file; none of them asks the same thing twice, so none are merged. Pause after each and answer before moving on.
+
+Question one. Compute phi sub 3 of 7 and the first four two-dimensional Halton points by hand. Pause and answer.
+
+Question two. Show that phi sub 2 of zero, one, up to seven is a permutation of zero, one eighth, up to seven eighths. What property of the net does this illustrate? Pause and answer.
+
+Question three. Why does Koksma–Hlawka give no practical error estimate, and what replaces it in RQMC? Pause and answer.
+
+Question four. Why does Koksma–Hlawka give no usable bound for a down-and-out call? Pause and answer.
+
+Question five. Starting from x sub 0 equal to zero, list the first four one-dimensional Sobol points, with v sub k equal to two to the minus k, in Gray-code order. Pause and answer.
+
+Question six. Why does Gray-code ordering not change the set of the first two to the power m Sobol points? Pause and answer.
+
+Question seven. Why do Halton points in dimensions 30 and 31 look bad for N equal to 1000, and how does scrambling fix it? Pause and answer.
+
+Question eight. Show that each Owen-scrambled point is uniform on the unit interval in one dimension. Pause and answer.
+
+Question nine. Why is s over the square root of N, computed from one QMC run, not a standard error? Pause and answer.
+
+Question ten. With R equal to 32 replicates of N equal to two to the power 12 points, what is the total budget, and how would you split it differently if the root-mean-square error slope were close to minus one? Pause and answer.
+
+Question eleven. For d equal to 2, verify the PCA eigenvalue formula against C equal to delta t times the two-by-two matrix with first row one, one and second row one, two. Pause and answer.
+
+Question twelve. Explain why a Brownian bridge does not reduce the plain Monte Carlo variance of an Asian option but can sharply reduce its RQMC variance. Pause and answer.
+
+Question thirteen. Define truncation and superposition dimension. Which one does PCA target? Pause and answer.
+
+Question fourteen. An integrand has d equal to 256 but d sub T equal to 4. What does this imply for the choice between the incremental and the bridge construction? Pause and answer.
+
+Question fifteen. A digital option under Sobol with the bridge shows a fitted slope of minus 0.6. Is this consistent with theory? What would you try? Pause and answer.
+
+Part twenty-five. Glossary.
+
+Quasi-Monte Carlo: numerical integration on the unit cube with deterministic points chosen to fill it evenly, in place of random points.
+
+Randomised quasi-Monte Carlo: QMC with points randomised so that each is uniform while the set keeps its low discrepancy, which makes error bars possible.
+
+Star discrepancy: the worst gap, over boxes anchored at the origin, between the fraction of points in the box and its volume.
+
+Extreme discrepancy: the same worst gap taken over all boxes, not only anchored ones.
+
+Low-discrepancy sequence: a sequence whose star discrepancy is of order log N to the power d over N.
+
+Roth's lower bound: the result that no N-point set in two or more dimensions beats one over N up to a power of log N.
+
+Hardy–Krause variation: a measure of how much a function varies, summing Vitali variations over the faces of the cube; infinite for kinks and indicators not aligned with the axes.
+
+Koksma–Hlawka inequality: integration error at most the Hardy–Krause variation times the star discrepancy.
+
+Local discrepancy: in one dimension, the fraction of points below u minus u.
+
+Hlawka–Zaremba identity: the multi-dimensional identity behind Koksma–Hlawka, summing over the faces of the cube.
+
+Radical inverse: the number obtained by writing an integer in base b and reflecting its digits about the radix point.
+
+Van der Corput sequence: the radical inverses of zero, one, two and so on in one base.
+
+Halton sequence: van der Corput sequences in the first d prime bases, one per coordinate.
+
+Sobol sequence: a base-2 digital sequence built from primitive polynomials and direction numbers.
+
+Primitive polynomial: a polynomial over the field with two elements whose coefficients drive the Sobol recurrence for one coordinate.
+
+Direction number: in the Sobol construction, an odd integer m sub k divided by two to the power k, XORed into the point when the matching bit is on.
+
+Joe–Kuo direction numbers: the published tables of initial values that scipy ships and the lab uses.
+
+Gray code: an ordering of the integers in which consecutive codes differ in one bit, so each Sobol point costs one XOR per coordinate.
+
+t, m, s net: a set of two to the power m points in s dimensions in which every elementary box of volume two to the power t minus m holds exactly two to the power t points.
+
+Rank-1 lattice rule: points equal to the fractional parts of i times a generating vector over N.
+
+Baker's transform: the periodising map sending u to one minus the absolute value of two u minus one.
+
+Cranley–Patterson random shift: adding one uniform vector to every point modulo one; simple, but it destroys the net property.
+
+Digital shift: XORing one uniform vector into every point; it keeps the net property.
+
+Owen scrambling: random digit permutations nested on the leading digits; each point becomes uniform and nets stay nets.
+
+Replicate: one independent randomisation of the whole point set, giving one unbiased estimate.
+
+Variance-reduction factor: the plain Monte Carlo variance at equal cost divided by the RQMC variance.
+
+Incremental construction: building the path step by step with the Cholesky factor, which spreads variance evenly over coordinates.
+
+Brownian bridge construction: building the terminal value first and filling midpoints conditionally, coarse features first.
+
+PCA construction: building the path from the eigenvectors of the covariance, largest eigenvalue first.
+
+ANOVA decomposition: writing a function as a sum of orthogonal components, one per subset of coordinates.
+
+Truncation dimension: the number of leading coordinates that carry a share p of the variance.
+
+Superposition dimension: the interaction order that carries a share p of the variance.
+
+Pick-freeze estimator: Sobol's method of estimating explained variance from two evaluations that share a block of coordinates.
+
+Work-normalised error: error compared at equal computing cost, not at equal number of points.
+
+Part twenty-six. The whole topic in five lines.
+
+One: every Monte Carlo price is an integral over the unit cube, and QMC replaces random points by points of discrepancy of order log N to the power d over N; Koksma–Hlawka bounds the error by variation times discrepancy, but finance payoffs have infinite variation, so the bound is no error bar.
+
+Two: Halton is radical inverses in prime bases and fails in high dimension; Sobol is a base-2 digital sequence from primitive polynomials and direction numbers, generated with one XOR per coordinate in Gray-code order, used with N a power of two.
+
+Three: randomise, by digital shift or Owen scrambling, draw R independent replicates, and report I bar plus or minus t times s sub R over the square root of R; the points within one replicate never give a variance.
+
+Four: the path construction decides how much variance sits in the first coordinates; the bridge and PCA concentrate it, about 81 per cent in the first PCA factor, 8 over pi squared, which helps QMC and does nothing for plain Monte Carlo.
+
+Five: effective dimension, not nominal dimension, predicts the QMC gain, and the gain is measured as a fitted slope of root-mean-square error against N, at equal cost, never assumed.

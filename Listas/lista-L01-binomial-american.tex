@@ -1,0 +1,695 @@
+% =============================================================================
+% L01 --- No-arbitrage in discrete time: the binomial model and American exercise.
+% Exercise list with answer key (one source, two PDFs).
+%
+%   List:        pdflatex -interaction=nonstopmode -halt-on-error lista-L01-binomial-american.tex   (2x)
+%   Answer key:  pdflatex -interaction=nonstopmode -halt-on-error -jobname=lista-L01-binomial-american-gabarito
+%                         "\def\buildkey{}\input{lista-L01-binomial-american.tex}"                    (2x)
+%   Check:       pdffonts <pdf>  (Type 1, uni = yes);  python check/L01-check.py (every number)
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{black!30},showstringspaces=false}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quant Finance and Derivatives}
+\newcommand{\listatema}{L01 --- No-arbitrage in discrete time: the binomial model and American exercise}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List L01\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags, e.g. (4.8.3) or (21.4).
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+
+% Course macros
+\newcommand{\E}{\mathbb E}
+\newcommand{\tE}{\widetilde{\mathbb E}}
+\newcommand{\PP}{\mathbb P}
+\newcommand{\tP}{\widetilde{\mathbb P}}
+\newcommand{\F}{\mathcal F}
+\newcommand{\ind}{\mathbb 1}
+\newcommand{\tp}{\tilde p}
+\newcommand{\tq}{\tilde q}
+\newcommand{\SIsrc}{The S-I book itself is not on disk (the file listed as S-I in \texttt{Livros/} is Shreve's
+1997 CMU lecture notes \textit{Stochastic Calculus and Finance}, which have no numbered exercises), so
+its printed page cannot be given; the statement is reproduced from Y.~Zeng's S-I solution manual (on
+disk, \textit{Stochastic Calculus for Finance I: Solution of Exercise Problems}, v.~1.1, 2014)}
+
+% =============================================================================
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Ten exercises on Class 01 (\texttt{rules/01\_binomial-american.md},
+deck \texttt{Aula/class-01}), all taken from the books: five from Shreve, \textit{Stochastic Calculus for
+Finance I} (S-I) and five from Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed.\ (HU).
+Difficulty: Questions 1--3 basic, 4--8 medium, 9--10 hard. Every question opens with its source line;
+whatever a statement refers to (a figure, a section, an earlier exercise) follows it in a
+\emph{Referenced material} block. The S-I statements are quoted from the on-disk solution manual
+because the S-I book is not on disk (see the source lines). Solutions derive every step;
+\texttt{Listas/check/L01-check.py} reproduces and asserts every number. Currency amounts are in dollars.
+Show your steps.\par}
+
+% ---------------------------------------------------------------- Q1
+\questao{[basic] The no-arbitrage condition precludes arbitrage}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance I: The Binomial Asset Pricing Model} (Springer, 2004),
+Ch.~1, Exercise 1.1. \SIsrc, p.~2 [PDF p.~2]. Solution in that manual.}
+
+Assume the one-period binomail [sic] market of Section 1.1 that both $H$ and $T$ have positive probability of
+occurring. Show that condition (1.1.2) precludes arbitrage. In other words, show that if $X_0=0$ and
+\[
+X_1=\Delta_0S_1+(1+r)(X_0-\Delta_0S_0),
+\]
+then we cannot have $X_1$ strictly positive with positive probability unless $X_1$ is strictly negative with
+positive probability as well, and this is the case regardless of the choice of the number $\Delta_0$.
+
+\begin{refmaterial}
+S-I Section 1.1 (as summarised in the same manual and in the Class 01 deck): one period; the stock
+price is $S_0>0$ at time zero and $S_1(H)=uS_0$ or $S_1(T)=dS_0$ at time one, with $0<d<u$; one
+dollar in the money market grows to $1+r$. Condition (1.1.2) is
+\[
+0<d<1+r<u. \tag{1.1.2}
+\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $S_0>0$: stock price at time $0$; $u>d>0$: up and down factors; $r>-1$: one-period interest rate.
+\item $\Delta_0\in\mathbb R$: shares held over $[0,1]$; $X_0,X_1$: portfolio value at times $0,1$.
+\end{notacao}
+\passo{1 --- value in each state}{With $X_0=0$ the cash position is $-\Delta_0S_0$, so
+\begin{align}
+X_1(H)&=\Delta_0uS_0-(1+r)\Delta_0S_0=\Delta_0S_0\,[u-(1+r)],\label{q1h}\\
+X_1(T)&=\Delta_0dS_0-(1+r)\Delta_0S_0=\Delta_0S_0\,[d-(1+r)].\label{q1t}
+\end{align}}
+\passo{2 --- signs}{By (1.1.2), $u-(1+r)>0$ and $d-(1+r)<0$; also $S_0>0$. Three cases:
+$\Delta_0>0$ gives $X_1(H)>0>X_1(T)$; $\Delta_0<0$ gives $X_1(H)<0<X_1(T)$; $\Delta_0=0$ gives
+$X_1\equiv0$. So $X_1(H)$ and $X_1(T)$ always have opposite signs or are both zero.}
+\passo{3 --- conclusion}{If $\PP(X_1>0)>0$, then $X_1(\omega)>0$ for some $\omega\in\{H,T\}$, so
+$\Delta_0\neq0$ and by Step 2 $X_1$ is strictly negative in the other state, which also has positive
+probability. No portfolio started from zero wealth can be nonnegative in both states and positive in
+one: there is no arbitrage. Nothing depended on $\Delta_0$ beyond its sign.}
+\passo{4 --- the converse (why the condition is also necessary)}{If $1+r\ge u$, take $\Delta_0=-1$:
+by \eqref{q1h}--\eqref{q1t}, $X_1(H)=S_0(1+r-u)\ge0$ and $X_1(T)=S_0(1+r-d)>0$, an arbitrage
+(short the stock, lend the proceeds). If $d\ge1+r$, take $\Delta_0=+1$ (borrow to buy):
+$X_1(T)=S_0(d-1-r)\ge0$, $X_1(H)=S_0(u-1-r)>0$. Hence, with $u>d$, no arbitrage $\iff d<1+r<u$, i.e.\
+$\tp=\frac{1+r-d}{u-d}\in(0,1)$.}
+\par\textbf{Answer.} $X_1(H)=\Delta_0S_0[u-(1+r)]$ and $X_1(T)=\Delta_0S_0[d-(1+r)]$ have opposite signs
+whenever $\Delta_0\ne0$, so $X_1>0$ with positive probability forces $X_1<0$ with positive probability.
+The manual's proof is the same computation.
+\refbib{rules/01\_binomial-american.md, ``No-arbitrage''; deck class-01, ``The one-period model and no-arbitrage''; S-I \S1.1.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{[basic] A derivative that pays $S_T^2$}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed.\ (Pearson, 2018), Ch.~13
+``Binomial Trees'', Practice Question 13.14, printed p.~318 [PDF p.~318]. Answer in the on-disk Student
+Solutions Manual.}
+
+A stock price is currently \$25. It is known that at the end of 2 months it will be either \$23 or \$27.
+The risk-free interest rate is 10\% per annum with continuous compounding. Suppose $S_T$ is the stock price
+at the end of 2 months. What is the value of a derivative that pays off $S_T^2$ at this time?
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $S_0=25$, $S_u=27$, $S_d=23$, $u=S_u/S_0=1.08$, $d=S_d/S_0=0.92$; $r=0.10$, $T=2/12$.
+\item $f$: time-zero value of the derivative; $f_u=27^2=729$, $f_d=23^2=529$: its payoffs.
+\item $\Delta$: shares held per derivative sold; $p$: risk-neutral up probability.
+\end{notacao}
+\passo{1 --- riskless portfolio}{Long $\Delta$ shares, short one derivative. It is riskless iff
+$27\Delta-729=23\Delta-529$, i.e.\ $\Delta=\frac{729-529}{27-23}=50$. Its time-$T$ value is
+$27\cdot50-729=23\cdot50-529=621$ in both states.}
+\passo{2 --- discount}{No arbitrage: $50\cdot25-f=621e^{-0.10\cdot2/12}=621\times0.983471=610.74$, so
+$f=1250-610.74=639.26$.}
+\passo{3 --- risk-neutral check}{$p=\frac{e^{rT}-d}{u-d}=\frac{1.016806-0.92}{0.16}=0.6050$ and
+$f=e^{-rT}[0.6050\cdot729+0.3950\cdot529]=639.26$, the same number.}
+\passo{4 --- closed form}{Write $a=e^{rT}$ and $p=(a-d)/(u-d)$. Then
+\begin{equation}
+pu^2+(1-p)d^2=d^2+p(u^2-d^2)=d^2+(a-d)(u+d)=a(u+d)-ud,
+\end{equation}
+so $f=e^{-rT}S_0^2[a(u+d)-ud]=S_0^2\bigl[(u+d)-ud\,e^{-rT}\bigr]=625\,[2-0.9936\times0.983471]=639.26$.
+Since $x\mapsto x^2$ is convex, Jensen gives $\tE[S_T^2]\ge(\tE S_T)^2=S_0^2e^{2rT}$, so
+$f\ge S_0^2e^{rT}=635.50$; the excess $f-S_0^2e^{rT}=e^{-rT}\widetilde{\mathrm{Var}}(S_T)=3.76$ is the
+value of the convexity.}
+\par\textbf{Answer.} $f=\$639.26$ (Hull's manual: \$639.3, same replication and same $p=0.6050$).
+\refbib{rules/01\_binomial-american.md, ``One-period model''; HU \S13.1--13.2; deck class-01, ``Replication in one period''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{[basic] Two-step call and put, parity, and early exercise}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed.\ (Pearson, 2018), Ch.~13,
+Practice Questions 13.12 and 13.13, printed p.~317 [PDF p.~317]. Answers in the on-disk Student Solutions Manual.}
+
+\textbf{13.12.} A stock price is currently \$50. Over each of the next two 3-month periods it is expected to go
+up by 6\% or down by 5\%. The risk-free interest rate is 5\% per annum with continuous compounding. What
+is the value of a 6-month European call option with a strike price of \$51?
+
+\textbf{13.13.} For the situation considered in Problem 13.12, what is the value of a 6-month European put
+option with a strike price of \$51? Verify that the European call and European put prices satisfy
+put--call parity. If the put option were American, would it ever be optimal to exercise it early at any
+of the nodes on the tree?
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $u=1.06$, $d=0.95$, $\delta t=0.25$, $r=0.05$, $K=51$; $D=e^{-r\delta t}=0.987578$: one-step discount.
+\item Nodes: $A$ (time 0, $S=50$); $B$ ($53$), $C$ ($47.5$) at 3 months; $D$ ($56.18$), $E$ ($50.35$), $F$ ($45.125$) at 6 months.
+\item $c_X,p_X$: European call and put values at node $X$; $P_X$: American put value.
+\end{notacao}
+\passo{1 --- risk-neutral probability}{$p=\dfrac{e^{0.05\cdot0.25}-0.95}{1.06-0.95}=\dfrac{1.012578-0.95}{0.11}=0.5689$,
+$1-p=0.4311$. Both lie in $(0,1)$ because $d<e^{r\delta t}<u$.}
+\passo{2 --- call}{Payoffs: $c_D=5.18$, $c_E=c_F=0$. Backward: $c_B=D(p\cdot5.18)=2.9103$, $c_C=0$,
+$c_A=D(p\,c_B)=1.6351$. Equivalently $c_A=e^{-0.025}p^2(5.18)=1.635$.}
+\passo{3 --- put}{Payoffs: $p_D=0$, $p_E=0.65$, $p_F=5.875$. Then
+$p_B=D(0.4311\times0.65)=0.2767$, $p_C=D(0.5689\times0.65+0.4311\times5.875)=2.8665$,
+$p_A=D(0.5689\times0.2767+0.4311\times2.8665)=1.3759$. In one line:
+$p_A=e^{-0.025}[2p(1-p)0.65+(1-p)^2 5.875]=1.376$.}
+\passo{4 --- parity}{$c_A+Ke^{-rT}=1.6351+51e^{-0.025}=1.6351+49.7408=51.3759$ and
+$p_A+S_0=1.3759+50=51.3759$. They agree, as they must: $c-p$ pays $S_T-K$ in every state, which is
+replicated statically by one share minus $Ke^{-rT}$ in bonds; this holds node by node and does not use
+$p$.}
+\passo{5 --- American put}{Compare intrinsic value with continuation value at each earlier node.
+$C$: intrinsic $51-47.5=3.5>2.8665$ $\Rightarrow$ exercise. $B$: intrinsic $51-53<0$ $\Rightarrow$ continue.
+$A$ (with $P_C=3.5$): continuation $D(0.5689\times0.2767+0.4311\times3.5)=1.6456>51-50=1$ $\Rightarrow$ continue.
+So the American put is worth $1.6456$ and is exercised early only at node $C$.}
+\par\textbf{Answer.} Call $\$1.635$; put $\$1.376$; $c+Ke^{-rT}=p+S_0=51.376$; the American put
+should be exercised early at the down node after 3 months ($3.5>2.866$), nowhere else. Agrees with the manual.
+\refbib{rules/01\_binomial-american.md, ``Multi-period backward induction'', ``American claims''; HU \S13.3--13.5; deck class-01, ``American put on the same tree''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{[medium] Real-world discount rates for a call and a put}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed.\ (Pearson, 2018), Ch.~13,
+Further Question 13.27, printed p.~319 [PDF p.~319]. Solution in the on-disk Student Solutions Manual.}
+
+Footnote 1 shows that the correct discount rate to use for the real-world expected payoff in the case of
+the call option considered in Figure 13.1 is 42.6\%. Show that if the option is a put rather than a call
+the discount rate is $-52.5$\%. Explain why the two real-world discount rates are so different.
+
+\begin{refmaterial}
+HU \S13.1, p.~296 [PDF p.~296]: ``A stock price is currently \$20, and it is known that at the end of 3
+months it will be either \$22 or \$18. We are interested in valuing a European call option to buy the stock
+for \$21 in 3 months. This option will have one of two values at the end of the 3 months. If the stock price
+turns out to be \$22, the value of the option will be \$1; if the stock price turns out to be \$18, the value of
+the option will be zero. The situation is illustrated in Figure 13.1.'' Figure 13.1 (p.~297): stock price
+\$20 $\to$ \$22 (option price \$1) or \$18 (option price \$0). The section takes a risk-free rate of 12\% per
+annum and finds the option value 0.633. \S13.2, pp.~301--302: ``In our example $p=0.6523$. [\dots] Suppose
+that, in the real world, the expected return on the stock is 16\% and $p^*$ is the probability of an up
+movement in this world. It follows that $22p^*+18(1-p^*)=20e^{0.16\times3/12}$ so that $p^*=0.7041$.''
+Footnote 1, p.~302: ``Since we know the correct value of the option is 0.633, we can deduce that the
+correct real-world discount rate is 42.58\%. This is because $0.633=0.7041e^{-0.4258\times3/12}$.''
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $S_0=20$, $u=1.1$, $d=0.9$, $K=21$, $r=0.12$, $\mu=0.16$ (real-world expected return), $T=0.25$.
+\item $p=0.6523$, $p^*=0.7041$: risk-neutral and real-world up probabilities.
+\item $V_0$: option value; $R$: continuously compounded rate with $V_0=e^{-RT}\E^*[V_T]$.
+\item $\Delta$: replicating shares; $w=\Delta S_0/V_0$: elasticity (stock weight in the replicating portfolio).
+\end{notacao}
+\passo{1 --- put value}{Put payoffs: $0$ (up), $21-18=3$ (down). $V_0^{put}=e^{-0.03}(1-p)\,3=0.970446\times0.3477\times3=1.0124$.
+Check by parity: $0.6330-20+21e^{-0.03}=1.0124$.}
+\passo{2 --- real-world expected payoff and rate}{$\E^*[V_T]=(1-p^*)\,3=0.2959\times3=0.8878$.
+Solve $1.0124=0.8878\,e^{-0.25R}$: $R=-4\ln(1.0124/0.8878)=-0.525$, i.e.\ $-52.5\%$.
+For the call, $R=-4\ln(0.6330/0.7041)=0.4256$, the 42.6\% of footnote 1 (42.58\% with the rounded 0.633).}
+\passo{3 --- why: the replicating portfolio}{Hold $\Delta$ shares and $V_0-\Delta S_0$ in bonds. Under the
+real-world measure the share grows in expectation by $e^{\mu T}$ and the bond by $e^{rT}$, so
+\begin{equation}
+e^{RT}=\frac{\E^*[V_T]}{V_0}=w\,e^{\mu T}+(1-w)\,e^{rT},\qquad w=\frac{\Delta S_0}{V_0}.\label{q4w}
+\end{equation}
+Call: $\Delta=\frac{1-0}{22-18}=0.25$, $w=5/0.6330=7.90$: a levered long stock position, so
+$e^{0.25R}=7.90e^{0.04}-6.90e^{0.03}$ and $R=42.6\%$. Put: $\Delta=\frac{0-3}{4}=-0.75$,
+$w=-15/1.0124=-14.82$: a levered short stock position, so the stock's risk premium enters with weight
+$-14.82$ and $R=-52.5\%$. Both values follow from \eqref{q4w} exactly.}
+\passo{4 --- interpretation}{The stock earns a premium $\mu-r=4\%$ because it carries systematic risk.
+The call is a leveraged bet on the stock, so its required return is far above $\mu$; the put is a
+leveraged bet against it (it pays in bad states), so it is a hedge whose expected return is far below $r$,
+here negative. Risk-neutral valuation avoids needing $R$ at all: discount $\tE$ at $r$.}
+\par\textbf{Answer.} Put value $1.0124$, real-world expected payoff $0.8878$, discount rate $-52.5\%$
+(manual: $1.0123$, $0.8877$, $-52.5\%$, from rounded probabilities). The rates differ because the call's
+replicating portfolio is long $7.9$ times its value in stock and the put's is short $14.8$ times.
+\refbib{rules/01\_binomial-american.md, ``Common pitfalls'' (real-world $p$); HU \S13.2; deck class-01, ``Worked example''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{[medium] Stochastic volatility and random interest rate in a binomial tree}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance I} (Springer, 2004), Ch.~1, Exercise 1.9. \SIsrc,
+pp.~8--9 [PDF pp.~8--9]. Solution in that manual.}
+
+(Stochastic volatility, random interest rate). Consider a binomial pricing model, but at each time $n\ge1$,
+the ``up factor'' $u_n(\omega_1\omega_2\cdots\omega_n)$, the ``down factor'' $d_n(\omega_1\omega_2\cdots\omega_n)$,
+and the interest rate $r_n(\omega_1\omega_2\cdots\omega_n)$ are allowed to depend on $n$ and on the first $n$
+coin tosses $\omega_1\omega_2\cdots\omega_n$. The initial up factor $u_0$, the initial down factor $d_0$, and the
+initial interest rate $r_0$ are not random. More specifically, the stock price at time one is given by
+\[
+S_1(\omega_1)=\begin{cases}u_0S_0&\text{if }\omega_1=H,\\ d_0S_0&\text{if }\omega_1=T,\end{cases}
+\]
+and, for $n\ge1$, the stock price at time $n+1$ is given by
+\[
+S_{n+1}(\omega_1\omega_2\cdots\omega_n\omega_{n+1})=\begin{cases}u_n(\omega_1\omega_2\cdots\omega_n)S_n(\omega_1\omega_2\cdots\omega_n)&\text{if }\omega_{n+1}=H,\\
+d_n(\omega_1\omega_2\cdots\omega_n)S_n(\omega_1\omega_2\cdots\omega_n)&\text{if }\omega_{n+1}=T.\end{cases}
+\]
+One dollar invested in or borrowed from the money market at time zero grows to an investment or debt of
+$1+r_0$ at time one, and, for $n\ge1$, one dollar invested in or borrowed from the money market at time $n$
+grows to an investment or debt of $1+r_n(\omega_1\omega_2\cdots\omega_n)$ at time $n+1$. We assume that for each
+$n$ and for all $\omega_1\omega_2\cdots\omega_n$, the no-arbitrage condition
+\[
+0<d_n(\omega_1\omega_2\cdots\omega_n)<1+r_n(\omega_1\omega_2\cdots\omega_n)<u_n(\omega_1\omega_2\cdots\omega_n)
+\]
+holds. We also assume that $0<d_0<1+r_0<u_0$.
+\begin{enumerate}[label=(\roman*)]
+\item Let $N$ be a positive integer. In the model just described, provide an algorithm for determining the
+price at time zero for a derivative security that at time $N$ pays off a random amount $V_N$ depending on
+the result of the first $N$ coin tosses.
+\item Provide a formula for the number of shares of stock that should be held at each time $n$
+($0\le n\le N-1$) by a portfolio that replicates the derivative security $V_N$.
+\item Suppose the initial stock price is $S_0=80$, with each head the stock price increases by 10, and with
+each tail the stock price decreases by 10. In other words, $S_1(H)=90$, $S_1(T)=70$, $S_2(HH)=100$, etc.
+Assume the interest rate is always zero. Consider a European call with strike price 80, expiring at time
+five. What is the price of this call at time zero?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\omega=\omega_1\cdots\omega_N\in\{H,T\}^N$; for brevity $u_n,d_n,r_n,S_n,V_n$ omit the argument $\omega_1\cdots\omega_n$.
+\item $V_{n+1}(H)$, $V_{n+1}(T)$: $V_{n+1}(\omega_1\cdots\omega_nH)$, $V_{n+1}(\omega_1\cdots\omega_nT)$.
+\item $\tp_n=\frac{1+r_n-d_n}{u_n-d_n}$, $\tq_n=1-\tp_n$; $X_n$: wealth of the replicating portfolio; $\Delta_n$: shares held over $[n,n+1]$.
+\end{notacao}
+\passo{1 --- one node is a one-period model}{Fix $\omega_1\cdots\omega_n$. Over $[n,n+1]$ the stock moves
+from $S_n$ to $u_nS_n$ or $d_nS_n$ and cash grows by $1+r_n$, all known at time $n$. The wealth equation is
+$X_{n+1}=\Delta_nS_{n+1}+(1+r_n)(X_n-\Delta_nS_n)$. Requiring $X_{n+1}(H)=V_{n+1}(H)$ and
+$X_{n+1}(T)=V_{n+1}(T)$ gives two linear equations in $(X_n,\Delta_n)$; subtracting them,
+\begin{equation}
+\Delta_n=\frac{V_{n+1}(H)-V_{n+1}(T)}{S_{n+1}(H)-S_{n+1}(T)}=\frac{V_{n+1}(H)-V_{n+1}(T)}{(u_n-d_n)S_n}.\label{q5d}
+\end{equation}}
+\passo{2 --- value at the node}{Substitute \eqref{q5d} in the $H$ equation:
+\begin{align*}
+(1+r_n)X_n&=V_{n+1}(H)-\Delta_nS_n(u_n-1-r_n)=V_{n+1}(H)-\frac{u_n-1-r_n}{u_n-d_n}[V_{n+1}(H)-V_{n+1}(T)]\\
+&=\tp_nV_{n+1}(H)+\tq_nV_{n+1}(T),
+\end{align*}
+because $1-\frac{u_n-1-r_n}{u_n-d_n}=\frac{1+r_n-d_n}{u_n-d_n}=\tp_n$. The no-arbitrage condition at the
+node is exactly $\tp_n\in(0,1)$.}
+\passo{3 --- (i) the algorithm}{Set $V_N$ equal to the payoff and, for $n=N-1,\dots,0$ and every
+$\omega_1\cdots\omega_n$,
+\begin{equation}
+V_n=\frac{\tp_nV_{n+1}(H)+\tq_nV_{n+1}(T)}{1+r_n}.\label{q5alg}
+\end{equation}
+Then $V_0$ is the price. Proof that it is the no-arbitrage price: start with $X_0=V_0$ and trade $\Delta_n$
+of \eqref{q5d}; by Step 2 and induction on $n$ ($X_n=V_n$ implies $X_{n+1}=V_{n+1}$ on both children),
+$X_N=V_N$ on every path, so any other price admits arbitrage. Unrolling \eqref{q5alg},
+$V_0=\tE\bigl[V_N/\prod_{k=0}^{N-1}(1+r_k)\bigr]$, where $\tP$ makes the tosses conditionally
+independent with $\tP(\omega_{n+1}=H\mid\omega_1\cdots\omega_n)=\tp_n$. The discount factor is random
+and sits inside the expectation.}
+\passo{4 --- (ii) the hedge}{Formula \eqref{q5d}: $\Delta_n=\dfrac{V_{n+1}(\omega_1\cdots\omega_nH)-V_{n+1}(\omega_1\cdots\omega_nT)}{(u_n-d_n)S_n}$.}
+\passo{5 --- (iii) the factors}{$u_n=\frac{S_n+10}{S_n}=1+\frac{10}{S_n}$, $d_n=1-\frac{10}{S_n}$,
+$r_n=0$, so $\tp_n=\frac{1-(1-10/S_n)}{20/S_n}=\frac12$ at every node. No arbitrage needs
+$d_n>0$, i.e.\ $S_n>10$; before time 5 the lowest price is $80-40=40$, so it holds. (Volatility here is
+stochastic: the relative move $10/S_n$ grows as the price falls.)}
+\passo{6 --- (iii) the price}{With $\tp_n\equiv\frac12$ the number $k$ of heads in five tosses is
+Binomial$(5,\frac12)$ under $\tP$ and $S_5=80+10(2k-5)$. The call pays $(S_5-80)^+=(20k-50)^+$:
+$10$ for $k=3$, $30$ for $k=4$, $50$ for $k=5$. With $r=0$,
+\begin{equation}
+V_0=\tfrac{1}{32}\bigl[\tbinom53\,10+\tbinom54\,30+\tbinom55\,50\bigr]=\frac{100+150+50}{32}=\frac{300}{32}=9.375 .
+\end{equation}
+For illustration, $V_1(H)=14.375$, $V_1(T)=4.375$, $\Delta_0=\frac{14.375-4.375}{20}=0.5$.}
+\par\textbf{Answer.} (i) Backward induction \eqref{q5alg} with node-dependent $\tp_n=\frac{1+r_n-d_n}{u_n-d_n}$
+and discount $1+r_n$; (ii) $\Delta_n$ in \eqref{q5d}; (iii) $V_0=9.375$. Agrees with the manual.
+\refbib{rules/01\_binomial-american.md, ``Multi-period backward induction''; deck class-01, ``Multi-period replication (Shreve I, Theorem 1.2.2)''; S-I \S1.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{[medium] American put, call and straddle on a three-period tree}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance I} (Springer, 2004), Ch.~4, Exercise 4.1. \SIsrc,
+pp.~31--32 [PDF pp.~31--32]. Solution in that manual.}
+
+In the three-period model of Figure 1.2.2 of Chapter 1, let the interest rate be $r=\frac14$ so the
+risk-neutral probabilities are $\tp=\tq=\frac12$.
+\begin{enumerate}[label=(\roman*)]
+\item Determine the price at time zero, denoted $V_0^P$, of the American put that expires at time three and
+has intrinsic value $g^P(s)=(4-s)^+$.
+\item Determine the price at time zero, denoted $V_0^C$, of the American call that expires at time three
+and has intrinsic value $g^C(s)=(s-4)^+$.
+\item Determine the price at time zero, denoted $V_0^S$, of the American straddle that expires at time
+three and has intrinsic value $g^S(s)=g^P(s)+g^C(s)$.
+\item Explain why $V_0^S<V_0^P+V_0^C$.
+\end{enumerate}
+
+\begin{refmaterial}
+S-I Figure 1.2.2 (three-period model; values as used in the on-disk manual's solution and in the Class 01
+deck): $S_0=4$, $u=2$, $d=\frac12$; $S_1\in\{8,2\}$; $S_2\in\{16,4,1\}$; $S_3\in\{32,8,2,0.5\}$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $S_n=4\cdot2^{j}(1/2)^{n-j}$ with $j$ heads; $\frac{1}{1+r}\tp=\frac{1}{1+r}\tq=\frac{0.5}{1.25}=0.4$.
+\item American algorithm: $V_3=g(S_3)$, $V_n=\max\{g(S_n),\,0.4[V_{n+1}(H)+V_{n+1}(T)]\}$.
+\end{notacao}
+\passo{1 --- (i) put}{Time 3: $V_3=0,0,2,3.5$ at $S_3=32,8,2,0.5$. Time 2: $S_2=16$: $\max\{0,0\}=0$;
+$S_2=4$: $\max\{0,0.4(0+2)\}=0.8$; $S_2=1$: $\max\{3,0.4(2+3.5)=2.2\}=3$ (exercise). Time 1: $S_1=8$:
+$\max\{0,0.4(0+0.8)\}=0.32$; $S_1=2$: $\max\{2,0.4(0.8+3)=1.52\}=2$ (exercise). Time 0:
+$\max\{0,0.4(0.32+2)\}=0.928$. So $V_0^P=0.928$; exercise at the first time $S_n\le2$.}
+\passo{2 --- (ii) call: no early exercise}{Claim: for $g$ convex with $g(0)=0$ and $r\ge0$, the American
+and European prices coincide (S-I Theorem 4.5.1). Proof. For $\lambda\ge1$, convexity and $g(0)=0$ give
+$g(x)=g\bigl(\tfrac1\lambda(\lambda x)+(1-\tfrac1\lambda)0\bigr)\le\tfrac1\lambda g(\lambda x)$. With conditional
+Jensen and the martingale property $\tE_n[S_{n+1}]=(1+r)S_n$,
+\begin{equation}
+\tE_n\Bigl[\frac{g(S_{n+1})}{(1+r)^{n+1}}\Bigr]\ge\frac{g\bigl((1+r)S_n\bigr)}{(1+r)^{n+1}}\ge\frac{(1+r)g(S_n)}{(1+r)^{n+1}}=\frac{g(S_n)}{(1+r)^n},
+\end{equation}
+so $\bigl((1+r)^{-n}g(S_n)\bigr)$ is a $\tP$-submartingale. By optional sampling for bounded stopping times,
+$\tE[(1+r)^{-\tau\wedge N}g(S_{\tau\wedge N})]\le\tE[(1+r)^{-N}g(S_N)]$; and since $g\ge0$, stopping at
+$\infty$ (payoff 0) is no better. Hence $\tau=N$ is optimal and $V_0^C$ equals the European price.
+Here $g^C(s)=(s-4)^+$ qualifies. European backward induction: $V_3=28,4,0,0$; $V_2=0.4(28+4)=12.8$,
+$0.4(4+0)=1.6$, $0$; $V_1=0.4(12.8+1.6)=5.76$, $0.4(1.6)=0.64$; $V_0^C=0.4(5.76+0.64)=2.56$. Intrinsic
+values are never higher (e.g.\ $8-4=4<5.76$), confirming no early exercise.}
+\passo{3 --- (iii) straddle}{$g^S(s)=|4-s|$. Time 3: $28,4,2,3.5$. Time 2: $S=16$: $\max\{12,0.4(32)=12.8\}=12.8$;
+$S=4$: $\max\{0,0.4(6)=2.4\}=2.4$; $S=1$: $\max\{3,0.4(5.5)=2.2\}=3$. Time 1: $S=8$: $\max\{4,0.4(15.2)=6.08\}=6.08$;
+$S=2$: $\max\{2,0.4(5.4)=2.16\}=2.16$. Time 0: $\max\{0,0.4(8.24)\}=3.296$.}
+\passo{4 --- (iv) strict inequality}{For any stopping times, $\max$ over a single $\tau$ applied to the sum is
+at most the sum of the separate maxima:
+$V_0^S=\max_\tau\tE[\cdot(g^P+g^C)]\le\max_\tau\tE[\cdot g^P]+\max_\sigma\tE[\cdot g^C]=V_0^P+V_0^C$.
+The straddle holder must exercise both legs at the same time; the owner of a separate put and call
+exercises the put the first time $S_n\le2$ and holds the call to time 3. The optimal rules differ (at
+$S_1=2$ the straddle continues, $2.16>2$, the put stops), so the inequality is strict:
+$3.296<0.928+2.56=3.488$.}
+\par\textbf{Answer.} $V_0^P=0.928$, $V_0^C=2.56$, $V_0^S=3.296<3.488$. Agrees with the manual.
+\refbib{rules/01\_binomial-american.md, ``American claims (S-I ch.~4)''; deck class-01, ``Structure of the American price''; S-I \S4.2, \S4.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{[medium] When the CRR tree has negative probabilities}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed.\ (Pearson, 2018), Ch.~21
+``Basic Numerical Procedures'', Practice Question 21.7, printed p.~512 [PDF p.~512]. Answer in the on-disk
+Student Solutions Manual.}
+
+Show that the probabilities in a Cox, Ross, and Rubinstein binomial tree are negative when the condition
+in footnote 9 holds.
+
+\begin{refmaterial}
+In this edition the condition is in footnote 8 (p.~488 [PDF p.~488]); footnote 9 of Chapter 21 is a
+literature reference (Figlewski and Gao). The Solutions Manual states the problem with ``footnote 8''.
+Footnote 8: ``When time steps are so large that $\sigma<|(r-q)\sqrt{\Delta t}|$, the Cox, Ross, and
+Rubinstein tree gives negative probabilities. The alternative procedure described here does not have that
+drawback.'' The CRR tree, HU \S21.1, pp.~473--474, equations (21.4)--(21.7):
+\[
+p=\frac{a-d}{u-d}\ \ (21.4),\qquad u=e^{\sigma\sqrt{\Delta t}}\ \ (21.5),\qquad d=e^{-\sigma\sqrt{\Delta t}}\ \ (21.6),\qquad a=e^{(r-q)\Delta t}\ \ (21.7).
+\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\sigma>0$: volatility; $r$: risk-free rate; $q$: yield; $\Delta t>0$: step; $p$, $1-p$: up and down probabilities.
+\end{notacao}
+\passo{1 --- signs of the probabilities}{From (21.4), $p=\frac{a-d}{u-d}$ and $1-p=\frac{u-a}{u-d}$ with
+$u-d>0$. So $p<0\iff a<d$ and $1-p<0\iff a>u$.}
+\passo{2 --- translate into rates}{Since $\exp$ is increasing,
+$a<d\iff(r-q)\Delta t<-\sigma\sqrt{\Delta t}\iff(q-r)\sqrt{\Delta t}>\sigma$, and
+$a>u\iff(r-q)\Delta t>\sigma\sqrt{\Delta t}\iff(r-q)\sqrt{\Delta t}>\sigma$ (divide by $\sqrt{\Delta t}>0$).
+The union of the two is $\sigma<|r-q|\sqrt{\Delta t}$, footnote 8's condition. Conversely if
+$\sigma>|r-q|\sqrt{\Delta t}$ then $d<a<u$ and $p\in(0,1)$; at equality one probability is $0$ and the tree
+is degenerate.}
+\passo{3 --- link to no-arbitrage}{$d<a<u$ is the tree's version of $0<d<1+r<u$ (Question 1), with growth
+factor $a$ in place of $1+r$. A negative probability means one asset dominates the other on the tree:
+e.g.\ $a>u$ means the carry beats the stock even in the up state.}
+\passo{4 --- maximum step}{Equivalently the CRR tree is valid iff $\Delta t<\sigma^2/(r-q)^2$. For the FX
+data of HU Example 21.6 ($\sigma=0.04$, $r-r_f=-0.04$) the bound is $\Delta t<1$ year: with
+$\Delta t=0.25$, $p=0.2463$; with $\Delta t=1.5$, $p=-0.1064$. The equal-probability tree of HU \S21.4
+(Question 10) avoids this.}
+\par\textbf{Answer.} $p<0$ iff $(q-r)\sqrt{\Delta t}>\sigma$ and $1-p<0$ iff $(r-q)\sqrt{\Delta t}>\sigma$;
+together, $\sigma<|r-q|\sqrt{\Delta t}$. Agrees with the manual (which cites footnote 8).
+\refbib{rules/01\_binomial-american.md, ``CRR and Jarrow--Rudd parameterisations'' and pitfall ``$\tilde p\notin(0,1)$''; HU \S21.1, \S21.4.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{[medium] American call with a discrete dividend}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed.\ (Pearson, 2018), Ch.~21,
+Practice Question 21.12, printed p.~512 [PDF p.~512]. Answer in the on-disk Student Solutions Manual.}
+
+A 3-month American call option on a stock has a strike price of \$20. The stock price is \$20, the risk-free
+rate is 3\% per annum, and the volatility is 25\% per annum. A dividend of \$2 is expected in 1.5 months.
+Use a three-step binomial tree to calculate the option price.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $S_0=20$, $K=20$, $r=0.03$, $\sigma=0.25$, $T=0.25$, $N=3$, $\Delta t=1/12$; dividend $D=2$ at $\tau_D=0.125$.
+\item $S^*_t$: stock price minus the present value of the dividends paid before maturity (the part that is modelled by the tree, HU \S21.3).
+\item $(n,j)$: node at step $n$ with $j$ up moves; $f_{n,j}$: option value there.
+\end{notacao}
+\passo{1 --- why not a tree on $S$}{Subtracting a cash dividend from the nodes of a tree on $S$ breaks
+recombination ($(uS-D)d\neq(dS-D)u$). The standard fix models $S^*$ with volatility $\sigma$ and adds
+back $\mathrm{PV}_t(D)=De^{-r(\tau_D-t)}$ at nodes with $t<\tau_D$.}
+\passo{2 --- parameters}{$\mathrm{PV}_0(D)=2e^{-0.03\times0.125}=1.9925$, $S^*_0=18.0075$;
+$u=e^{0.25\sqrt{1/12}}=1.0748$, $d=0.9304$, $a=e^{0.03/12}=1.002503$, $p=\frac{a-d}{u-d}=0.4993$.
+Nodes at $t=1/12$ also get $\mathrm{PV}_{1/12}(D)=2e^{-0.03/24}=1.9975$.}
+\passo{3 --- stock tree}{Step 0: $20$. Step 1: $19.3551+1.9975=21.3526$; $16.7537+1.9975=18.7512$.
+Step 2 (after the dividend): $20.8036$, $18.0075$, $15.5872$. Step 3: $22.3605$, $19.3551$, $16.7537$, $14.5019$.}
+\passo{4 --- backward induction}{Step 3: $f=2.3605,0,0,0$. Step 2:
+\[
+f_{2,2}=\max\{0.8036,\ e^{-r\Delta t}p\times2.3605\}=\max\{0.8036,\ 1.1756\}=1.1756,\qquad f_{2,1}=f_{2,0}=0.
+\]
+Step 1, up node: continuation $e^{-r\Delta t}(p\times1.1756+(1-p)\times0)=0.5855$, intrinsic $21.3526-20=1.3526$
+$\Rightarrow$ exercise, $f_{1,1}=1.3526$; down node: $0$. Step 0:
+$f_0=\max\{0,\ e^{-r\Delta t}(0.4993\times1.3526)\}=0.6737$.}
+\passo{5 --- reading}{Early exercise is optimal just before the ex-dividend date at the up node: holding
+loses the \$2 dividend, which outweighs the time value of the remaining call. Without early exercise the
+same tree gives $e^{-r\Delta t}p\times0.5855=0.2916$ at time 0, so the right to exercise is worth most of
+the price here. With no dividends an American call is never exercised early (Question 6, Step 2).}
+\par\textbf{Answer.} $\$0.674$; exercise at the up node at 1 month. Agrees with the manual (0.674; 0.690
+with 100 steps).
+\refbib{rules/01\_binomial-american.md, ``Discrete dividends''; deck class-01, ``Dividends in a tree (Hull 21.3)''; HU \S21.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{[hard] Forced exercise and bounds on the American put}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance I} (Springer, 2004), Ch.~4, Exercises 4.6 and 4.7.
+\SIsrc, pp.~36--37 [PDF pp.~36--37]. Solutions in that manual.}
+
+\textbf{Exercise 4.6} (Estimating American put prices). For each $n$, where $n=0,1,\dots,N$, let $G_n$ be a
+random variable depending on the first $n$ coin tosses. The time-zero value of a derivative security that
+can be exercised at nay [sic] time $n\le N$ for payoff $G_n$ but must be exercised at time $N$ if it has not
+been exercised before that time is
+\[
+V_0^*=\max_{\tau\in\mathcal S_0,\ \tau\le N}\tE\Bigl[\frac{1}{(1+r)^\tau}G_\tau\Bigr].\tag{4.8.3}
+\]
+In contrast to equation (4.4.1) in the Definition 4.4.1 for American derivative securities, here we consider
+only stopping times that take one of the values $0,1,\dots,N$ and not the value $\infty$.
+\begin{enumerate}[label=(\roman*)]
+\item Consider $G_n=K-S_n$, the derivative security that permits its owner to sell one share of stock for
+payment $K$ at any time up to and including $N$, but if the owner does not sell by time $N$, then she must do
+so at time $N$. Show that the optimal exercise policy is to sell the stock at time zero and that the value of
+this derivative security is $K-S_0$.
+\item Explain why a portfolio that holds the derivative security in (i) and a European call with strike $K$
+and expiration time $N$ is at least as valuable as an American put struck at $K$ with expiration time $N$.
+Denote the time-zero value of the European call by $V_0^{EC}$ and the time-zero value of the American put by
+$V_0^{AP}$. Conclude that the upper bound
+\[
+V_0^{AP}\le K-S_0+V_0^{EC}\tag{4.8.4}
+\]
+on $V_0^{AP}$ holds.
+\item Use put--call parity (Exercise 2.11 of Chapter 2) to derive the lower bound on $V_0^{AP}$:
+\[
+\frac{K}{(1+r)^N}-S_0+V_0^{EC}\le V_0^{AP}.\tag{4.8.5}
+\]
+\end{enumerate}
+\textbf{Exercise 4.7.} For the class of derivative securities described in Exercise 4.6 whose time-zero price
+is given by (4.8.3), let $G_n=S_n-K$. This derivative security permits its owner to buy one share of stock in
+exchange for a payment of $K$ at any time up to the expiration time $N$. If the purchase has not been made at
+time $N$, it must be made then. Determine the time-zero value and optimal exercise policy for this
+derivative security.
+
+\begin{refmaterial}
+\emph{Definition 4.4.1 / (4.4.1)} (as stated in the manual's chapter summary, p.~30): for an American
+derivative security with intrinsic values $G_n$,
+$V_n=\max_{\tau\in\mathcal S_n}\tE_n\bigl[\ind_{\{\tau\le N\}}(1+r)^{-(\tau-n)}G_\tau\bigr]$, where
+$\mathcal S_n$ is the set of stopping times with values in $\{n,n+1,\dots,N,\infty\}$; an American put has
+$G_n=K-S_n$ and value $V_0^{AP}$ from this formula at $n=0$. The model is the $N$-period binomial model
+with $0<d<1+r<u$ and $\tP$ the risk-neutral measure.
+\emph{Exercise 2.11} (Put--call parity), manual pp.~17--18 [PDF pp.~17--18]: ``Consider a stock that pays no
+dividend in an $N$-period binomial model. A European call has payoff $C_N=(S_N-K)^+$ at time $N$. The price
+$C_n$ of this call at earlier times is given by the risk-neutral pricing formula (2.4.11):
+$C_n=\tE_n\bigl[\frac{C_N}{(1+r)^{N-n}}\bigr]$, $n=0,1,\dots,N-1$. Consider also a put with payoff
+$P_N=(K-S_N)^+$ at time $N$, whose price at earlier time is $P_n=\tE_n\bigl[\frac{P_N}{(1+r)^{N-n}}\bigr]$,
+$n=0,1,\dots,N-1$. Finally, consider a forward contract to buy one share of stock at time $N$ for $K$ dollars.
+The price of this contract at time $N$ is $F_N=S_N-K$, and its price at earlier times is
+$F_n=\tE_n\bigl[\frac{F_N}{(1+r)^{N-n}}\bigr]$, $n=0,1,\dots,N-1$. (Note that, unlike the call, the forward
+contract requires that the stock be purchased at time $N$ for $K$ dollars and has a negative payoff if
+$S_N<K$.) (i) If at time zero you buy a forward contract and a put, and hold them until expiration, explain
+why the payoff you receive is the same as the payoff of call; i.e., explain why $C_N=F_N+P_N$. (ii) Using
+the risk-neutral pricing formulas given above for $C_n$, $P_n$, and $F_n$ and the linearity of conditional
+expectations, show that $C_n=F_n+P_n$ for every $n$. (iii) Using the fact that the discounted stock price is a
+martingale under the risk-neutral measure, show that $F_0=S_0-\frac{K}{(1+r)^N}$. (iv) Suppose you begin at
+time zero with $F_0$, buy one share of stock, borrowing money as necessary to do that, and make no further
+trades. Show that at time $N$ you have a portfolio valued at $F_N$. (This is called a static replication of
+the forward contract. If you sell the forward contract for $F_0$ at time zero, you can use this static
+replication to hedge your short position in the forward contract.) (v) The forward price of the stock at time
+zero is defined to be that value of $K$ that causes the forward contract to have price zero at time zero. The
+forward price in this model is $(1+r)^NS_0$. Show that, at time zero, the price of a call struck at the
+forward price is the same as the price of a put struck at the forward price. This fact is called put-call
+parity. (vi) If we choose $K=(1+r)^NS_0$, we just saw in (v) that $C_0=P_0$. Do we have $C_n=P_n$ for every $n$?''
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\mathcal S_0^N$: stopping times with values in $\{0,\dots,N\}$; $\mathcal S_0$: values in $\{0,\dots,N,\infty\}$.
+\item $\beta_n=(1+r)^{-n}$: discount factor; assume $r>0$ and $K>0$ (as in S-I's examples).
+\item $V_0^{EC},V_0^{EP}$: European call and put prices; $V_0^{AP}$: American put price.
+\end{notacao}
+\passo{1 --- the tool: optional sampling}{$(\beta_nS_n)$ is a $\tP$-martingale. For a bounded stopping time
+$\tau\le N$, write $\beta_\tau S_\tau=S_0+\sum_{k=0}^{N-1}\ind_{\{\tau>k\}}(\beta_{k+1}S_{k+1}-\beta_kS_k)$; the event
+$\{\tau>k\}$ is determined by the first $k$ tosses, so each term has $\tE_k$-mean zero and
+$\tE[\beta_\tau S_\tau]=S_0$. The same holds for any martingale, e.g.\ $(\beta_nC_n)$ for the European call.}
+\passo{2 --- 4.6(i)}{For $\tau\in\mathcal S_0^N$, by Step 1,
+\begin{equation}
+\tE[\beta_\tau(K-S_\tau)]=K\,\tE[\beta_\tau]-S_0\le K-S_0,
+\end{equation}
+since $\beta_\tau\le1$, with equality iff $\beta_\tau=1$ a.s., i.e.\ $\tau=0$ (as $r>0$). So $V_0^*=K-S_0$ and
+the unique optimal policy is to sell at time zero. Intuition: the stock will be delivered for $K$ in any case;
+receiving $K$ earlier is better when $r>0$.}
+\passo{3 --- 4.6(ii): pathwise domination}{Let $\tau\in\mathcal S_0$ be any exercise rule for the American
+put and $\tau'=\tau\wedge N\in\mathcal S_0^N$. Use $\tau'$ for the forced-exercise claim of (i) and hold the
+call (value $C_n$). At $\tau'$ the portfolio is worth $(K-S_{\tau'})+C_{\tau'}$. Since
+$C_n=\tE_n[\beta_N(S_N-K)^+]/\beta_n\ge\tE_n[\beta_N(S_N-K)]/\beta_n=S_n-K(1+r)^{-(N-n)}\ge S_n-K$ and $C_n\ge0$,
+\begin{equation}
+(K-S_{\tau'})+C_{\tau'}\ge\max\{K-S_{\tau'},\,0\}\ge\ind_{\{\tau\le N\}}(K-S_\tau)^+ .\label{q9dom}
+\end{equation}
+(On $\{\tau=\infty\}$ the right side is $0$.) Discount, take $\tE$, and use Step 1 for the martingale $\beta_nC_n$:
+\[
+\tE[\ind_{\{\tau\le N\}}\beta_\tau(K-S_\tau)^+]\le\tE[\beta_{\tau'}(K-S_{\tau'})]+\tE[\beta_{\tau'}C_{\tau'}]\le(K-S_0)+V_0^{EC}.
+\]
+Maximise the left side over $\tau\in\mathcal S_0$: $V_0^{AP}\le K-S_0+V_0^{EC}$, which is (4.8.4).}
+\passo{4 --- 4.6(iii)}{$\tau\equiv N$ is admissible for the American put, so $V_0^{AP}\ge V_0^{EP}$. By
+Exercise 2.11, $C_N=F_N+P_N$ ((i): $S_N-K+(K-S_N)^+=(S_N-K)^+$), hence $C_0=F_0+P_0$ by linearity, and
+$F_0=\tE[\beta_N(S_N-K)]=S_0-K(1+r)^{-N}$ by the martingale property. Therefore
+$V_0^{AP}\ge V_0^{EP}=V_0^{EC}-S_0+K(1+r)^{-N}$, which is (4.8.5).}
+\passo{5 --- Exercise 4.7}{For $\tau\in\mathcal S_0^N$, $\tE[\beta_\tau(S_\tau-K)]=S_0-K\tE[\beta_\tau]\le S_0-K\beta_N$,
+with equality iff $\tau=N$. So the value is $S_0-\dfrac{K}{(1+r)^N}$ (the forward contract's value $F_0$) and
+the optimal policy is to wait until $N$: paying $K$ later is cheaper. This is the mechanism behind
+Question 6, Step 2: a call holder gains nothing by paying the strike early.}
+\passo{6 --- numerical illustration}{On the tree of Question 6 ($S_0=4$, $K=4$, $N=3$, $r=\frac14$):
+lower bound $4/1.25^3-4+2.56=0.608$, $V_0^{AP}=0.928$, upper bound $0+2.56=2.56$. The check script
+verifies both bounds on that tree for $K=3,4,5,6$.}
+\par\textbf{Answer.} 4.6(i): value $K-S_0$, exercise at time $0$; (ii)--(iii):
+$\frac{K}{(1+r)^N}-S_0+V_0^{EC}\le V_0^{AP}\le K-S_0+V_0^{EC}$; 4.7: value $S_0-K(1+r)^{-N}$, exercise at $N$.
+The manual proves (i) by backward induction; the optional-sampling argument here is equivalent and gives
+uniqueness of the optimal time when $r>0$.
+\refbib{rules/01\_binomial-american.md, ``American claims'' (optimal stopping, supermartingale); deck class-01, ``American derivatives (Shreve I, ch.~4)''; S-I \S4.3--4.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{[hard] Matching moments: equal-probability binomial and trinomial trees}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th Global ed.\ (Pearson, 2018), Ch.~21,
+Further Question 21.29, printed pp.~514--515 [PDF pp.~514--515]. Solution in the on-disk Student Solutions Manual.}
+
+Answer the following questions concerned with the alternative procedures for constructing trees in Section 21.4:
+\begin{enumerate}[label=(\alph*)]
+\item Show that the binomial model in Section 21.4 is exactly consistent with the mean and variance of the
+change in the logarithm of the stock price in time $\Delta t$.
+\item Show that the trinomial model in Section 21.4 is consistent with the mean and variance of the change
+in the logarithm of the stock price in time $\Delta t$ when terms of order $(\Delta t)^2$ and higher are ignored.
+\item Construct an alternative to the trinomial model in Section 21.4 so that the probabilities are 1/6, 2/3,
+and 1/6 on the upper, middle, and lower branches emanating from each node. Assume that the branching is from
+$S$ to $Su$, $Sm$, or $Sd$ with $m^2=ud$. Match the mean and variance of the change in the logarithm of the
+stock price exactly.
+\end{enumerate}
+
+\begin{refmaterial}
+HU \S21.4, pp.~487--489 [PDF pp.~487--489]: ``The change in $\ln S$ in time $\Delta t$ in a risk-neutral world has
+mean $(r-q-\sigma^2/2)\Delta t$ and standard deviation $\sigma\sqrt{\Delta t}$. These can be matched by setting
+$p=0.5$ and
+\[
+u=e^{(r-q-\sigma^2/2)\Delta t+\sigma\sqrt{\Delta t}},\qquad d=e^{(r-q-\sigma^2/2)\Delta t-\sigma\sqrt{\Delta t}}\text{''}.
+\]
+Trinomial trees: ``Suppose that $p_u$, $p_m$, and $p_d$ are the probabilities of up, middle, and down
+movements at each node and $\Delta t$ is the length of the time step. For an asset paying dividends at a rate
+$q$, parameter values that match the mean and standard deviation of changes in $\ln S$ are
+\[
+u=e^{\sigma\sqrt{3\Delta t}},\quad d=1/u,\quad
+p_d=-\sqrt{\frac{\Delta t}{12\sigma^2}}\Bigl(r-q-\frac{\sigma^2}{2}\Bigr)+\frac16,\quad p_m=\frac23,\quad
+p_u=\sqrt{\frac{\Delta t}{12\sigma^2}}\Bigl(r-q-\frac{\sigma^2}{2}\Bigr)+\frac16\text{''}.
+\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\nu=r-q-\sigma^2/2$; $X=\ln(S_{t+\Delta t}/S_t)$: one-step log change; targets $\E X=\nu\Delta t$, $\mathrm{Var}\,X=\sigma^2\Delta t$.
+\item $h=\sigma\sqrt{3\Delta t}$: trinomial log step; $k=\sqrt{\Delta t/(12\sigma^2)}\,\nu$, so $p_u=\frac16+k$, $p_d=\frac16-k$.
+\end{notacao}
+\passo{1 --- (a)}{$X=\nu\Delta t\pm\sigma\sqrt{\Delta t}$ with probability $\frac12$ each. Then
+$\E X=\nu\Delta t$ and $\mathrm{Var}\,X=\frac12(\sigma\sqrt{\Delta t})^2+\frac12(-\sigma\sqrt{\Delta t})^2=\sigma^2\Delta t$, exactly.}
+\passo{2 --- (b) mean}{$X\in\{h,0,-h\}$ with probabilities $p_u,p_m,p_d$. $\E X=(p_u-p_d)h=2kh$ and
+$kh=\nu\sqrt{\frac{\Delta t}{12\sigma^2}}\,\sigma\sqrt{3\Delta t}=\nu\Delta t\sqrt{\tfrac{3}{12}}=\tfrac12\nu\Delta t$, so
+$\E X=\nu\Delta t$ exactly.}
+\passo{3 --- (b) variance}{$\E X^2=(p_u+p_d)h^2=\frac13\cdot3\sigma^2\Delta t=\sigma^2\Delta t$, hence
+\begin{equation}
+\mathrm{Var}\,X=\sigma^2\Delta t-\nu^2(\Delta t)^2,
+\end{equation}
+which matches $\sigma^2\Delta t$ up to a term of order $(\Delta t)^2$. (Validity needs $p_d,p_u\ge0$, i.e.\
+$|k|\le\frac16$, i.e.\ $\Delta t\le\sigma^2/(3\nu^2)$.)}
+\passo{4 --- (c) construction}{Let $x_u=\ln u$, $x_m=\ln m$, $x_d=\ln d$. The condition $m^2=ud$ means
+$x_m=\frac12(x_u+x_d)$, so write $x_u=x_m+h'$, $x_d=x_m-h'$. Mean:
+$\frac16(x_m+h')+\frac23x_m+\frac16(x_m-h')=x_m$, so $x_m=\nu\Delta t$. Variance:
+$\frac16h'^2+\frac16h'^2=\frac13h'^2=\sigma^2\Delta t$, so $h'=\sigma\sqrt{3\Delta t}$. Therefore
+\begin{equation}
+m=e^{(r-q-\sigma^2/2)\Delta t},\quad u=e^{(r-q-\sigma^2/2)\Delta t+\sigma\sqrt{3\Delta t}},\quad d=e^{(r-q-\sigma^2/2)\Delta t-\sigma\sqrt{3\Delta t}},
+\end{equation}
+which matches both moments exactly for every $\Delta t$, with probabilities that never go negative.}
+\passo{5 --- beyond the question: the drift of $S$ itself}{Matching the moments of $\ln S$ does not make
+$e^{-(r-q)\Delta t}S$ an exact martingale on the tree. With $x=\sigma\sqrt{\Delta t}$:
+(a) $\E[e^X]=e^{\nu\Delta t}\cosh x=e^{(r-q)\Delta t}e^{-x^2/2}\cosh x=e^{(r-q)\Delta t}\bigl(1-\tfrac{x^4}{12}+O(x^6)\bigr)$,
+an error $-\sigma^4(\Delta t)^2/12$ per step; (c) $\E[e^X]=e^{\nu\Delta t}\bigl(\tfrac23+\tfrac13\cosh(\sqrt3x)\bigr)
+=e^{(r-q)\Delta t}\bigl(1-\tfrac{x^2}{2}+\tfrac{x^4}{8}\bigr)\bigl(1+\tfrac{x^2}{2}+\tfrac{x^4}{8}\bigr)+O(x^6)
+=e^{(r-q)\Delta t}(1+O(\Delta t^3))$. The 1/6--2/3--1/6 tree is more accurate because its fourth central
+moment, $\frac13h'^4=3\sigma^4\Delta t^2$, equals the normal's. Over $T/\Delta t$ steps an error of order
+$\Delta t^2$ per step accumulates to $O(\Delta t)$, consistent with the $O(1/N)$ convergence of tree prices.}
+\par\textbf{Answer.} (a) mean $\nu\Delta t$, variance $\sigma^2\Delta t$ exactly; (b) mean exact, variance
+$\sigma^2\Delta t-\nu^2\Delta t^2$; (c) $m=e^{\nu\Delta t}$, $u,d=me^{\pm\sigma\sqrt{3\Delta t}}$. Agrees with the
+manual, which states (c) with $q=0$.
+\refbib{rules/01\_binomial-american.md, ``CRR and Jarrow--Rudd parameterisations''; deck class-01, ``From trees to Black--Scholes: CRR parameterisation''; HU \S21.1, \S21.4.}
+\end{sol}
+
+\end{document}

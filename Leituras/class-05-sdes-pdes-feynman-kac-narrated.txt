@@ -1,0 +1,435 @@
+Class 05. Stochastic differential equations, discretisation, Feynman–Kac, partial differential equations and the American free boundary. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 05 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: stochastic differential equations and the Markov property, the Kolmogorov equations, Feynman–Kac and the Black–Scholes–Merton equation, the Euler and Milstein schemes, Crank–Nicolson, and the American put as a free-boundary problem.
+
+The script has twenty-two parts. Parts one to fifteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts sixteen to twenty-two are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "d X equals beta d t plus gamma d W" is how a stochastic differential is said. "g sub t" is the partial derivative of g with respect to time; "g sub x" is the partial derivative with respect to the space variable; "g sub x x" is the second partial derivative of g with respect to x, twice. "X hat sub n" is the numerical approximation at the n-th grid time. "Delta t" is the time step and "Delta W sub n" is the Brownian increment over the n-th step. After each formula you will hear what it means.
+
+A warning about letters. This class uses beta and gamma for two different things. In the stochastic differential equation, beta is the drift coefficient and gamma is the diffusion coefficient. On the finite-difference slides, alpha sub i, beta sub i and gamma sub i are the three coefficients of a grid row. And on the convergence slide, the deck calls the strong order gamma and the weak order beta. Each time, the script says which is meant. The letter tau is also used twice: as the time to expiry, T minus t, and, for the American put, as a stopping time.
+
+Three scope notes from the source. First, Karatzas and Shreve chapters 4 and 5 are listed as advanced reference only. Second, Feynman–Kac is proved here assuming the function is smooth enough, once differentiable in time and twice in space; the growth and integrability conditions are stated, not proved. Third, the variance of the Cox–Ingersoll–Ross process is left as an exercise in the book, and the finite-expiry American put has no closed form. The deck's two figures, a finite-difference stencil and an exercise-boundary sketch, are described in words.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous class, class 04: the Itô integral, the Itô–Doeblin formula, and geometric Brownian motion and the Ornstein–Uhlenbeck process solved by hand.
+
+This class: stochastic differential equations, with existence, uniqueness and the Markov property; generators and the Kolmogorov equations; Feynman–Kac and the Black–Scholes–Merton partial differential equation; the Euler and Milstein schemes; Crank–Nicolson; and the American put as a free-boundary, or complementarity, problem.
+
+Next class, class 06: Girsanov's theorem gives the measure under which the Feynman–Kac expectation is the price; then closed-form and higher-order Greeks.
+
+The model courses. The deck names Martin Haugh's Columbia IEOR E4707, topics two to three, and E4703, block five, on simulating stochastic differential equations; and NYU FRE-GY 6233, week six, the partial differential equation approach, Shreve volume two chapter 6, and week nine, the American option by finite differences. The rules file dates the NYU course to Spring 2026, calls Haugh's E4703 block five "SDE simulation and multilevel", and adds the "diffusions" module of Goodman's course at NYU Courant.
+
+Seven learning goals from the deck. One: state existence and uniqueness conditions for a stochastic differential equation and the Markov property of its solution. Two: write the generator and the backward and forward Kolmogorov equations. Three: prove Feynman–Kac, plain and discounted, and derive the Black–Scholes–Merton equation from it. Four: compute the Black–Scholes–Merton call price as a Feynman–Kac expectation. Five: derive Euler–Maruyama and Milstein, and distinguish strong from weak order. Six: discretise the Black–Scholes–Merton equation with Crank–Nicolson and solve it with the Thomas algorithm. Seven: formulate the American put as a linear complementarity problem and solve it by projected successive over-relaxation, called PSOR from here on.
+
+The rules file adds: solve geometric Brownian motion and Ornstein–Uhlenbeck, also called Vasicek, and know the transition law of Cox–Ingersoll–Ross, called CIR from here on; measure strong and weak orders; and solve the American put either by PSOR or by Brennan–Schwartz.
+
+Checklist for part one. You should be able to say what class 04 supplied, what class 06 will add, and list the seven goals.
+
+Part two. Stochastic differential equations, Shreve volume two, section six point two.
+
+The equation. d X of u equals beta of u and X of u, d u, plus gamma of u and X of u, d W of u, started from X of t equal to x. Beta is the drift coefficient, gamma the diffusion coefficient; both may depend on time and on the current state.
+
+A strong solution is an adapted process such that X of T equals x, plus the integral from t to T of beta of u and X of u, d u, plus the integral from t to T of gamma of u and X of u, d W of u. In words: the differential form is shorthand for this integral equation, with an ordinary integral for the drift and an Itô integral for the noise.
+
+The existence and uniqueness theorem, Øksendal Theorem five point two point one. Three conditions. First, linear growth: the absolute value of beta of t and x plus the absolute value of gamma of t and x is at most a constant C times one plus the absolute value of x. Second, the Lipschitz condition: the absolute value of beta of t and x minus beta of t and y, plus the absolute value of gamma of t and x minus gamma of t and y, is at most a constant D times the absolute value of x minus y. Third, the starting value has a finite second moment. Then there is a unique continuous solution, whose expected time-integral of X squared is finite.
+
+The rules file states the same theorem as: the equation has a unique strong solution on the interval from zero to T if beta and gamma are globally Lipschitz in x and satisfy linear growth.
+
+Which models pass. Geometric Brownian motion and Ornstein–Uhlenbeck satisfy both conditions. CIR does not: its diffusion coefficient is sigma times the square root of x, and the square root is not Lipschitz at zero, because its slope is infinite there. Uniqueness still holds by results of Yamada–Watanabe type; the deck cites Øksendal and Karatzas–Shreve chapter 5.
+
+The Markov property, Shreve volume two, section six point three. For any Borel function h, the conditional expectation of h of X of T, given the information F of t, equals g of t and X of t, where g of t and x is the expectation, started from x at time t, of h of X of T. In words: to forecast a function of the future state, you need only the current state, not the path that led there. The rules file states it as: solutions of stochastic differential equations are Markov.
+
+Checklist for part two. You should be able to write the integral form of a strong solution, state the linear-growth and Lipschitz conditions, say which condition CIR fails and where, and state the Markov property with its function g.
+
+Part three. Three stochastic differential equations you must know.
+
+The deck's table has three rows, each with the model, its equation and its solution or law.
+
+First, geometric Brownian motion. d S equals alpha S d t plus sigma S d W. Solution: S of t equals S of zero times e to the power sigma W of t plus the quantity alpha minus sigma squared over two, times t. It is lognormal. The rules file writes the same thing with mu as the drift: S of t equals S of zero times e to the power mu minus sigma squared over two, times t, plus sigma W of t.
+
+Second, Ornstein–Uhlenbeck, or Vasicek. d R equals alpha minus beta R, d t, plus sigma d W. Its solution is Gaussian, as derived in class 04. The rules file gives the transition law in mean-reversion form. Write d X equals kappa times theta minus X, d t, plus sigma d W, where kappa is the speed of reversion and theta is the long-run level. Then X of t, given X of zero, is normal with mean theta plus the quantity X of zero minus theta, times e to the minus kappa t, and variance sigma squared over two kappa, times one minus e to the minus two kappa t. In words: the mean decays exponentially from the starting point toward theta, and the variance rises toward sigma squared over two kappa.
+
+Third, Cox–Ingersoll–Ross. d R equals alpha minus beta R, d t, plus sigma times the square root of R, d W. Its law is a scaled non-central chi-squared distribution. The rules file, in the kappa and theta form, d r equals kappa times theta minus r, d t, plus sigma square root of r d W, says: r at time t, given r at time zero, is a scaled non-central chi-squared with four kappa theta over sigma squared degrees of freedom.
+
+The CIR mean by Itô, Shreve volume two, the examples of section four point four point three. Use the integrating factor e to the beta t. Step one: d of e to the beta t times R equals e to the beta t times the quantity beta R d t plus d R. Step two: substitute d R; the minus beta R d t cancels the plus beta R d t, leaving e to the beta t times the quantity alpha d t plus sigma square root of R d W. Step three: integrate from zero to t and take expectations. The Itô integral has mean zero, so the expectation of e to the beta t R of t equals R of zero plus alpha times the integral from zero to t of e to the beta s, d s, which is alpha over beta times e to the beta t minus one. Step four: multiply by e to the minus beta t. The expectation of R of t equals e to the minus beta t times R of zero, plus alpha over beta times one minus e to the minus beta t.
+
+What it means. CIR has the same mean as Vasicek, but R stays non-negative. It stays strictly positive if the Feller condition holds: two alpha at least sigma squared. In the rules file's notation, r stays positive if and only if two kappa theta is at least sigma squared. The variance follows by applying Itô to e to the two beta t times R squared; the deck leaves that as an exercise in the book.
+
+Checklist for part three. You should be able to write the three equations, give the Ornstein–Uhlenbeck transition mean and variance, name the CIR law and its degrees of freedom, derive the CIR mean in four steps, and state the Feller condition.
+
+Part four. The generator and the Kolmogorov equations.
+
+The generator of d X equals beta d t plus gamma d W, taken time-homogeneous for simplicity. A f of x equals beta of x times f prime of x, plus one half gamma of x squared times f double prime of x. Equivalently, A f of x is the limit, as t decreases to zero, of a fraction: the numerator is the expectation, started from x, of f of X of t, minus f of x; the denominator is t. In words: the generator is the instantaneous expected rate of change of f along the process. The rules file writes the generator as beta f sub x plus one half gamma squared f sub x x.
+
+Dynkin's formula, which follows from Itô–Doeblin. The expectation, started from x, of f of X of t equals f of x plus the expectation, started from x, of the integral from zero to t of A f of X of s, d s. In words: apply Itô to f of X, take expectations, and the d W term disappears, leaving only the generator.
+
+The backward equation. g of t and x, the expectation started from x at time t of h of X of T, satisfies g sub t plus A g equals zero, with terminal condition g of T and x equal to h of x. This is a partial differential equation in the starting point, t and x.
+
+The forward, or Fokker–Planck, equation, for the transition density p of t, x, T and y, in the end point T and y. The partial derivative of p with respect to T equals minus the partial derivative with respect to y of beta of y times p, plus one half the second partial derivative with respect to y, twice, of gamma of y squared times p. In words: the forward equation moves the density of the end point forward in time; the backward equation moves the expected payoff backward in the starting point.
+
+Brownian motion as a check. Its generator is one half the second derivative in x. Both equations reduce to the heat equation, solved by the Gaussian kernel p of tau, x and y from class 03.
+
+Checklist for part four. You should be able to write the generator two ways, state Dynkin's formula, write the backward equation with its terminal condition, write the forward equation, and say in which variables each one acts.
+
+Part five. The Feynman–Kac theorem, Shreve volume two, section six point four.
+
+The theorem. Let g of t and x be the expectation, started from x at time t, of h of X of T, for the equation of part two, with the expectation of the absolute value of h of X of T finite. Then g sub t of t and x, plus beta of t and x times g sub x of t and x, plus one half gamma of t and x squared times g sub x x of t and x, equals zero, with g of T and x equal to h of x.
+
+The proof, assuming g is once continuously differentiable in t and twice in x. Three steps.
+
+Step one, Markov plus tower. g of t and X of t equals the conditional expectation of h of X of T given F of t, by the Markov property. A conditional expectation of a fixed random variable, taken over a growing filtration, is a martingale, by the tower property. So g of t and X of t is a martingale.
+
+Step two, Itô–Doeblin. d g of t and X equals the bracket g sub t plus beta g sub x plus one half gamma squared g sub x x, times d t, plus gamma g sub x d W.
+
+Step three. A martingale has no d t term. So the bracket vanishes along every path, hence at every point t and x that X can visit.
+
+The key idea. Martingale, if and only if zero drift, if and only if the partial differential equation. This three-line argument reappears for every pricing equation in the course.
+
+Checklist for part five. You should be able to state Feynman–Kac with its terminal condition, give the three proof steps, and say exactly where the Markov property is used.
+
+Part six. Discounted Feynman–Kac and the Black–Scholes–Merton equation.
+
+The discounted version, Shreve volume two, section six point four. f of t and x equals the expectation, started from x at time t, of e to the minus r times T minus t, times h of X of T. It solves f sub t plus beta f sub x plus one half gamma squared f sub x x equals r f, with f of T and x equal to h of x.
+
+The same proof. e to the minus r t times f of t and X of t is now the martingale. Its differential is e to the minus r t times the bracket minus r f plus f sub t plus beta f sub x plus one half gamma squared f sub x x, times d t, plus a d W term. The product rule supplies the minus r f. Setting the bracket to zero gives the equation.
+
+The rules file states the general form with a state-dependent discount rate r of t and x. Let f of t and x be the expectation, started from x at time t, of e to the power minus the integral from t to T of r of u and X of u, d u, times h of X of T. If f is once differentiable in t and twice in x, with growth conditions, it solves f sub t plus beta f sub x plus one half gamma squared f sub x x minus r f equals zero, with f of T and x equal to h of x. The proof idea: e to the power minus the integral from zero to t of r, times f of t and X of t, is a martingale; set its d t term to zero.
+
+Black–Scholes–Merton as a special case. Under the risk-neutral measure, constructed in class 06, d S equals r S d t plus sigma S d W tilde. So beta equals r x and gamma equals sigma x. The call price c of t and x is the expectation under the risk-neutral measure, started from x at time t, of e to the minus r times T minus t, times the maximum of S of T minus K and zero. It satisfies the boxed equation: c sub t plus r x c sub x plus one half sigma squared x squared c sub x x equals r c, with c of T and x equal to the maximum of x minus K and zero.
+
+The rules file writes the same equation in the usual letters: the partial derivative of V with respect to t, plus r S times the partial derivative of V with respect to S, plus one half sigma squared S squared times the second partial derivative of V with respect to S, twice, minus r V, equals zero.
+
+The cross-check by hedging, Shreve volume two, section four point five. Hold a portfolio X with Delta equal to c sub x shares. Under the real-world dynamics, d S equals alpha S d t plus sigma S d W. The discounted portfolio has differential e to the minus r t times Delta sigma S d W, plus d t terms. The discounted option price has differential e to the minus r t times the bracket minus r c plus c sub t plus alpha S c sub x plus one half sigma squared S squared c sub x x, times d t, plus e to the minus r t sigma S c sub x d W. With Delta equal to c sub x the d W terms match. Equating the d t terms gives the same equation, and the real-world drift alpha cancels: it appears on both sides, as alpha S times c sub x.
+
+What it means. The price does not depend on the expected return of the stock. Feynman–Kac reaches that conclusion by averaging under a measure where the drift is r; hedging reaches it by cancellation.
+
+Checklist for part six. You should be able to state discounted Feynman–Kac with a constant and with a state-dependent rate, derive the Black–Scholes–Merton equation from it, and show alpha cancelling in the hedging argument.
+
+Part seven. Solving it: the Black–Scholes–Merton formula as an expectation.
+
+Set tau equal to T minus t, the time to expiry. Under the pricing measure, S of T equals x times e to the power minus sigma square root of tau times Y, plus the quantity r minus one half sigma squared, times tau, where Y is a standard normal. The minus sign in front of Y is a convention; Y and minus Y have the same law.
+
+When is the option exercised? S of T exceeds K if and only if the log of x over K plus r minus one half sigma squared times tau exceeds sigma square root of tau times Y, that is, if and only if Y is less than d minus. Here d plus or minus is a fraction. The numerator is the natural log of x over K, plus the quantity r plus or minus one half sigma squared, times tau. The denominator is sigma times the square root of tau.
+
+The price as two integrals. c equals one over the square root of two pi, times the integral from minus infinity to d minus of x times e to the power minus sigma square root of tau y minus one half sigma squared tau, times e to the power minus y squared over two, d y; minus K e to the minus r tau, times one over the square root of two pi, times the integral from minus infinity to d minus of e to the power minus y squared over two, d y. In the first integral the discount factor e to the minus r tau has cancelled the r tau inside S of T, which is why no r appears there.
+
+Complete the square. Minus sigma square root of tau y, minus one half sigma squared tau, minus one half y squared, equals minus one half times the quantity y plus sigma square root of tau, squared.
+
+Substitute z equal to y plus sigma square root of tau. The upper limit d minus becomes d minus plus sigma square root of tau, which is d plus. The first integral becomes x times the standard normal distribution function at d plus. The second integral is the standard normal distribution function at d minus.
+
+The result, boxed in the deck. c of t and x equals x times N of d plus, minus K e to the minus r tau times N of d minus. Here N is the standard normal cumulative distribution function.
+
+The check. Plug the formula back into the equation of part six, or let the lab's partial differential equation solver reproduce it numerically.
+
+Checklist for part seven. You should be able to write S of T in terms of a standard normal, show that exercise is the event Y less than d minus, set up the two integrals, complete the square, change variables, and state the formula.
+
+Part eight. Euler–Maruyama and Milstein.
+
+The grid: t sub n equals n Delta t, and the increments Delta W sub n are independent normals with mean zero and variance Delta t.
+
+The Euler scheme. X hat sub n plus one equals X hat sub n, plus beta of X hat sub n times Delta t, plus gamma of X hat sub n times Delta W sub n. In words: freeze both coefficients at the start of the step.
+
+Milstein from the Itô–Taylor expansion. Over one step, X sub n plus one equals X sub n, plus the integral of beta d s, plus the integral of gamma of X sub s, d W sub s. Euler freezes gamma. Milstein expands the integrand with Itô: gamma of X sub s is approximately gamma of X sub n, plus gamma prime of X sub n times gamma of X sub n, times W sub s minus W at t sub n. The new term is gamma times gamma prime times the integral from t sub n to t sub n plus one of W sub s minus W at t sub n, d W sub s. By the integral of W d W from class 04, that integral equals one half of Delta W sub n squared minus Delta t. So the new term is one half gamma gamma prime times the quantity Delta W sub n squared minus Delta t.
+
+The Milstein scheme. X hat sub n plus one equals X hat sub n plus beta Delta t plus gamma Delta W sub n, plus one half gamma gamma prime times the quantity Delta W sub n squared minus Delta t.
+
+For geometric Brownian motion, with beta equal to alpha S and gamma equal to sigma S, so gamma times gamma prime is sigma squared S: S hat sub n plus one equals S hat sub n times the quantity one plus alpha Delta t plus sigma Delta W sub n plus one half sigma squared times Delta W sub n squared minus Delta t.
+
+The rules file writes the same schemes with step h and a standard normal Z. Euler: X hat sub k plus one equals X hat sub k plus beta h plus gamma times the square root of h times Z sub k plus one. Milstein adds one half gamma gamma sub x, times h, times Z sub k plus one squared minus one. That is the same correction, because Delta W squared minus Delta t equals h times Z squared minus one.
+
+Checklist for part eight. You should be able to write Euler, derive the Milstein correction from the Itô–Taylor expansion using the integral of W d W, and write Milstein for geometric Brownian motion.
+
+Part nine. Strong versus weak convergence, Glasserman section six point one.
+
+Strong order: the expectation of the absolute value of X of T minus X hat sub N is at most C times Delta t to the power of the strong order. The deck calls the strong order gamma; this is not the diffusion coefficient. It measures pathwise accuracy, which matters when the path itself matters: path-dependent payoffs, pathwise Greeks, and multilevel Monte Carlo.
+
+Weak order: the absolute value of the expectation of f of X of T minus the expectation of f of X hat sub N is at most C times Delta t to the power of the weak order, for smooth f. The deck calls the weak order beta; again, not the drift. It measures the accuracy of prices.
+
+The orders, under smoothness conditions. Euler has strong order one half and weak order one. Milstein has strong order one and weak order one.
+
+Measuring strong error needs the same Brownian increments for the exact and the approximate solutions. For geometric Brownian motion the exact solution is computed from the sum of the Delta W sub n. The rules file adds: at coarse and fine levels, use the same Brownian path, by summing fine increments.
+
+Measuring weak error needs many paths: the bias is easily swamped by Monte Carlo noise. Use a payoff with a known expectation and report the bias with its standard error. The rules file adds: do not fit a convergence slope where statistical error dominates; increase the number of paths until the Monte Carlo error is far below the bias at the finest step.
+
+The pitfall on this slide: Euler for CIR can produce a negative R hat, and then its square root fails. The fix is full truncation, from Lord, Koekkoek and van Dijk. Use R hat plus, the maximum of R hat and zero, inside the drift and the diffusion: R hat sub n plus one equals R hat sub n, plus alpha minus beta times R hat plus sub n, times Delta t, plus sigma times the square root of R hat plus sub n, times Delta W sub n. The rules file stresses that the unclipped state is kept: only the coefficients see the truncated value.
+
+Checklist for part nine. You should be able to define strong and weak order, give both orders for Euler and Milstein, say why strong error needs the same increments and weak error needs many paths, and write the full-truncation CIR step.
+
+Part ten. Python: measuring strong order for geometric Brownian motion.
+
+Both the deck's script and the rules file's are described in part eighteen. The idea: simulate many paths, run Euler and Milstein on exactly the increments used for the exact solution, compute the mean absolute error at each step size, and fit the slope of log error against log step. The slopes should come out near one half for Euler and near one for Milstein.
+
+The deck's closing line: the same Delta W for all three solutions, exact, Euler and Milstein, is what makes this a strong error.
+
+Checklist for part ten. You should be able to say what the experiment measures, what slopes it should produce, and what makes it a strong-error experiment.
+
+Part eleven. Finite differences for the Black–Scholes–Merton equation: Crank–Nicolson.
+
+Change to time to expiry tau. The equation becomes: the partial derivative of V with respect to tau equals one half sigma squared S squared V sub S S, plus r S V sub S, minus r V. The deck names the right side L V.
+
+The grid. S sub i equals i Delta S; tau sub n equals n Delta tau. Central differences give, at node i: L V at i equals alpha sub i V sub i minus one, plus beta sub i V sub i, plus gamma sub i V sub i plus one. Here these are grid coefficients, not the drift and diffusion. Alpha sub i equals one half of sigma squared i squared minus r i. Beta sub i equals minus the quantity sigma squared i squared plus r. Gamma sub i equals one half of sigma squared i squared plus r i.
+
+Crank–Nicolson averages the explicit and implicit steps. I minus Delta tau over two times L sub h, applied to V at step n plus one, equals I plus Delta tau over two times L sub h, applied to V at step n. Here I is the identity and L sub h the discrete operator. Each step is one tridiagonal solve. The error is of order Delta tau squared plus Delta S squared, and the scheme is unconditionally stable.
+
+The deck's figure: a grid with three known values at time level n in blue, at nodes i minus one, i and i plus one, and three unknowns at level n plus one in red. Crank–Nicolson couples the three known values to the three unknowns.
+
+The rules file gives the version in log space. In tau and x equal to the log of S, the coefficients are constant. The theta-scheme with theta equal to one half reads: I minus Delta tau over two times L, applied to u at n plus one, equals I plus Delta tau over two times L, applied to u at n. L is the tridiagonal discretisation of one half sigma squared times the second derivative in x, plus the quantity r minus q minus one half sigma squared times the first derivative in x, minus r. Here q is the dividend yield. Solve with the Thomas algorithm, at a cost proportional to the number of grid points M. The error is of order Delta tau squared plus Delta x squared for smooth data.
+
+Boundaries, for a call. At S equal to zero, V equals zero. At the top node, V equals S max minus K e to the minus r tau.
+
+The payoff kink. Crank–Nicolson is stable but not oscillation-free: the kink at the strike causes oscillations in Gamma. Take two to four fully implicit steps first, the Rannacher start, and put the strike on a node or at a cell midpoint.
+
+The rules file adds the stability bound for the explicit scheme: if Delta tau exceeds Delta x squared over sigma squared, explicit finite differences are unstable.
+
+Checklist for part eleven. You should be able to write the equation in tau, give the three grid coefficients, write the Crank–Nicolson step, state its error and stability, give the call boundaries, and say what the Rannacher steps fix.
+
+Part twelve. C plus plus: the Thomas algorithm.
+
+The Thomas algorithm solves a tridiagonal system: for each row i, a sub i times x sub i minus one, plus b sub i times x sub i, plus c sub i times x sub i plus one, equals d sub i. The first sub-diagonal entry and the last super-diagonal entry are unused. The cost is proportional to n, with no pivoting. That is safe here because the Crank–Nicolson matrices of the Black–Scholes–Merton equation are diagonally dominant.
+
+The mapping from a Crank–Nicolson row. a sub i equals minus Delta tau over two times alpha sub i. b sub i equals one minus Delta tau over two times beta sub i. c sub i equals minus Delta tau over two times gamma sub i. The right side is I plus Delta tau over two times L sub h, applied to V at step n.
+
+The routine itself is described in part eighteen.
+
+Checklist for part twelve. You should be able to write the system the Thomas algorithm solves, map a Crank–Nicolson row onto a, b, c and d, and say why no pivoting is needed.
+
+Part thirteen. The American put: the free boundary, Shreve volume two, chapter 8.
+
+The value. v of t and x is the maximum over stopping times tau of the expectation under the risk-neutral measure of e to the minus r times tau minus t, times the maximum of K minus S of tau and zero, given S of t equal to x. Here tau is a stopping time, not time to expiry.
+
+There is a boundary L of t with three properties. For x at most L of t, v equals K minus x: the exercise region. For x above L of t, v sub t plus r x v sub x plus one half sigma squared x squared v sub x x equals r v: the continuation region, where the Black–Scholes–Merton equation holds. And smooth pasting: v sub x at the boundary, t and L of t, equals minus one. In words: the value meets the payoff with the same slope.
+
+The rules file writes the boundary as S star of t, with the continuation region S above S star and the exercise region S at most S star, and calls the slope condition smooth fit: V sub S at t and S star equals minus one.
+
+The perpetual put, Shreve volume two, section eight point three. Time drops out. The ordinary differential equation is solved by x to the power minus two r over sigma squared, and the boundary is L star equals two r K over the quantity two r plus sigma squared. The finite-expiry put, section eight point four, has no closed form.
+
+The deck's sketch: time on the horizontal axis up to T, the stock price on the vertical axis, the strike K as a dotted horizontal line. A curve L of t starts below K at time zero and rises to K as t approaches T. Below the curve is the exercise region; above it, the continuation region.
+
+The linear complementarity form. With g equal to the maximum of K minus x and zero, and the operator L B S of v defined as v sub t plus r x v sub x plus one half sigma squared x squared v sub x x minus r v, three conditions hold everywhere. L B S of v is at most zero. v is at least g. And the product of L B S of v and v minus g is zero. In words: either the equation holds and you continue, or the value equals the payoff and you exercise; never both strictly. The rules file writes the same three conditions as V sub t plus L B S of V, so in its notation the operator excludes the time derivative.
+
+Checklist for part thirteen. You should be able to state the optimal-stopping value, describe the two regions and smooth pasting, give the perpetual boundary, and write the three complementarity conditions.
+
+Part fourteen. Solving the discrete problem: PSOR and Brennan–Schwartz.
+
+Each Crank–Nicolson step becomes a discrete complementarity problem. Find V with A V at least b, V at least g, and the transpose of A V minus b times V minus g equal to zero. Here A is the Crank–Nicolson matrix, b is the right side, and g is the payoff on the grid.
+
+Projected successive over-relaxation. Sweep i from one to I minus one. First compute the Gauss–Seidel value y sub i, a fraction. The numerator is b sub i, minus a sub i times V sub i minus one at the new iterate k plus one, minus c sub i times V sub i plus one at the old iterate k. The denominator is d sub i, the diagonal entry. On this slide b is the right side and d the diagonal, the reverse of the Thomas slide. Then over-relax and project: V sub i at iterate k plus one equals the maximum of g sub i and V sub i at iterate k, plus omega times y sub i minus V sub i at iterate k. Take omega between one and two. Stop when the largest absolute change between iterates is below a tolerance epsilon. Warm-start from the previous time step.
+
+The rules file gives the same update in one line: u sub i becomes the maximum of g sub i and u sub i plus omega times the Gauss–Seidel update minus u sub i.
+
+Brennan–Schwartz. For the put, there is a single boundary and the exercise region is at low S. A Thomas-type sweep, with the projection applied during back-substitution, solves the complementarity problem directly, at a cost proportional to I. The rules file calls it one projected tridiagonal sweep, valid for a put because the exercise region is a single interval at low S.
+
+Reading the boundary off the grid. L at tau sub n is the largest S sub i at which V sub i at step n equals g sub i.
+
+The target: agree with the class 01 binomial tree to ten to the power minus three.
+
+Checklist for part fourteen. You should be able to write the discrete complementarity problem, the PSOR update with its stopping rule and warm start, say when Brennan–Schwartz is valid, and read the boundary from the grid.
+
+Part fifteen. Lab brief.
+
+The lab folder is lab-05-sdes-pdes-feynman-kac, inside the Labs directory. The language is C plus plus. Data: none.
+
+Two tasks. (a) Euler and Milstein for geometric Brownian motion and for CIR with full truncation, with strong and weak errors measured. (b) A Crank–Nicolson solver for Black–Scholes and an American put solved by PSOR or Brennan–Schwartz, following Duffy chapters 20 and 21 and Schlögl chapter 5. The rules file places the Thomas solve, the kernel of Crank–Nicolson and Brennan–Schwartz, in the qlib library's finite-difference header.
+
+Measurable output, three items. One: fitted convergence slopes, strong for Euler near 0.5 and for Milstein near 1.0, weak for Euler near 1.0. Two: the Crank–Nicolson price error of order Delta t squared plus Delta S squared, shown on a log–log plot. Three: an American put matching the unit 1 tree to ten to the power minus three.
+
+Checklist for part fifteen. You should be able to state both tasks and the three measurable outputs.
+
+Part sixteen. Pitfalls.
+
+The pitfalls of the deck and the rules file, merged.
+
+The error is applying Feynman–Kac without integrability or growth conditions. The correction: without them the partial differential equation can have other solutions, so check the conditions before identifying a solution with the expectation.
+
+The error is mixing strong and weak orders when choosing a scheme. The correction: Milstein does not improve weak order, so it does not make prices converge faster; it improves pathwise accuracy.
+
+The error is measuring strong error against a different Brownian path, for example drawing new normals for the exact solution. The correction: use the same increments for exact and approximate solutions, and at coarse and fine levels sum the fine increments; otherwise the slope is wrong.
+
+The error is fitting a convergence slope where statistical error dominates. The correction: increase the number of paths until the Monte Carlo error is far below the bias at the finest step.
+
+The error is running Euler on CIR without truncation, or with reflection or absorption at zero, and taking the square root of a negative number: negative variance and not-a-number values. The correction: full truncation, using the positive part in drift and diffusion and keeping the unclipped state.
+
+The error is explicit finite differences with Delta tau greater than Delta x squared over sigma squared. The correction: that scheme is unstable; Crank–Nicolson is unconditionally stable, but not oscillation-free.
+
+The error is Crank–Nicolson on a kinked payoff without care: spurious oscillations in Delta and Gamma near the strike. The correction: Rannacher steps, and the strike on a node or midway between nodes.
+
+The error is a far-field boundary S max too close to the strike, the wrong far-field condition, or a Dirichlet value that ignores discounting. The correction: errors leak inward, so place S max far enough out and discount the boundary value.
+
+The error is PSOR with an untuned omega or a loose tolerance. The correction: tune both, because otherwise the price converges to the wrong American value without warning.
+
+The error is applying Brennan–Schwartz to a payoff whose exercise region is not one interval. The correction: use it only for single-boundary problems like the put; otherwise use PSOR.
+
+Part seventeen. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: a stochastic differential equation. Pause. d X of u equals beta of u and X of u, d u, plus gamma of u and X of u, d W of u, with X of t equal to x.
+
+Formula two: the Markov property. Pause. The conditional expectation of h of X of T given F of t equals g of t and X of t, with g of t and x the expectation started from x at time t of h of X of T.
+
+Formula three: the Ornstein–Uhlenbeck law. Pause. Normal with mean theta plus X of zero minus theta times e to the minus kappa t, and variance sigma squared over two kappa times one minus e to the minus two kappa t.
+
+Formula four: the CIR mean and Feller. Pause. The expectation of R of t equals e to the minus beta t R of zero plus alpha over beta times one minus e to the minus beta t; positive if two alpha is at least sigma squared; four kappa theta over sigma squared degrees of freedom.
+
+Formula five: the generator. Pause. A f equals beta f prime plus one half gamma squared f double prime, the limit of the expected change of f over t.
+
+Formula six: Dynkin. Pause. The expectation of f of X of t equals f of x plus the expectation of the integral from zero to t of A f of X of s, d s.
+
+Formula seven: the backward equation. Pause. g sub t plus A g equals zero, with g at T equal to h.
+
+Formula eight: Fokker–Planck. Pause. The partial of p with respect to T equals minus the partial in y of beta p plus one half the second partial in y, twice, of gamma squared p.
+
+Formula nine: Feynman–Kac. Pause. g sub t plus beta g sub x plus one half gamma squared g sub x x equals zero, with g of T and x equal to h of x.
+
+Formula ten: discounted Feynman–Kac. Pause. f sub t plus beta f sub x plus one half gamma squared f sub x x minus r f equals zero; with a state-dependent rate, discount by e to the minus the integral of r along the path.
+
+Formula eleven: the Black–Scholes–Merton equation. Pause. c sub t plus r x c sub x plus one half sigma squared x squared c sub x x equals r c, with c of T and x equal to the maximum of x minus K and zero.
+
+Formula twelve: d plus and d minus. Pause. The log of x over K plus r plus or minus one half sigma squared times tau, all over sigma square root of tau.
+
+Formula thirteen: the call. Pause. c equals x N of d plus minus K e to the minus r tau N of d minus.
+
+Formula fourteen: Euler. Pause. X hat sub n plus one equals X hat sub n plus beta Delta t plus gamma Delta W sub n.
+
+Formula fifteen: Milstein. Pause. Euler plus one half gamma gamma prime times Delta W sub n squared minus Delta t.
+
+Formula sixteen: the orders. Pause. Euler strong one half, weak one; Milstein strong one, weak one.
+
+Formula seventeen: full truncation. Pause. R hat sub n plus one equals R hat sub n plus alpha minus beta R hat plus, times Delta t, plus sigma square root of R hat plus, times Delta W sub n.
+
+Formula eighteen: the grid coefficients. Pause. Alpha sub i equals one half of sigma squared i squared minus r i; beta sub i equals minus sigma squared i squared minus r; gamma sub i equals one half of sigma squared i squared plus r i.
+
+Formula nineteen: Crank–Nicolson. Pause. I minus Delta tau over two L sub h times V at n plus one equals I plus Delta tau over two L sub h times V at n; error of order Delta tau squared plus Delta S squared.
+
+Formula twenty: the perpetual put. Pause. Solutions x to the minus two r over sigma squared; L star equals two r K over two r plus sigma squared.
+
+Formula twenty-one: the complementarity conditions. Pause. L B S of v at most zero, v at least g, and their product with v minus g equal to zero.
+
+Formula twenty-two: PSOR. Pause. V sub i new equals the maximum of g sub i and V sub i old plus omega times y sub i minus V sub i old, with omega between one and two.
+
+Part eighteen. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, the deck's strong-order experiment in Python. Parameters: mu 0.05, sigma 0.4, T equal to 1, X zero equal to 1, and 50,000 paths; seed 5. Loop over step counts 8, 16, 32, 64, 128 and 256. For each, set the step to T over n and draw a fresh matrix of normals, one row per path, scaled by the square root of the step. Compute the exact solution from the row sums of those increments. Start Euler and Milstein at X zero. Step through the columns: Euler multiplies by one plus mu times the step plus sigma times the increment; Milstein adds one half sigma squared times the increment squared minus the step. Print the step count with the mean absolute error of each scheme against the exact value, then fit log error on log step: slopes near 0.5 for Euler and 1.0 for Milstein. The trap: computing the exact solution from a separate draw of normals instead of the same increments, which turns a strong-error test into noise.
+
+Routine two, the rules file's version, which also measures weak error. Parameters: mu 0.05, sigma 0.3, T equal to 1, 200,000 paths, levels 2 to 8, seed 1. It differs from the deck in one important way: it draws only one fine path per sample, with 2 to the power 8, that is 256, steps, and builds every coarser level by summing blocks of fine increments, so all levels share the same Brownian path. The exact terminal value uses the sum of all fine increments. For each level, with n equal to 2 to the power of the level, it runs Euler and Milstein from 1, then records the step, the Euler strong error, the Milstein strong error, and the Euler weak error, the absolute difference between the mean Euler value and the mean exact value. Fit log error on log step: slopes near 0.5, 1.0 and 1.0. So the two versions differ in seed, in sigma, in path count, in step range, in whether coarse levels reuse the fine path, and in whether weak error is reported. The trap is the same: any mismatch of Brownian paths between levels or against the exact solution gives the wrong slope.
+
+Routine three, the Thomas algorithm in C plus plus. Inputs: the sub-diagonal a, the diagonal b, the super-diagonal c and the right side d. First, forward elimination: for i from 1 to n minus 1, compute the multiplier w as a sub i over b sub i minus 1, subtract w times c sub i minus 1 from b sub i, and subtract w times d sub i minus 1 from d sub i. Second, back-substitution: the last unknown is d over b at the last row; then, going down from n minus 2 to zero, each unknown is d sub i minus c sub i times the next unknown, all over b sub i. The deck and the rules file differ in packaging. The deck's version takes copies of a, b and d, and returns a new solution vector. The rules file's version, in the qlib namespace, takes spans, overwrites b and d in place, and leaves the solution in d. The trap: there is no pivoting, so the routine is only safe for diagonally dominant matrices, which Crank–Nicolson on the Black–Scholes operator gives; and the backward loop must count down with an unsigned index without wrapping past zero.
+
+Routine four, the Crank–Nicolson pricer. Build the grid in S, or in log S as the rules file prefers. Set the terminal payoff as the initial condition in tau, with the strike on a node or a cell midpoint. For the first two to four steps use fully implicit steps, the Rannacher start; then, at each step, form the right side from I plus Delta tau over two times L sub h applied to the current values, set the boundary values, zero at the bottom and S max minus K e to the minus r tau at the top for a call, and solve the tridiagonal system with Thomas. The trap: starting Crank–Nicolson directly on the kinked payoff, which leaves oscillations in Delta and Gamma near the strike; or a boundary too close to the strike.
+
+Routine five, the American put by PSOR or Brennan–Schwartz. At each time step, form the Crank–Nicolson system, then solve the complementarity problem. For PSOR, start from the previous step's values, sweep the interior nodes with the Gauss–Seidel value, over-relax with omega between one and two, project onto the payoff, and repeat until the largest change is below the tolerance. For Brennan–Schwartz, run one Thomas-type sweep with the projection onto the payoff during back-substitution. Record the boundary as the largest S where the value equals the payoff, and compare the price with the class 01 tree to ten to the power minus three. The trap: an untuned omega or a loose tolerance, which converges silently to a wrong American value; or Brennan–Schwartz on a payoff whose exercise region is not one interval.
+
+Part nineteen. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Core: Shreve, volume two, chapter 6, "Connections with Partial Differential Equations", sections six point two to six point four and six point six, multidimensional Feynman–Kac.
+
+Core: Shreve, volume two, chapter 8, "American Derivative Securities", sections eight point three and eight point four; the rules file also lists eight point five, the American call.
+
+Core: Arguin, chapter 7, "Itô Processes and SDEs", section seven point four, numerical simulation; and chapter 8, "The Markov Property", for Kolmogorov and Feynman–Kac.
+
+Simulation: Glasserman, chapter 6, "Discretization Methods". Jäckel, "Process driven sampling", on strong versus weak convergence and Euler and Milstein. Haugh's Monte Carlo notes on stochastic differential equations.
+
+Supporting: Øksendal, chapters 5, 7, 8 and 10, optimal stopping. Steele, chapters 9, 11 and 15, "The Feynman–Kac Connection". Rebonato, chapter 4, on variance and mean reversion in the real and risk-adjusted worlds.
+
+Numerics: Hull, ninth global edition, section twenty-one point eight, finite difference methods.
+
+C plus plus and advanced: Duffy, chapters 20 and 21; Schlögl, chapter 5; Karatzas and Shreve, chapters 4 and 5, advanced reference only.
+
+Exercises: the sources name no specific textbook exercise numbers. The deck points to the book for the CIR variance, by applying Itô to e to the two beta t times R squared, in Shreve volume two, section four point four.
+
+Part twenty. Self-test.
+
+Thirteen questions from the deck and the rules file; where both ask the same thing, they are merged. Pause after each and answer before moving on.
+
+Question one. Which hypothesis of the existence theorem fails for CIR, and why does it matter for numerics? Pause and answer.
+
+Question two. Verify by Itô that the Ornstein–Uhlenbeck closed form solves the equation, and compute its stationary law. Pause and answer.
+
+Question three. Write the generator of the Ornstein–Uhlenbeck process and verify the backward equation for g of t and x, the expectation started from x at time t of R of T. Pause and answer.
+
+Question four. Derive the Kolmogorov backward equation from the martingale property of the conditional expectation of h of X of T given F of t. Pause and answer.
+
+Question five. In the Feynman–Kac proof, where is the Markov property used? Pause and answer.
+
+Question six. State Feynman–Kac with a state-dependent discount rate and apply it to a zero-coupon bond under Vasicek. Pause and answer.
+
+Question seven. Show that the drift alpha cancels in the hedging derivation of the Black–Scholes–Merton equation. Pause and answer.
+
+Question eight. Derive the Milstein correction term from Itô's formula applied to gamma of X; then derive it for d X equals sigma times the square root of X, d W. Pause and answer.
+
+Question nine. Why is Euler's weak order one but its strong order one half? Pause and answer.
+
+Question ten. Write the linear complementarity problem for the American put and explain smooth fit. Pause and answer.
+
+Question eleven. Why does Crank–Nicolson oscillate near the strike, and what do Rannacher steps fix? Pause and answer.
+
+Question twelve. Why can Crank–Nicolson be unconditionally stable yet produce oscillating Greeks? Pause and answer.
+
+Question thirteen. Derive L star equals two r K over two r plus sigma squared from smooth pasting for the perpetual put. Pause and answer.
+
+Part twenty-one. Glossary.
+
+Stochastic differential equation: an equation d X equals beta d t plus gamma d W, meaning an integral equation with an ordinary and an Itô integral.
+
+Lipschitz and linear growth: the coefficients change at most proportionally to the change in the state, and grow at most linearly in it.
+
+Yamada–Watanabe: results that give uniqueness when the diffusion coefficient, like the square root in CIR, is not Lipschitz.
+
+Markov property: the conditional expectation of a function of the future state depends only on the current state.
+
+Cox–Ingersoll–Ross process: a mean-reverting process with diffusion proportional to the square root of the level, with a scaled non-central chi-squared law.
+
+Feller condition: two alpha at least sigma squared, under which CIR stays strictly positive.
+
+Generator: the operator beta f prime plus one half gamma squared f double prime, the instantaneous expected rate of change of f.
+
+Kolmogorov backward equation: the partial differential equation in the starting point solved by an expected function of the end state.
+
+Fokker–Planck equation: the forward equation for the transition density in the end point.
+
+Feynman–Kac theorem: an expected, possibly discounted, payoff of a diffusion solves a backward partial differential equation with the payoff as terminal condition.
+
+Euler–Maruyama scheme: the discretisation that freezes both coefficients at the start of each step.
+
+Milstein scheme: Euler plus the correction one half gamma gamma prime times Delta W squared minus Delta t.
+
+Strong order: the rate at which the expected pathwise error shrinks with the step.
+
+Weak order: the rate at which the error in expectations of smooth functions shrinks with the step.
+
+Full truncation: using the positive part of the CIR state inside drift and diffusion while keeping the unclipped state.
+
+Crank–Nicolson: the finite-difference scheme that averages the explicit and implicit steps, second order in time and space.
+
+Rannacher start: a few fully implicit steps before Crank–Nicolson, to damp oscillations from a kinked payoff.
+
+Thomas algorithm: elimination for tridiagonal systems at a cost proportional to their size, without pivoting.
+
+Free boundary: the unknown curve separating the exercise region from the continuation region.
+
+Smooth pasting: the condition that the value meets the payoff at the boundary with slope minus one, for the put.
+
+Linear complementarity problem: the three conditions, operator at most zero, value at least payoff, and their product zero.
+
+Projected successive over-relaxation: Gauss–Seidel with over-relaxation, projected onto the payoff after each update.
+
+Brennan–Schwartz: a single projected tridiagonal sweep that solves the put's complementarity problem directly.
+
+Part twenty-two. The whole topic in five lines.
+
+One: Lipschitz plus linear growth gives a unique strong solution, and that solution is Markov.
+
+Two: conditional expectations of functions of a diffusion solve backward partial differential equations, because martingale means zero drift; that is Feynman–Kac, and discounting adds minus r f.
+
+Three: the Black–Scholes–Merton equation follows from Feynman–Kac and from hedging, where alpha cancels; the call price is a Gaussian integral, x N of d plus minus K e to the minus r tau N of d minus.
+
+Four: Euler has strong order one half and weak order one; Milstein adds one half gamma gamma prime times Delta W squared minus Delta t, for strong order one.
+
+Five: Crank–Nicolson plus Thomas prices European options, the complementarity problem plus PSOR or Brennan–Schwartz prices the American put; next class explains why the drift is r in the pricing measure: Girsanov's theorem turns alpha into r by changing the measure, not the paths.

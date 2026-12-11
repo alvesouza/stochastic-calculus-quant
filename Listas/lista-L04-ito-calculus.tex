@@ -1,0 +1,964 @@
+% =============================================================================
+% L04 --- The Ito integral and the Ito--Doeblin formula: exercise list with answer key
+% (one source, two PDFs).
+%
+%   List:        pdflatex -interaction=nonstopmode -halt-on-error lista-L04-ito-calculus.tex   (2x)
+%   Answer key:  pdflatex -interaction=nonstopmode -halt-on-error -jobname=lista-L04-ito-calculus-gabarito
+%                         "\def\buildkey{}\input{lista-L04-ito-calculus.tex}"                    (2x)
+%   Check:       pdffonts <pdf>  (Type 1, uni = yes);  python check/L04-check.py (every number)
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{black!30},showstringspaces=false}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quant Finance and Derivatives}
+\newcommand{\listatema}{L04 --- The It\^o integral and the It\^o--Doeblin formula}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List L04\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags, e.g. (4.10.1).
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+
+% Course macros
+\newcommand{\E}{\mathbb E}
+\newcommand{\tE}{\widetilde{\mathbb E}}
+\newcommand{\PP}{\mathbb P}
+\newcommand{\tP}{\widetilde{\mathbb P}}
+\newcommand{\F}{\mathcal F}
+\newcommand{\ind}{\mathbb 1}
+\newcommand{\R}{\mathbf R}
+\newcommand{\V}{\mathcal V}
+\newcommand{\sgn}{\operatorname{sign}}
+
+% =============================================================================
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\sloppy\noindent\textbf{Instructions.} Eleven exercises on Class 04 (\texttt{rules/04\_ito-calculus.md};
+deck \texttt{Aula/\allowbreak class-04/\allowbreak class-04-ito-calculus.tex}): the It\^o integral for simple and general
+integrands, the It\^o isometry, the It\^o--Doeblin formula in one and several dimensions, the product rule,
+L\'evy's characterisation, martingale representation and the It\^o/Stratonovich gap. Ten are book exercises
+(Shreve, \textit{Stochastic Calculus for Finance II}; \O{}ksendal, \textit{Stochastic Differential Equations};
+Hull, \textit{Options, Futures, and Other Derivatives}), reproduced verbatim from the book PDFs with math
+re-typeset; whatever a statement refers to (a definition, an example, an equation, an earlier exercise) follows
+it in a \emph{Referenced material} block. One exercise (Question 9, the inverse-CDF normal generator of the
+reproducible RNG layer) is original, because no book on disk has an exercise on it; it opens with an
+\emph{Origin} line. Difficulty: Questions 1--3 basic, 4--9 medium, 10--11 hard.
+\texttt{Listas/check/L04-check.py} reproduces every number in the solutions (symbolic checks with
+\texttt{sympy}, Gauss--Hermite quadrature, Monte Carlo with fixed seeds). Throughout, $W$ (Shreve), $z$ (Hull)
+and $B$ (\O{}ksendal) denote standard Brownian motions. Show every step.\par}
+
+% ---------------------------------------------------------------- Q1
+\questao{The integral $\int_0^t s\,dB_s$ from the definition (basic).}
+\fonte{B.~\O{}ksendal, \textit{Stochastic Differential Equations: An Introduction with Applications}, 6th ed.\
+(Springer, sixth corrected printing 2013), Ch.~3, Exercise 3.1*, printed p.~37 [PDF p.~68]; the book gives a
+solution sketch in ``Solutions and Additional Hints to Some of the Exercises'', printed p.~334 [PDF p.~360].}
+
+Unless otherwise stated $B_t$ denotes Brownian motion in $\R$, $B_0=0$.
+
+\textbf{3.1.*} Prove directly from the definition of It\^o integrals (Definition 3.1.6) that
+\[
+\int_0^t s\,dB_s=tB_t-\int_0^t B_s\,ds .
+\]
+(Hint: Note that
+\[
+\sum_j\Delta(s_jB_j)=\sum_j s_j\Delta B_j+\sum_j B_{j+1}\Delta s_j\,.)
+\]
+\begin{refmaterial}
+\O{}ksendal, \S3.1, printed pp.~25--26 and 29 [PDF pp.~56--57 and 60].
+\textit{Definition 3.1.4.} Let $\V=\V(S,T)$ be the class of functions $f(t,\omega):[0,\infty)\times\Omega\to\R$
+such that (i) $(t,\omega)\to f(t,\omega)$ is $\mathcal B\times\F$-measurable, where $\mathcal B$ denotes the Borel
+$\sigma$-algebra on $[0,\infty)$; (ii) $f(t,\omega)$ is $\F_t$-adapted; (iii) $E\bigl[\int_S^T f(t,\omega)^2dt\bigr]<\infty$.
+--- A function $\phi\in\V$ is called \emph{elementary} if it has the form
+\[
+\phi(t,\omega)=\sum_j e_j(\omega)\cdot\mathcal X_{[t_j,t_{j+1})}(t).\tag{3.1.9}
+\]
+Note that since $\phi\in\V$ each function $e_j$ must be $\F_{t_j}$-measurable. [\dots] For elementary functions
+$\phi(t,\omega)$ we define the integral according to (3.1.8), i.e.
+\[
+\int_S^T\phi(t,\omega)\,dB_t(\omega)=\sum_{j\ge0}e_j(\omega)[B_{t_{j+1}}-B_{t_j}](\omega).\tag{3.1.10}
+\]
+\textit{Definition 3.1.6 (The It\^o integral).} Let $f\in\V(S,T)$. Then the \emph{It\^o integral} of $f$ (from $S$ to $T$) is defined by
+\[
+\int_S^T f(t,\omega)\,dB_t(\omega)=\lim_{n\to\infty}\int_S^T\phi_n(t,\omega)\,dB_t(\omega)\qquad(\text{limit in }L^2(P))\tag{3.1.12}
+\]
+where $\{\phi_n\}$ is a sequence of elementary functions such that
+\[
+E\Bigl[\int_S^T(f(t,\omega)-\phi_n(t,\omega))^2dt\Bigr]\to0\qquad\text{as }n\to\infty .\tag{3.1.13}
+\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $t>0$ fixed; partition $t_j=jt/n$, $j=0,\dots,n$, mesh $\Delta s_j=t_{j+1}-t_j=t/n$; $s_j=t_j$, $B_j=B_{t_j}$, $\Delta B_j=B_{j+1}-B_j$.
+\item $\phi_n(s)=\sum_{j=0}^{n-1}s_j\,\mathcal X_{[s_j,s_{j+1})}(s)$: deterministic elementary approximation of $f(s)=s$.
+\item $L^2$ means $L^2(P)$; $\|X\|_2^2=E[X^2]$.
+\end{notacao}
+
+\passo{1 --- $f(s)=s$ is in $\V(0,t)$ and $\phi_n$ approximates it}{$f$ is deterministic and continuous, hence
+measurable, adapted and $E\int_0^t s^2ds=t^3/3<\infty$. Each $\phi_n$ is elementary with $e_j=s_j$ (a constant,
+so trivially $\F_{t_j}$-measurable), and
+\begin{equation}
+E\Bigl[\int_0^t(s-\phi_n(s))^2ds\Bigr]=\sum_{j=0}^{n-1}\int_{s_j}^{s_{j+1}}(s-s_j)^2ds=\sum_{j=0}^{n-1}\frac{(\Delta s_j)^3}{3}=\frac{t^3}{3n^2}\xrightarrow[n\to\infty]{}0 .
+\end{equation}
+So (3.1.13) holds, and by Definition 3.1.6 and (3.1.10)
+\begin{equation}
+\int_0^t s\,dB_s=\lim_{n\to\infty}\sum_{j=0}^{n-1}s_j\,\Delta B_j\qquad\text{in }L^2(P).\label{q1:def}
+\end{equation}}
+
+\passo{2 --- summation by parts (the hint)}{For each $j$,
+$s_{j+1}B_{j+1}-s_jB_j=s_j(B_{j+1}-B_j)+B_{j+1}(s_{j+1}-s_j)$, i.e. $\Delta(s_jB_j)=s_j\Delta B_j+B_{j+1}\Delta s_j$.
+Summing over $j=0,\dots,n-1$ the left side telescopes to $s_nB_n-s_0B_0=tB_t$ (since $s_0=0$), so
+\begin{equation}
+\sum_{j=0}^{n-1}s_j\,\Delta B_j=tB_t-\sum_{j=0}^{n-1}B_{j+1}\,\Delta s_j\qquad\text{exactly, for every }n.\label{q1:sbp}
+\end{equation}}
+
+\passo{3 --- the Riemann sum converges in $L^2$}{Write $R_n=\sum_jB_{j+1}\Delta s_j$. Then
+$\int_0^tB_sds-R_n=\sum_j\int_{s_j}^{s_{j+1}}(B_s-B_{s_{j+1}})\,ds$, and by Cauchy--Schwarz
+$\bigl(\int_0^t g\,ds\bigr)^2\le t\int_0^tg^2ds$:
+\begin{equation}
+\begin{split}
+E\Bigl[\Bigl(\int_0^tB_sds-R_n\Bigr)^2\Bigr]&\le t\sum_j\int_{s_j}^{s_{j+1}}E\bigl[(B_{s_{j+1}}-B_s)^2\bigr]ds\\
+&=t\sum_j\int_{s_j}^{s_{j+1}}(s_{j+1}-s)\,ds=t\sum_j\frac{(\Delta s_j)^2}{2}=\frac{t^3}{2n}\to0 .
+\end{split}
+\end{equation}
+(Pathwise the convergence also holds, because $s\mapsto B_s$ is continuous.)}
+
+\passo{4 --- pass to the limit}{The right side of \eqref{q1:sbp} converges in $L^2$ to $tB_t-\int_0^tB_sds$ (Step 3),
+the left side converges in $L^2$ to $\int_0^ts\,dB_s$ (Step 1). $L^2$ limits are a.s.\ unique, hence
+$\int_0^ts\,dB_s=tB_t-\int_0^tB_sds$ a.s. \qed}
+
+\par\textbf{Answer.} $\int_0^t s\,dB_s=tB_t-\int_0^tB_s\,ds$; the deterministic elementary approximations have
+$L^2$ error $t^3/(3n^2)$ and the Riemann sum has $L^2$ error at most $t^3/(2n)$. It is the stochastic
+integration-by-parts formula with no correction term, because $d s\,dB_s=0$. The book's sketch
+(p.~334) uses the same telescoping identity; we agree.
+\refbib{rules/04\_ito-calculus.md, ``Simple integrands''; deck class-04, ``Simple integrands (Shreve II, 4.2)'' and
+``General integrands''; \O{}ksendal \S3.1; S-II \S4.3. Numerically: \texttt{L04-check.py}, Q1.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{It\^o's lemma for a zero-coupon bond price driven by its yield (basic).}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018),
+Ch.~14, Practice Question 14.11, printed p.~339 [PDF p.~339]; answer in Hull's \textit{Student Solutions Manual}
+(Pearson, 2014), Problem 14.11 [PDF p.~156].}
+
+\textbf{14.11.} Suppose that $x$ is the yield to maturity with continuous compounding on a zero-coupon bond that
+pays off \$1 at time $T$. Assume that $x$ follows the process
+\[
+dx=a(x_0-x)\,dt+sx\,dz
+\]
+where $a$, $x_0$, and $s$ are positive constants and $dz$ is a Wiener process. What is the process followed by the bond price?
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $B(x,t)=e^{-x(T-t)}$: price at $t<T$ of the bond when the continuously compounded yield is $x$.
+\item $dx=\mu(x)\,dt+\sigma(x)\,dz$ with $\mu(x)=a(x_0-x)$, $\sigma(x)=sx$; so $dx\,dx=s^2x^2dt$.
+\item Subscripts denote partial derivatives: $B_t=\partial B/\partial t$, $B_x$, $B_{xx}$.
+\end{notacao}
+
+\passo{1 --- price as a function of the state}{By definition of the yield to maturity with continuous compounding,
+$1=B\,e^{x(T-t)}$, so $B=e^{-x(T-t)}$, which is $C^{1,2}$ in $(t,x)$. Hence It\^o's lemma (S-II Theorem 4.4.6;
+Hull eq.~(14.14)) applies:
+\begin{equation}
+dB=B_t\,dt+B_x\,dx+\tfrac12B_{xx}\,dx\,dx
+=\Bigl(B_t+\mu B_x+\tfrac12\sigma^2B_{xx}\Bigr)dt+\sigma B_x\,dz .
+\end{equation}}
+
+\passo{2 --- derivatives}{$B_t=xe^{-x(T-t)}=xB$, \quad $B_x=-(T-t)B$, \quad $B_{xx}=(T-t)^2B$.}
+
+\passo{3 --- substitute}{
+\begin{equation}
+dB=\Bigl[x-a(x_0-x)(T-t)+\tfrac12s^2x^2(T-t)^2\Bigr]B\,dt\;-\;sx(T-t)\,B\,dz .\label{q2:res}
+\end{equation}}
+
+\passo{4 --- reading the result}{The volatility of the bond's return is $sx(T-t)$: the yield's absolute volatility
+$sx$ times the duration $T-t$; it vanishes at maturity (pull to par). The drift of the return has three parts:
+the yield $x$ itself (the return if $x$ stayed put), $-(T-t)\times$ the expected change of the yield (duration
+effect of mean reversion: if $x<x_0$ yields are expected to rise and prices to fall), and the convexity term
+$\tfrac12s^2x^2(T-t)^2$, which exists only because $B$ is convex in $x$ and $dx\,dx\neq0$.}
+
+\par\textbf{Answer.} $dB=\bigl[x-a(x_0-x)(T-t)+\tfrac12s^2x^2(T-t)^2\bigr]B\,dt-sx(T-t)B\,dz$. This agrees with the
+Student Solutions Manual. Checked symbolically in \texttt{L04-check.py}, Q2.
+\refbib{rules/04\_ito-calculus.md, ``It\^o--Doeblin formula''; deck class-04, ``It\^o processes and the general
+formula''; Hull \S14.6 (It\^o's lemma, eq.~(14.14)).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{Solving the generalized geometric Brownian motion equation (basic).}
+\fonte{S.~E.~Shreve, \textit{Stochastic Calculus for Finance II: Continuous-Time Models} (Springer, 2004), Ch.~4,
+Exercise 4.5, printed p.~191 [PDF p.~211]; solution in the on-disk S-II solution manual, p.~31.}
+
+\textbf{Exercise 4.5 (Solving the generalized geometric Brownian motion equation).} Let $S(t)$ be a positive
+stochastic process that satisfies the generalized geometric Brownian motion differential equation (see Example 4.4.8)
+\[
+dS(t)=\alpha(t)S(t)\,dt+\sigma(t)S(t)\,dW(t),\tag{4.10.2}
+\]
+where $\alpha(t)$ and $\sigma(t)$ are processes adapted to the filtration $\F(t)$, $t\ge0$, associated with the
+Brownian motion $W(t)$, $t\ge0$. In this exercise, we show that $S(t)$ must be given by formula (4.4.26) (i.e., that
+formula provides the only solution to the stochastic differential equation (4.10.2)). In the process, we provide a
+method for solving this equation.
+\begin{enumerate}[label=(\roman*)]
+\item Using (4.10.2) and the It\^o-Doeblin formula, compute $d\log S(t)$. Simplify so that you have a formula for $d\log S(t)$ that does not involve $S(t)$.
+\item Integrate the formula you obtained in (i), and then exponentiate the answer to obtain (4.4.26).
+\end{enumerate}
+\begin{refmaterial}
+S-II \S4.4.3, Example 4.4.8, printed pp.~147--148 [PDF pp.~167--168]: ``\textit{Example 4.4.8 (Generalized geometric
+Brownian motion).} Let $W(t)$, $t\ge0$, be a Brownian motion, let $\F(t)$, $t\ge0$, be an associated filtration, and
+let $\alpha(t)$ and $\sigma(t)$ be adapted processes. Define the It\^o process
+\[
+X(t)=\int_0^t\sigma(s)\,dW(s)+\int_0^t\Bigl(\alpha(s)-\tfrac12\sigma^2(s)\Bigr)ds.\tag{4.4.25}
+\]
+Then $dX(t)=\sigma(t)\,dW(t)+\bigl(\alpha(t)-\frac12\sigma^2(t)\bigr)dt$, and $dX(t)\,dX(t)=\sigma^2(t)\,dW(t)\,dW(t)=\sigma^2(t)\,dt$.
+Consider an asset price process given by
+\[
+S(t)=S(0)e^{X(t)}=S(0)\exp\Bigl\{\int_0^t\sigma(s)\,dW(s)+\int_0^t\Bigl(\alpha(s)-\tfrac12\sigma^2(s)\Bigr)ds\Bigr\},\tag{4.4.26}
+\]
+where $S(0)$ is nonrandom and positive. We may write $S(t)=f(X(t))$, where $f(x)=S(0)e^x$, $f'(x)=S(0)e^x$, and
+$f''(x)=S(0)e^x$. According to the It\^o-Doeblin formula
+\[
+dS(t)=df(X(t))=f'(X(t))\,dX(t)+\tfrac12f''(X(t))\,dX(t)\,dX(t)=\dots=\alpha(t)S(t)\,dt+\sigma(t)S(t)\,dW(t).\text{''}\tag{4.4.27}
+\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $S>0$ solves (4.10.2); $f(x)=\log x$ on $(0,\infty)$, $f'(x)=1/x$, $f''(x)=-1/x^2$.
+\item Multiplication table: $dW\,dW=dt$, $dW\,dt=dt\,dt=0$; hence $dS\,dS=\sigma^2S^2dt$.
+\end{notacao}
+
+\passo{1 --- It\^o--Doeblin for $\log S$ (part (i))}{$f$ is $C^2$ on $(0,\infty)$ and $S$ stays there, so (after the
+usual localisation at the exit times of $[1/k,k]$, which tend to infinity because $S$ is positive and continuous)
+\begin{equation}
+d\log S=\frac{dS}{S}-\frac12\frac{dS\,dS}{S^2}
+=\alpha\,dt+\sigma\,dW-\frac12\frac{\sigma^2S^2\,dt}{S^2}
+=\sigma(t)\,dW(t)+\Bigl(\alpha(t)-\tfrac12\sigma^2(t)\Bigr)dt .\label{q3:dlog}
+\end{equation}
+$S$ has cancelled: the right side depends only on the coefficient processes.}
+
+\passo{2 --- integrate and exponentiate (part (ii))}{Integrating \eqref{q3:dlog} from $0$ to $t$,
+\[
+\log S(t)=\log S(0)+\int_0^t\sigma(s)\,dW(s)+\int_0^t\Bigl(\alpha(s)-\tfrac12\sigma^2(s)\Bigr)ds ,
+\]
+and exponentiating gives exactly (4.4.26).}
+
+\passo{3 --- uniqueness}{The argument started from an \emph{arbitrary} positive solution and showed it equals the
+right side of (4.4.26), which is determined by $S(0)$, $\alpha$, $\sigma$ and $W$. So any two positive solutions with
+the same $S(0)$ coincide; conversely Example 4.4.8 shows that (4.4.26) is a solution. The drift of $\log S$ is
+$\alpha-\frac12\sigma^2$, not $\alpha$: the $-\frac12\sigma^2$ is the It\^o correction from the concavity of $\log$.}
+
+\par\textbf{Answer.} (i) $d\log S(t)=\sigma(t)\,dW(t)+\bigl(\alpha(t)-\frac12\sigma^2(t)\bigr)dt$. (ii)
+$S(t)=S(0)\exp\{\int_0^t\sigma\,dW+\int_0^t(\alpha-\frac12\sigma^2)\,ds\}$, the only positive solution. Same as the
+S-II solution manual. Symbolic check of the drift and diffusion in \texttt{L04-check.py}, Q3.
+\refbib{rules/04\_ito-calculus.md, ``Example: GBM''; deck class-04, ``Example: geometric Brownian motion''; S-II \S4.4.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{It\^o integral of a nonrandom simple process: Gaussian, independent increments, martingales (medium).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~4, Exercise 4.2, printed
+pp.~189--190 [PDF pp.~209--210]; solution in the on-disk S-II solution manual, p.~28.}
+
+\textbf{Exercise 4.2.} Let $W(t)$, $0\le t\le T$, be a Brownian motion, and let $\F(t)$, $0\le t\le T$, be an
+associated filtration. Let $\Delta(t)$, $0\le t\le T$, be a \emph{nonrandom} simple process (i.e., there is a
+partition $\Pi=\{t_0,t_1,\dots,t_n\}$ of $[0,T]$ such that for every $j$, $\Delta(t_j)$ is a nonrandom quantity and
+$\Delta(t)=\Delta(t_j)$ is constant in $t$ on the subinterval $[t_j,t_{j+1})$). For $t\in[t_k,t_{k+1}]$, define the
+stochastic integral
+\[
+I(t)=\sum_{j=0}^{k-1}\Delta(t_j)[W(t_{j+1})-W(t_j)]+\Delta(t_k)[W(t)-W(t_k)].
+\]
+\begin{enumerate}[label=(\roman*)]
+\item Show that whenever $0\le s<t\le T$, the increment $I(t)-I(s)$ is independent of $\F(s)$. (Simplification:
+If $s$ is between two partition points, we can always insert $s$ as an extra partition point. Then we can relabel the
+partition points so that they are still called $t_0,t_1,\dots,t_n$, but with a larger value of $n$ and now with
+$s=t_k$ for some value of $k$. Of course, we must set $\Delta(s)=\Delta(t_{k-1})$ so that $\Delta$ takes the same
+value on the interval $[s,t_{k+1})$ as on the interval $[t_{k-1},s)$. Similarly, we can insert $t$ as an extra
+partition point if it is not already one. Consequently, to show that $I(t)-I(s)$ is independent of $\F(s)$ for all
+$0\le s<t\le T$, it suffices to show that $I(t_k)-I(t_\ell)$ is independent of $\F(t_\ell)$ whenever $t_k$ and
+$t_\ell$ are two partition points with $t_\ell<t_k$. This is all you need to do.)
+\item Show that whenever $0\le s<t\le T$, the increment $I(t)-I(s)$ is a normally distributed random variable with
+mean zero and variance $\int_s^t\Delta^2(u)\,du$.
+\item Use (i) and (ii) to show that $I(t)$, $0\le t\le T$, is a martingale.
+\item Show that $I^2(t)-\int_0^t\Delta^2(u)\,du$, $0\le t\le T$, is a martingale.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $D_j=W(t_{j+1})-W(t_j)\sim N(0,t_{j+1}-t_j)$; $\delta_j=\Delta(t_j)\in\R$ (nonrandom).
+\item Brownian property used (S-II Definition 3.3.3(iii)): for $t<u$, $W(u)-W(t)$ is independent of $\F(t)$.
+\item $\psi(\theta)=\E\bigl[e^{i\theta(I(t_k)-I(t_\ell))}\mid\F(t_\ell)\bigr]$, $\theta\in\R$: conditional characteristic function.
+\end{notacao}
+
+\passo{1 --- the increment}{For partition points $t_\ell<t_k$,
+\begin{equation}
+I(t_k)-I(t_\ell)=\sum_{j=\ell}^{k-1}\delta_j D_j .\label{q4:inc}
+\end{equation}}
+
+\passo{2 --- peel off the last increment}{Let $S_m=\sum_{j=\ell}^{m-1}\delta_jD_j$ ($S_\ell=0$). $S_{k-1}$ is
+$\F(t_{k-1})$-measurable and $D_{k-1}\sim N(0,h_{k-1})$, $h_j=t_{j+1}-t_j$, is independent of $\F(t_{k-1})$. By the tower
+property ($\F(t_\ell)\subseteq\F(t_{k-1})$), taking out what is known, and independence,
+\[
+\psi(\theta)=\E\Bigl[e^{i\theta S_{k-1}}\,\E\bigl[e^{i\theta\delta_{k-1}D_{k-1}}\mid\F(t_{k-1})\bigr]\Bigm|\F(t_\ell)\Bigr]
+=e^{-\frac12\theta^2\delta_{k-1}^2h_{k-1}}\;\E\bigl[e^{i\theta S_{k-1}}\mid\F(t_\ell)\bigr].
+\]
+Repeating for $D_{k-2},\dots,D_\ell$:
+\begin{equation}
+\psi(\theta)=\exp\Bigl(-\tfrac12\theta^2\sum_{j=\ell}^{k-1}\delta_j^2h_j\Bigr)\qquad\text{for every }\theta,\ \text{a.s.}\label{q4:cf}
+\end{equation}}
+
+\passo{3 --- parts (i) and (ii)}{The conditional characteristic function \eqref{q4:cf} is nonrandom. Hence for every
+$A\in\F(t_\ell)$, $\E[\ind_Ae^{i\theta X}]=\PP(A)\,\E[e^{i\theta X}]$ with $X=I(t_k)-I(t_\ell)$, which (characteristic
+functions determine laws) is independence of $X$ and $\F(t_\ell)$: part (i), and by the simplification this covers every
+$0\le s<t\le T$. Moreover \eqref{q4:cf} is the characteristic function of a normal law with mean $0$ and variance
+\begin{equation}
+\sum_{j=\ell}^{k-1}\delta_j^2(t_{j+1}-t_j)=\int_s^t\Delta^2(u)\,du ,
+\end{equation}
+since $\Delta^2\equiv\delta_j^2$ on $[t_j,t_{j+1})$: part (ii).}
+
+\passo{4 --- part (iii)}{$I(t)$ is $\F(t)$-measurable (a function of $W(u)$, $u\le t$) and integrable (Gaussian).
+For $s<t$, by (i) and then (ii),
+\[
+\E[I(t)\mid\F(s)]=I(s)+\E[I(t)-I(s)\mid\F(s)]=I(s)+\E[I(t)-I(s)]=I(s).
+\]}
+
+\passo{5 --- part (iv)}{Expand $I^2(t)=I^2(s)+2I(s)(I(t)-I(s))+(I(t)-I(s))^2$ and condition on $\F(s)$, taking out
+the known $I(s)$ and using independence (i) and the moments (ii):
+\[
+\E[I^2(t)\mid\F(s)]=I^2(s)+2I(s)\cdot0+\int_s^t\Delta^2(u)\,du .
+\]
+Since $\int_0^t\Delta^2du$ is deterministic, $\E\bigl[I^2(t)-\int_0^t\Delta^2du\mid\F(s)\bigr]=I^2(s)-\int_0^s\Delta^2du$.
+Integrability: $\E I^2(t)=\int_0^t\Delta^2du<\infty$.}
+
+\passo{6 --- a numerical instance}{With $T=1$, $\Pi=\{0,\frac13,\frac23,1\}$ and $\Delta=(1,-2,\frac12)$:
+$I(1)\sim N\bigl(0,\frac13(1+4+\frac14)\bigr)=N(0,1.75)$; the Monte Carlo check in \texttt{L04-check.py}, Q4
+reproduces mean $0$ and variance $1.75$.}
+
+\par\textbf{Answer.} $I(t)-I(s)\perp\F(s)$; $I(t)-I(s)\sim N\bigl(0,\int_s^t\Delta^2du\bigr)$; $I$ and
+$I^2-\int_0^\cdot\Delta^2du$ are martingales (the latter is the It\^o isometry in martingale form). Same as the
+S-II solution manual.
+\refbib{rules/04\_ito-calculus.md, ``Properties (S-II 4.2--4.3)''; deck class-04, ``Martingale property and It\^o
+isometry''; S-II \S4.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{A random simple integrand: which properties survive? (medium).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~4, Exercise 4.3, printed p.~190
+[PDF p.~210]; solution in the on-disk S-II solution manual, p.~29.}
+
+\textbf{Exercise 4.3.} We now consider a case in which $\Delta(t)$ in Exercise 4.2 is simple but random. In
+particular, let $t_0=0$, $t_1=s$, and $t_2=t$, and let $\Delta(0)$ be nonrandom and $\Delta(s)=W(s)$. Which of the
+following assertions is true? Justify your answers.
+\begin{enumerate}[label=(\roman*)]
+\item $I(t)-I(s)$ is independent of $\F(s)$.
+\item $I(t)-I(s)$ is normally distributed. (Hint: Check if the fourth moment is three times the square of the
+variance; see Exercise 3.3 of Chapter 3.)
+\item $\E[I(t)\mid\F(s)]=I(s)$.
+\item $\E\Bigl[I^2(t)-\int_0^t\Delta^2(u)\,du\Bigm|\F(s)\Bigr]=I^2(s)-\int_0^s\Delta^2(u)\,du$.
+\end{enumerate}
+\begin{refmaterial}
+(1) Exercise 4.2 (S-II p.~189 [PDF p.~209]), its set-up: ``Let $W(t)$, $0\le t\le T$, be a Brownian motion, and let
+$\F(t)$, $0\le t\le T$, be an associated filtration. Let $\Delta(t)$, $0\le t\le T$, be a nonrandom simple process
+(i.e., there is a partition $\Pi=\{t_0,t_1,\dots,t_n\}$ of $[0,T]$ such that for every $j$, $\Delta(t_j)$ is a
+nonrandom quantity and $\Delta(t)=\Delta(t_j)$ is constant in $t$ on the subinterval $[t_j,t_{j+1})$). For
+$t\in[t_k,t_{k+1}]$, define the stochastic integral
+$I(t)=\sum_{j=0}^{k-1}\Delta(t_j)[W(t_{j+1})-W(t_j)]+\Delta(t_k)[W(t)-W(t_k)]$.'' (Its four parts are reproduced in
+Question 4 above.)
+(2) Exercise 3.3 (S-II p.~117 [PDF p.~137]): ``\textbf{Exercise 3.3 (Normal kurtosis).} The \emph{kurtosis} of a
+random variable is defined to be the ratio of its fourth central moment to the square of its variance. For a normal
+random variable, the kurtosis is 3. This fact was used to obtain (3.4.7). This exercise verifies this fact.
+Let $X$ be a normal random variable with mean $\mu$, so that $X-\mu$ has mean zero. Let the variance of $X$, which is
+also the variance of $X-\mu$, be $\sigma^2$. In (3.2.13), we computed the moment-generating function of $X-\mu$ to be
+$\varphi(u)=\E e^{u(X-\mu)}=e^{\frac12u^2\sigma^2}$, where $u$ is a real variable. Differentiating this function with
+respect to $u$, we obtain $\varphi'(u)=\E\bigl[(X-\mu)e^{u(X-\mu)}\bigr]=\sigma^2ue^{\frac12\sigma^2u^2}$ and, in
+particular, $\varphi'(0)=\E(X-\mu)=0$. Differentiating again, we obtain
+$\varphi''(u)=\E\bigl[(X-\mu)^2e^{u(X-\mu)}\bigr]=(\sigma^2+\sigma^4u^2)e^{\frac12\sigma^2u^2}$ and, in particular,
+$\varphi''(0)=\E\bigl[(X-\mu)^2\bigr]=\sigma^2$. Differentiate two more times and obtain the normal kurtosis formula
+$\E\bigl[(X-\mu)^4\bigr]=3\sigma^4$.''
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $0<s<t$; $\delta_0=\Delta(0)\in\R$; $\Delta=\delta_0$ on $[0,s)$ and $\Delta=W(s)$ on $[s,t]$.
+\item $X=I(t)-I(s)$; $Y=W(t)-W(s)\sim N(0,t-s)$, independent of $\F(s)$; $W(s)\sim N(0,s)$.
+\item Normal moments (Exercise 3.3): $\E Z^2=\sigma^2$, $\E Z^4=3\sigma^4$ for $Z\sim N(0,\sigma^2)$.
+\end{notacao}
+
+\passo{0 --- the integral}{By the definition in Exercise 4.2, $I(s)=\delta_0W(s)$ and
+$I(t)=\delta_0W(s)+W(s)\bigl(W(t)-W(s)\bigr)$, so
+\begin{equation}
+X=I(t)-I(s)=W(s)\,Y .
+\end{equation}}
+
+\passo{1 --- (i) is false}{$\E[X^2\mid\F(s)]=W(s)^2\E[Y^2]=W(s)^2(t-s)$ is a non-degenerate random variable. If $X$
+were independent of $\F(s)$, $\E[X^2\mid\F(s)]$ would equal the constant $\E X^2$. Hence $X$ is not independent of
+$\F(s)$: the size of the next bet is known at $s$.}
+
+\passo{2 --- (ii) is false}{By independence of $W(s)$ and $Y$: $\E X=0$,
+\[
+\E X^2=\E W(s)^2\,\E Y^2=s(t-s),\qquad \E X^4=\E W(s)^4\,\E Y^4=3s^2\cdot3(t-s)^2=9s^2(t-s)^2 .
+\]
+A centred normal variable with variance $v$ has fourth moment $3v^2=3s^2(t-s)^2\neq9s^2(t-s)^2$. So $X$ is not
+normal (its kurtosis is $9$, not $3$: a product of two independent normals is heavy-tailed).}
+
+\passo{3 --- (iii) is true}{Taking out what is known and using independence of $Y$ from $\F(s)$:
+$\E[X\mid\F(s)]=W(s)\,\E[Y]=0$, so $\E[I(t)\mid\F(s)]=I(s)$.}
+
+\passo{4 --- (iv) is true}{$\int_0^t\Delta^2du=\delta_0^2s+W(s)^2(t-s)$, which is $\F(s)$-measurable. Then
+\[
+\E\bigl[I^2(t)\mid\F(s)\bigr]=I^2(s)+2I(s)\E[X\mid\F(s)]+\E[X^2\mid\F(s)]=I^2(s)+0+W(s)^2(t-s),
+\]
+so $\E\bigl[I^2(t)-\int_0^t\Delta^2du\mid\F(s)\bigr]=I^2(s)-\delta_0^2s=I^2(s)-\int_0^s\Delta^2du$.}
+
+\par\textbf{Answer.} (i) false; (ii) false ($\E X^4=9s^2(t-s)^2$ while $3(\E X^2)^2=3s^2(t-s)^2$); (iii) true;
+(iv) true. Gaussianity and independent increments are lost with a random (adapted) integrand; the martingale
+property and the isometry, which only need adaptedness, survive. Same as the S-II solution manual. Moments checked
+by Gauss--Hermite quadrature ($s=1$, $t=2$: $\E X^2=1$, $\E X^4=9$) in \texttt{L04-check.py}, Q5.
+\refbib{rules/04\_ito-calculus.md, ``Properties (S-II 4.2--4.3)'' and ``Common pitfalls''; deck class-04,
+``Martingale property and It\^o isometry''; S-II \S4.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{The Stratonovich integral $\int_0^TW\circ dW$ (medium).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~4, Exercise 4.4, printed
+pp.~190--191 [PDF pp.~210--211]; solution in the on-disk S-II solution manual, pp.~29--31.}
+
+\textbf{Exercise 4.4 (Stratonovich integral).} Let $W(t)$, $t\ge0$, be a Brownian motion. Let $T$ be a fixed positive
+number and let $\Pi=\{t_0,t_1,\dots,t_n\}$ be a partition of $[0,T]$ (i.e., $0=t_0<t_1<\dots<t_n=T$). For each $j$,
+define $t_j^*=\frac{t_j+t_{j+1}}2$ to be the midpoint of the interval $[t_j,t_{j+1}]$.
+\begin{enumerate}[label=(\roman*)]
+\item Define the \emph{half-sample quadratic variation} corresponding to $\Pi$ to be
+\[
+Q_{\Pi/2}=\sum_{j=0}^{n-1}\bigl(W(t_j^*)-W(t_j)\bigr)^2 .
+\]
+Show that $Q_{\Pi/2}$ has limit $\frac12T$ as $\|\Pi\|\to0$. (Hint: It suffices to show that $\E Q_{\Pi/2}=\frac12T$
+and $\lim_{\|\Pi\|\to0}\mathrm{Var}(Q_{\Pi/2})=0$.)
+\item Define the Stratonovich integral of $W(t)$ with respect to $W(t)$ to be
+\[
+\int_0^TW(t)\circ dW(t)=\lim_{\|\Pi\|\to0}\sum_{j=0}^{n-1}W(t_j^*)\bigl(W(t_{j+1})-W(t_j)\bigr).\tag{4.10.1}
+\]
+In contrast to the It\^o integral $\int_0^TW(t)\,dW(t)=\frac12W^2(T)-\frac12T$ of (4.3.4), which evaluates the
+integrand at the left endpoint of each subinterval $[t_j,t_{j+1}]$, here we evaluate the integrand at the midpoint
+$t_j^*$. Show that
+\[
+\int_0^TW(t)\circ dW(t)=\frac12W^2(T).
+\]
+(Hint: Write the approximating sum in (4.10.1) as the sum of an approximating sum for the It\^o integral
+$\int_0^TW(t)\,dW(t)$ and $Q_{\Pi/2}$. The approximating sum for the It\^o integral is the one corresponding to the
+partition $0=t_0<t_0^*<t_1<t_1^*<\dots<t_{n-1}^*<t_n=T$, not the partition $\Pi$.)
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $h_j=t_{j+1}-t_j$, $\|\Pi\|=\max_jh_j$; $A_j=W(t_j^*)-W(t_j)\sim N(0,h_j/2)$, $C_j=W(t_{j+1})-W(t_j^*)\sim N(0,h_j/2)$; all $A_j,C_j$ independent.
+\item $\Pi'$: the refined partition $t_0<t_0^*<t_1<\dots<t_{n-1}^*<t_n$, with $\|\Pi'\|=\|\Pi\|/2$.
+\item If $Z\sim N(0,v)$ then $\mathrm{Var}(Z^2)=\E Z^4-(\E Z^2)^2=3v^2-v^2=2v^2$.
+\end{notacao}
+
+\passo{1 --- mean of $Q_{\Pi/2}$}{$\E Q_{\Pi/2}=\sum_j\E A_j^2=\sum_jh_j/2=T/2$.}
+
+\passo{2 --- variance of $Q_{\Pi/2}$}{The $A_j$ are increments over disjoint intervals, so the $A_j^2$ are independent and
+\begin{equation}
+\mathrm{Var}\,Q_{\Pi/2}=\sum_j\mathrm{Var}(A_j^2)=\sum_j2\Bigl(\frac{h_j}2\Bigr)^2=\frac12\sum_jh_j^2\le\frac12\|\Pi\|\sum_jh_j=\frac12\|\Pi\|\,T\to0 .
+\end{equation}
+Hence $\E\bigl[(Q_{\Pi/2}-\frac T2)^2\bigr]=\mathrm{Var}\,Q_{\Pi/2}\to0$: $Q_{\Pi/2}\to\frac12T$ in $L^2$ (part (i)).
+For a uniform grid $\mathrm{Var}\,Q_{\Pi/2}=T^2/(2n)$, e.g.\ $0.01$ for $T=1$, $n=50$ (checked by Monte Carlo in \texttt{L04-check.py}, Q6).}
+
+\passo{3 --- split the midpoint sum (the hint)}{Since $W(t_j^*)=W(t_j)+A_j$,
+\begin{align}
+W(t_j^*)\bigl(W(t_{j+1})-W(t_j)\bigr)&=W(t_j^*)\,C_j+W(t_j^*)\,A_j=W(t_j^*)\,C_j+W(t_j)\,A_j+A_j^2 ,\notag\\
+\sum_jW(t_j^*)\bigl(W(t_{j+1})-W(t_j)\bigr)&=\underbrace{\sum_j\bigl[W(t_j)A_j+W(t_j^*)C_j\bigr]}_{=:L_{\Pi'}}+Q_{\Pi/2}.\label{q6:split}
+\end{align}
+$L_{\Pi'}$ is the left-endpoint (It\^o) sum over $\Pi'$.}
+
+\passo{4 --- the It\^o sum converges to $\frac12W^2(T)-\frac12T$}{For any partition $\{s_i\}$ of $[0,T]$, the identity
+$a(b-a)=\frac12(b^2-a^2)-\frac12(b-a)^2$ telescopes to
+\begin{equation}
+\sum_iW(s_i)\bigl(W(s_{i+1})-W(s_i)\bigr)=\tfrac12W^2(T)-\tfrac12\sum_i\bigl(W(s_{i+1})-W(s_i)\bigr)^2 ,
+\end{equation}
+and the sampled quadratic variation converges to $T$ in $L^2$ (its variance is $2\sum_i(\Delta s_i)^2\le2T\max_i\Delta s_i$).
+Applied to $\Pi'$: $L_{\Pi'}\to\frac12W^2(T)-\frac12T=\int_0^TW\,dW$ in $L^2$, which is (4.3.4).}
+
+\passo{5 --- conclusion (part (ii))}{By \eqref{q6:split} and Steps 2 and 4, the midpoint sums converge in $L^2$ to
+$\bigl(\frac12W^2(T)-\frac12T\bigr)+\frac12T=\frac12W^2(T)$.}
+
+\par\textbf{Answer.} (i) $\E Q_{\Pi/2}=T/2$, $\mathrm{Var}\,Q_{\Pi/2}=\frac12\sum_jh_j^2\to0$, so $Q_{\Pi/2}\to T/2$.
+(ii) $\int_0^TW\circ dW=\frac12W^2(T)$: the ordinary chain rule holds for Stratonovich integrals; the gap to It\^o
+is $\frac12[W,W]_T=\frac12T$, carried entirely by the half-sample quadratic variation. The Stratonovich integral is not a
+martingale: $\E\int_0^TW\circ dW=T/2\neq0$. Same as the S-II solution manual.
+\refbib{rules/04\_ito-calculus.md, ``Canonical example''; deck class-04, ``Why a new integral: the evaluation point matters''
+and ``Python: It\^o vs.\ Stratonovich''; S-II \S4.3, (4.3.4).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{Decomposing correlated Brownian motions into independent ones (medium).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~4, Exercise 4.13, printed
+pp.~197--198 [PDF pp.~217--218]; solution in the on-disk S-II solution manual, p.~38.}
+
+\textbf{Exercise 4.13 (Decomposition of correlated Brownian motions into independent Brownian motions).}
+Suppose $B_1(t)$ and $B_2(t)$ are Brownian motions and
+\[
+dB_1(t)\,dB_2(t)=\rho(t)\,dt,
+\]
+where $\rho$ is a stochastic process taking values strictly between $-1$ and $1$. Define processes $W_1(t)$ and $W_2(t)$ such that
+\[
+B_1(t)=W_1(t),\qquad B_2(t)=\int_0^t\rho(s)\,dW_1(s)+\int_0^t\sqrt{1-\rho^2(s)}\,dW_2(s),
+\]
+and show that $W_1(t)$ and $W_2(t)$ are independent Brownian motions.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\F(t)$: a filtration for which $B_1,B_2$ are Brownian motions and $\rho$ is adapted.
+\item $[X,Y]$: cross-variation; in differential form $dX\,dY$. Two-dimensional L\'evy theorem (S-II Theorem 4.6.5):
+continuous martingales $M_1,M_2$ with $M_i(0)=0$, $dM_i\,dM_i=dt$, $dM_1\,dM_2=0$ are independent Brownian motions.
+\end{notacao}
+
+\passo{1 --- construction}{Set $W_1=B_1$ and
+\begin{equation}
+W_2(t)=\int_0^t\frac{dB_2(s)-\rho(s)\,dB_1(s)}{\sqrt{1-\rho^2(s)}}
+=-\int_0^t\frac{\rho(s)}{\sqrt{1-\rho^2(s)}}\,dB_1(s)+\int_0^t\frac{1}{\sqrt{1-\rho^2(s)}}\,dB_2(s).\label{q7:W2}
+\end{equation}
+Then $\rho\,dW_1+\sqrt{1-\rho^2}\,dW_2=\rho\,dB_1+(dB_2-\rho\,dB_1)=dB_2$, so the required representation of $B_2$
+holds (both sides vanish at $0$).}
+
+\passo{2 --- quadratic and cross-variations}{With $dB_1dB_1=dB_2dB_2=dt$ and $dB_1dB_2=\rho\,dt$:
+\begin{align*}
+dW_1\,dW_1&=dt,\\
+dW_2\,dW_2&=\frac{dB_2dB_2-2\rho\,dB_1dB_2+\rho^2dB_1dB_1}{1-\rho^2}=\frac{1-2\rho^2+\rho^2}{1-\rho^2}\,dt=dt,\\
+dW_1\,dW_2&=\frac{dB_1dB_2-\rho\,dB_1dB_1}{\sqrt{1-\rho^2}}=\frac{\rho-\rho}{\sqrt{1-\rho^2}}\,dt=0 .
+\end{align*}}
+
+\passo{3 --- martingale property}{$W_1=B_1$ is a martingale. $W_2$ is a sum of It\^o integrals with continuous
+paths, $W_2(0)=0$; its integrands may be unbounded if $|\rho|$ approaches $1$, so a priori it is a local martingale.
+Its quadratic variation is $[W_2,W_2](t)=t$, so for the localising times $\tau_k$,
+$\E W_2(t\wedge\tau_k)^2=\E(t\wedge\tau_k)\le t$; the family is bounded in $L^2$, hence uniformly integrable, and
+$W_2$ is a true (square-integrable) martingale.}
+
+\passo{4 --- L\'evy}{By Steps 2--3 and the two-dimensional L\'evy theorem, $(W_1,W_2)$ is a two-dimensional
+Brownian motion: $W_1$ and $W_2$ are independent Brownian motions. \qed}
+
+\par\textbf{Answer.} $W_1=B_1$, $W_2=\int_0^t(1-\rho^2)^{-1/2}(dB_2-\rho\,dB_1)$; $dW_1dW_1=dW_2dW_2=dt$, $dW_1dW_2=0$,
+so they are independent Brownian motions by L\'evy. This is how a Monte Carlo engine produces correlated drivers from
+independent normals (Cholesky with a time-varying $\rho$). Same construction as the S-II solution manual. The
+Monte Carlo check in \texttt{L04-check.py}, Q7 uses $\rho(s)=0.9\tanh(B_1(s))$: the recovered $W_2$ equals the driver
+to machine precision and $\mathrm{Var}\,B_2(1)\approx1$.
+\refbib{rules/04\_ito-calculus.md, ``Multidimensional (S-II 4.6)'' and ``L\'evy's characterisation''; deck class-04,
+``Correlated Brownian motions'' and ``L\'evy's characterisation and martingale representation''; S-II \S4.6.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{Explicit martingale representations (medium).}
+\fonte{\O{}ksendal, \textit{Stochastic Differential Equations}, 6th ed.\ (Springer, sixth corrected printing 2013),
+Ch.~4, Exercise 4.14*, printed p.~61 [PDF p.~92]; the book gives solutions in ``Solutions and Additional Hints to
+Some of the Exercises'', printed pp.~337--338 [PDF pp.~363--364].}
+
+\textbf{4.14.*} In each of the cases below find the process $f(t,\omega)\in\V[0,T]$ such that (4.3.6) holds, i.e.
+\[
+F(\omega)=E[F]+\int_0^Tf(t,\omega)\,dB_t(\omega).
+\]
+\begin{enumerate}[label=\alph*),itemsep=0pt]
+\item $F(\omega)=B_T(\omega)$
+\item $F(\omega)=\int_0^TB_t(\omega)\,dt$
+\item $F(\omega)=B_T^2(\omega)$
+\item $F(\omega)=B_T^3(\omega)$
+\item $F(\omega)=e^{B_T(\omega)}$
+\item $F(\omega)=\sin B_T(\omega)$
+\end{enumerate}
+\begin{refmaterial}
+\O{}ksendal \S4.3, printed p.~52 [PDF p.~83]: ``\textit{Theorem 4.3.3 (The It\^o representation theorem).} Let
+$F\in L^2(\F_T^{(n)},P)$. Then there exists a unique stochastic process $f(t,\omega)\in\V^n(0,T)$ such that
+\[
+F(\omega)=E[F]+\int_0^Tf(t,\omega)\,dB(t).\text{''}\tag{4.3.6}
+\]
+$\V(0,T)$ is the class of Definition 3.1.4 (\O{}ksendal p.~25 [PDF p.~56]): functions $f(t,\omega)$ that are
+$\mathcal B\times\F$-measurable, $\F_t$-adapted and satisfy $E\bigl[\int_0^Tf(t,\omega)^2dt\bigr]<\infty$; here $n=1$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $B$: one-dimensional Brownian motion, $B_0=0$, natural filtration $\F_t$; $T>0$ fixed.
+\item It\^o for $g(t,B_t)$: $dg=(g_t+\frac12g_{xx})\,dt+g_x\,dB_t$.
+\item Check by Clark--Ocone (for orientation, not used in the proofs): for $F=\varphi(B_T)$, $f(t)=E[\varphi'(B_T)\mid\F_t]$.
+\end{notacao}
+
+\passo{a)}{$B_T=\int_0^T1\,dB_t$: $E F=0$, $f\equiv1$.}
+
+\passo{b)}{By the product rule $d(tB_t)=B_t\,dt+t\,dB_t$ (no cross term, $dt\,dB_t=0$; this is Question 1), so
+$TB_T=\int_0^TB_tdt+\int_0^Tt\,dB_t$ and, writing $TB_T=\int_0^TT\,dB_t$,
+\[
+\int_0^TB_t\,dt=\int_0^T(T-t)\,dB_t:\qquad E F=0,\quad f(t)=T-t .
+\]}
+
+\passo{c)}{$d(B_t^2)=2B_t\,dB_t+dt$, so $B_T^2=T+\int_0^T2B_t\,dB_t$: \ $E F=T$, $f(t,\omega)=2B_t$.}
+
+\passo{d)}{$d(B_t^3)=3B_t^2\,dB_t+3B_t\,dt$, so $B_T^3=\int_0^T3B_t^2\,dB_t+3\int_0^TB_t\,dt$, and by b)
+\[
+B_T^3=\int_0^T\bigl(3B_t^2+3(T-t)\bigr)\,dB_t:\qquad E F=0,\quad f(t,\omega)=3B_t^2+3(T-t).
+\]}
+
+\passo{e)}{Let $Y_t=\exp(B_t-\frac12t)=g(t,B_t)$ with $g=e^{x-t/2}$: $g_t=-\frac12g$, $g_x=g_{xx}=g$, so
+$dY_t=(-\frac12+\frac12)Y_tdt+Y_tdB_t=Y_tdB_t$ and $Y_T=1+\int_0^TY_tdB_t$. Multiply by $e^{T/2}$:
+\[
+e^{B_T}=e^{T/2}+\int_0^Te^{B_t+\frac12(T-t)}\,dB_t:\qquad E F=e^{T/2},\quad f(t,\omega)=e^{B_t+(T-t)/2}.
+\]}
+
+\passo{f)}{Let $X_t=e^{t/2}\sin B_t$: $g=e^{t/2}\sin x$, $g_t=\frac12g$, $g_{xx}=-g$, $g_x=e^{t/2}\cos x$, so
+$dX_t=(\frac12-\frac12)g\,dt+e^{t/2}\cos B_t\,dB_t$ and $X_0=0$. Then
+\[
+\sin B_T=e^{-T/2}X_T=\int_0^Te^{-(T-t)/2}\cos B_t\,dB_t:\qquad E F=0,\quad f(t,\omega)=e^{-(T-t)/2}\cos B_t .
+\]}
+
+\passo{membership and uniqueness}{Each $f$ is continuous and adapted, and $E\int_0^Tf^2dt<\infty$ (e.g.\ in e)
+$E e^{2B_t}=e^{2t}$; in d) Gaussian moments). Theorem 4.3.3 gives uniqueness, so these are \emph{the}
+representing processes. Clark--Ocone agrees: $E[2B_T\mid\F_t]=2B_t$, $E[3B_T^2\mid\F_t]=3B_t^2+3(T-t)$,
+$E[e^{B_T}\mid\F_t]=e^{B_t+(T-t)/2}$, $E[\cos B_T\mid\F_t]=e^{-(T-t)/2}\cos B_t$.}
+
+\par\textbf{Answer.} a) $f=1$; b) $f=T-t$; c) $EF=T$, $f=2B_t$; d) $f=3B_t^2+3(T-t)$; e) $EF=e^{T/2}$,
+$f=e^{B_t+(T-t)/2}$; f) $f=e^{-(T-t)/2}\cos B_t$ (all other means $0$). In hedging language $f$ is the number of
+units of $B$ to hold. Agrees with the book's solutions (pp.~337--338). \texttt{L04-check.py}, Q8 rebuilds each $F$
+as $EF+\sum_jf(t_j)\Delta B_j$ on 2000 steps and asserts a mean-square residual below $5\times10^{-3}$.
+\refbib{rules/04\_ito-calculus.md, ``Martingale representation''; deck class-04, ``L\'evy's characterisation and martingale
+representation''; \O{}ksendal \S4.3; S-II \S5.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{Inverse-CDF normals with a Halley refinement (medium).}
+\origem{original exercise on the reproducible normal generator (inverse CDF refined by one Newton or Halley step),
+built on \texttt{rules/04\_ito-calculus.md}, ``Reproducible randomness (quant-dev)'' and ``Common pitfalls'' (Box--Muller
+and QMC), and deck class-04, ``C++: a reproducible RNG layer for \texttt{qlib}''. No book on disk has an exercise on it.}
+
+Let $\Phi$ and $\varphi$ be the standard normal distribution function and density, $u\in(0,1)$ and
+$x^*=\Phi^{-1}(u)$. A rational approximation returns $x_0$ close to $x^*$, which is refined by one step of Newton's or
+Halley's method applied to $g(x)=\Phi(x)-u$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that $g'(x)=\varphi(x)$, $g''(x)=-x\varphi(x)$, $g'''(x)=(x^2-1)\varphi(x)$. With
+$\varepsilon=(\Phi(x_0)-u)/\varphi(x_0)$, show that the Newton step is $x_1=x_0-\varepsilon$ and that the Halley step
+$x_1=x_0-2gg'/(2g'^2-gg'')$ (evaluated at $x_0$) equals $x_1=x_0-\varepsilon/(1+\frac12x_0\varepsilon)$.
+\item For a $C^3$ function $g$ with a simple root $r$, put $e_k=x_k-r$, $a=g''(r)/g'(r)$, $b=g'''(r)/g'(r)$. Show that
+Newton gives $e_1=\frac a2e_0^2+O(e_0^3)$ and Halley gives $e_1=\bigl(\frac{a^2}4-\frac b6\bigr)e_0^3+O(e_0^4)$.
+\item Deduce the error constants for $g=\Phi-u$ and evaluate the predicted errors after one step for $u=0.975$
+($x^*=1.959963984540054$) and $e_0=10^{-3}$.
+\item Explain why the inverse-CDF map (one uniform, one normal, monotone) must be used when the uniforms come from a
+low-discrepancy sequence, and why Box--Muller should not be.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\Phi(x)=\int_{-\infty}^x\varphi$, $\varphi(x)=e^{-x^2/2}/\sqrt{2\pi}$; $g=\Phi-u$, root $r=x^*$.
+\item $e_k=x_k-r$; derivatives of $g$ at $r$ are written $g'_r,g''_r,g'''_r$; $a=g''_r/g'_r$, $b=g'''_r/g'_r$.
+\end{notacao}
+
+\passo{1 --- derivatives (a)}{$g'=\varphi$; $\varphi'(x)=-x\varphi(x)$, so $g''=-x\varphi$;
+$g'''=-\varphi-x\varphi'=-\varphi+x^2\varphi=(x^2-1)\varphi$.}
+
+\passo{2 --- the two steps (a)}{Newton: $x_1=x_0-g/g'=x_0-\varepsilon$. Halley: divide numerator and denominator by $2g'^2$,
+\[
+x_1=x_0-\frac{g/g'}{1-\frac12(g/g')(g''/g')}=x_0-\frac{\varepsilon}{1-\frac12\varepsilon(-x_0)}=x_0-\frac{\varepsilon}{1+\frac12x_0\varepsilon}.
+\]
+One extra multiply-add over Newton; no extra special-function call (only $\Phi(x_0)$ and $\varphi(x_0)$ are needed).}
+
+\passo{3 --- Taylor expansions at the root (b)}{With $e=e_0$ and $g(r)=0$,
+\begin{equation}
+\frac{g(x_0)}{g'_r}=e+\frac a2e^2+\frac b6e^3+O(e^4),\quad
+\frac{g'(x_0)}{g'_r}=1+ae+\frac b2e^2+O(e^3),\quad
+\frac{g''(x_0)}{g'_r}=a+be+O(e^2).
+\end{equation}
+\emph{Newton.} $g/g'=(e+\frac a2e^2)(1-ae)+O(e^3)=e-\frac a2e^2+O(e^3)$, so $e_1=e-g/g'=\frac a2e^2+O(e^3)$.
+
+\emph{Halley.} Numerator (over $g'^2_r$): $2gg'=2\bigl[e+\frac{3a}2e^2+\bigl(\frac{2b}3+\frac{a^2}2\bigr)e^3\bigr]+O(e^4)$, using
+$\frac b2+\frac b6=\frac{2b}3$. Denominator: $2g'^2-gg''=2\bigl[1+2ae+(a^2+b)e^2\bigr]-\bigl[ae+(b+\frac{a^2}2)e^2\bigr]+O(e^3)
+=2\bigl[1+\frac{3a}2e+\bigl(\frac{3a^2}4+\frac b2\bigr)e^2\bigr]+O(e^3)$. With $\frac1{1+p}=1-p+p^2$,
+$p=\frac{3a}2e+(\frac{3a^2}4+\frac b2)e^2$, the reciprocal is $1-\frac{3a}2e+\bigl(\frac{3a^2}2-\frac b2\bigr)e^2+O(e^3)$, and
+\[
+\frac{2gg'}{2g'^2-gg''}=e+\Bigl(\tfrac{3a}2-\tfrac{3a}2\Bigr)e^2+\Bigl(\tfrac{2b}3+\tfrac{a^2}2-\tfrac{9a^2}4+\tfrac{3a^2}2-\tfrac b2\Bigr)e^3+O(e^4)
+=e+\Bigl(\tfrac b6-\tfrac{a^2}4\Bigr)e^3+O(e^4).
+\]
+Hence $e_1=\bigl(\frac{a^2}4-\frac b6\bigr)e^3+O(e^4)$: cubic convergence.}
+
+\passo{4 --- constants for $\Phi^{-1}$ (c)}{By Step 1, $a=-x^*$ and $b=x^{*2}-1$. Newton: $e_1\approx-\frac{x^*}2e_0^2$.
+Halley: $\frac{a^2}4-\frac b6=\frac{x^{*2}}4-\frac{x^{*2}-1}6=\frac{x^{*2}+2}{12}$, so $e_1\approx\frac{x^{*2}+2}{12}e_0^3$.
+For $x^*=1.959964$ and $e_0=10^{-3}$:
+\[
+e_1^{\text{Newton}}\approx-0.979982\times10^{-6}=-9.80\times10^{-7},\qquad
+e_1^{\text{Halley}}\approx\frac{3.841459+2}{12}\times10^{-9}=4.87\times10^{-10}.
+\]
+\texttt{L04-check.py}, Q9 performs both steps with \texttt{scipy} and finds the actual errors within 1\% (Newton) and
+2\% (Halley) of these predictions; it also verifies the expansions of Step 3 with \texttt{sympy}. A rational
+approximation accurate to about $10^{-9}$ followed by one Halley step therefore reaches machine precision.}
+
+\passo{5 --- why inverse CDF for QMC (d)}{A low-discrepancy point set is uniform \emph{coordinate by coordinate and in
+low-dimensional projections}; the QMC error bound (Koksma--Hlawka) applies to the integrand composed with the
+transformation $u\mapsto x$. The inverse CDF acts coordinatewise and monotonically: coordinate $k$ of the point drives
+normal $k$, boxes $\prod_k[0,u_k)$ map to orthants $\prod_k(-\infty,\Phi^{-1}(u_k))$, so stratification and the
+ordering of importance (first coordinates to the bridge or PCA factors that carry most variance, Class 03) are kept;
+it also makes the $k$-th normal a fixed function of the $k$-th uniform, which common random numbers and reproducible
+streams need. Box--Muller maps a \emph{pair} $(u_1,u_2)$ to $(\sqrt{-2\ln u_1}\cos2\pi u_2,\sqrt{-2\ln u_1}\sin2\pi u_2)$:
+it mixes two coordinates through a non-monotone, periodic map, so the structure of two-dimensional projections of the
+sequence (which for Sobol' can be poor in some pairs) passes straight into the normals, and the one-uniform/one-normal
+bookkeeping is lost.}
+
+\par\textbf{Answer.} (a) $g'=\varphi$, $g''=-x\varphi$, $g'''=(x^2-1)\varphi$; Halley step $x_0-\varepsilon/(1+\frac12x_0\varepsilon)$.
+(b) Newton $e_1\approx\frac a2e_0^2$, Halley $e_1\approx(\frac{a^2}4-\frac b6)e_0^3$. (c) $e_1\approx-\frac{x^*}2e_0^2=-9.80\times10^{-7}$
+and $e_1\approx\frac{x^{*2}+2}{12}e_0^3=4.87\times10^{-10}$. (d) Coordinatewise monotone map preserves the QMC structure; Box--Muller does not.
+\refbib{rules/04\_ito-calculus.md, ``Reproducible randomness (quant-dev)''; deck class-04, ``C++: a reproducible RNG layer
+for \texttt{qlib}''; J\"ackel, ``Non-uniform variates''; Glasserman \S2.2.1 (inverse transform), \S2.3.2 (univariate normals) and ch.~5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{$\int_0^t\sgn(W)\,dW$: a Brownian motion uncorrelated with, but not independent of, $W$ (hard).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~4, Exercise 4.19, printed
+pp.~204--205 [PDF pp.~224--225]; solution in the on-disk S-II solution manual, pp.~42--43.}
+
+\textbf{Exercise 4.19.} Let $W(t)$ be a Brownian motion, and define
+\[
+B(t)=\int_0^t\sgn(W(s))\,dW(s),\qquad\text{where}\qquad
+\sgn(x)=\begin{cases}1&\text{if }x\ge0,\\-1&\text{if }x<0.\end{cases}
+\]
+\begin{enumerate}[label=(\roman*)]
+\item Show that $B(t)$ is a Brownian motion.
+\item Use It\^o's product rule to compute $d\bigl[B(t)W(t)\bigr]$. Integrate both sides of the resulting equation and
+take expectations. Show that $\E\bigl[B(t)W(t)\bigr]=0$ (i.e., $B(t)$ and $W(t)$ are uncorrelated).
+\item Verify that
+\[
+dW^2(t)=2W(t)\,dW(t)+dt .
+\]
+\item Use It\^o's product rule to compute $d\bigl[B(t)W^2(t)\bigr]$. Integrate both sides of the resulting equation and
+take expectations to conclude that
+\[
+\E\bigl[B(t)W^2(t)\bigr]\neq\E B(t)\cdot\E W^2(t).
+\]
+Explain why this shows that, although they are uncorrelated normal random variables, $B(t)$ and $W(t)$ are not independent.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\sgn(x)\,x=|x|$ and $\sgn^2\equiv1$; $\E|W(s)|=\sqrt{2s/\pi}$ (half-normal mean).
+\item Product rule (S-II Corollary 4.6.3): $d(XY)=X\,dY+Y\,dX+dX\,dY$. L\'evy (S-II Theorem 4.6.4): a continuous martingale $M$, $M(0)=0$, $[M,M](t)=t$ is a Brownian motion.
+\end{notacao}
+
+\passo{1 --- (i)}{$\sgn(W(s))$ is adapted and bounded, so $\E\int_0^t\sgn^2(W)ds=t<\infty$ and $B$ is a continuous
+square-integrable martingale with $B(0)=0$ and $[B,B](t)=\int_0^t\sgn^2(W(s))\,ds=t$. By L\'evy, $B$ is a Brownian
+motion; in particular $B(t)\sim N(0,t)$.}
+
+\passo{2 --- (ii)}{$dB=\sgn(W)\,dW$, so $dB\,dW=\sgn(W)\,dt$ and
+\begin{equation}
+d(BW)=B\,dW+W\,\sgn(W)\,dW+\sgn(W)\,dt=\bigl(B+|W|\bigr)\,dW+\sgn(W)\,dt .
+\end{equation}
+Integrate: $B(t)W(t)=\int_0^t(B+|W|)\,dW+\int_0^t\sgn(W(s))\,ds$. The integrand is in $L^2$
+($\E\int_0^t(B+|W|)^2ds\le2\int_0^t(s+s)ds=2t^2$), so the It\^o integral has mean $0$. For $s>0$,
+$\E\sgn(W(s))=\PP(W(s)\ge0)-\PP(W(s)<0)=\frac12-\frac12=0$. Hence (Fubini) $\E[B(t)W(t)]=0$.}
+
+\passo{3 --- (iii)}{It\^o--Doeblin with $f(x)=x^2$, $f'=2x$, $f''=2$: $dW^2=2W\,dW+\frac12\cdot2\,dW\,dW=2W\,dW+dt$.}
+
+\passo{4 --- (iv)}{With $dB\,dW^2=\sgn(W)\,dW\cdot(2W\,dW+dt)=2|W|\,dt$:
+\begin{align}
+d(BW^2)&=B\,dW^2+W^2\,dB+dB\,dW^2=B(2W\,dW+dt)+W^2\sgn(W)\,dW+2|W|\,dt\notag\\
+&=\bigl(2BW+W|W|\bigr)\,dW+\bigl(B+2|W|\bigr)\,dt .
+\end{align}
+The $dW$ integrand has finite $\E\int_0^t(\cdot)^2ds$ (Gaussian moments), so its integral has mean $0$, and
+\begin{equation}
+\E\bigl[B(t)W^2(t)\bigr]=\int_0^t\E B(s)\,ds+2\int_0^t\E|W(s)|\,ds=0+2\int_0^t\sqrt{\frac{2s}\pi}\,ds
+=\frac43\sqrt{\frac2\pi}\,t^{3/2}\approx1.0638\,t^{3/2}.
+\end{equation}
+But $\E B(t)\cdot\E W^2(t)=0\cdot t=0$. So $\E[BW^2]\neq\E B\,\E W^2$.}
+
+\passo{5 --- why this proves dependence}{If $B(t)$ and $W(t)$ were independent, then $B(t)$ and $W^2(t)$ (a function
+of $W(t)$) would be independent and $\E[B(t)W^2(t)]=\E B(t)\,\E W^2(t)$. Uncorrelated implies independent only for a
+\emph{jointly} Gaussian pair; here each of $B(t)$, $W(t)$ is normal but the pair is not jointly normal. (Intuitively,
+$B$ moves up whenever $|W|$ moves up, so large $W^2$ goes with large $B$.)}
+
+\par\textbf{Answer.} (i) $B$ is a BM by L\'evy; (ii) $\E[B(t)W(t)]=0$; (iii) $dW^2=2W\,dW+dt$; (iv)
+$\E[B(t)W^2(t)]=\frac43\sqrt{2/\pi}\,t^{3/2}\neq0=\E B(t)\,\E W^2(t)$, so $B(t)$ and $W(t)$ are dependent. Same as the
+S-II solution manual. The Monte Carlo check in \texttt{L04-check.py}, Q10 ($t=1$, 1000 steps, 40\,000 paths)
+reproduces $\E[BW]\approx0$, $\E[BW^2]\approx1.0638$ and $\mathrm{Var}\,B(1)\approx1$.
+\refbib{rules/04\_ito-calculus.md, ``L\'evy's characterisation'' and ``Product rule''; deck class-04, ``L\'evy's
+characterisation and martingale representation''; S-II \S4.6.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q11
+\questao{Why $\sum f''(W(t_j))(\Delta W_j)^2\to\int_0^Tf''(W(t))\,dt$ (hard).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~4, Exercise 4.14, printed
+pp.~198--199 [PDF pp.~218--219]; solution in the on-disk S-II solution manual, pp.~38--39.}
+
+\textbf{Exercise 4.14.} In the derivation of the It\^o-Doeblin formula, Theorem 4.4.1, we considered only the case of the
+function $f(x)=\frac12x^2$, for which $f''(x)=1$. This made it easy to determine the limit of the last term,
+\[
+\frac12\sum_{j=0}^{n-1}f''(W(t_j))\bigl[W(t_{j+1})-W(t_j)\bigr]^2,
+\]
+appearing in (4.4.5). Indeed,
+\[
+\begin{aligned}
+\lim_{\|\Pi\|\to0}\sum_{j=0}^{n-1}f''(W(t_j))\bigl[W(t_{j+1})-W(t_j)\bigr]^2&=\lim_{\|\Pi\|\to0}\sum_{j=0}^{n-1}\bigl[W(t_{j+1})-W(t_j)\bigr]^2\\
+&=[W,W](T)=T\\&=\int_0^Tf''(W(t))\,dt .
+\end{aligned}
+\]
+If we had been working with an arbitrary function $f(x)$, we could not replace $f''(W(t_j))$ by 1 in the argument
+above. It is tempting in this case to just argue that $\bigl[W(t_{j+1})-W(t_j)\bigr]^2$ is approximately equal to
+$(t_{j+1}-t_j)$, so that $\sum_{j=0}^{n-1}f''(W(t_j))\bigl[W(t_{j+1})-W(t_j)\bigr]^2$ is approximately equal to
+$\sum_{j=0}^{n-1}f''(W(t_j))(t_{j+1}-t_j)$, and this has limit $\int_0^Tf''(W(t))\,dt$ as $\|\Pi\|\to0$. However, as
+discussed in Remark 3.4.4, it does not make sense to say that $\bigl[W(t_{j+1})-W(t_j)\bigr]^2$ is approximately equal
+to $(t_{j+1}-t_j)$. In this exercise, we develop a correct explanation for the equation
+\[
+\lim_{\|\Pi\|\to0}\sum_{j=0}^{n-1}f''(W(t_j))\bigl[W(t_{j+1})-W(t_j)\bigr]^2=\int_0^Tf''(W(t))\,dt.\tag{4.10.22}
+\]
+Define
+\[
+Z_j=f''(W(t_j))\Bigl[\bigl(W(t_{j+1})-W(t_j)\bigr)^2-(t_{j+1}-t_j)\Bigr]
+\]
+so that
+\[
+\sum_{j=0}^{n-1}f''(W(t_j))\bigl[W(t_{j+1})-W(t_j)\bigr]^2=\sum_{j=0}^{n-1}Z_j+\sum_{j=0}^{n-1}f''(W(t_j))(t_{j+1}-t_j).\tag{4.10.23}
+\]
+\begin{enumerate}[label=(\roman*)]
+\item Show that $Z_j$ is $\F(t_{j+1})$-measurable and
+\[
+\E[Z_j\mid\F(t_j)]=0,\qquad\E[Z_j^2\mid\F(t_j)]=2\bigl[f''(W(t_j))\bigr]^2(t_{j+1}-t_j)^2 .
+\]
+\end{enumerate}
+It remains to show that
+\[
+\lim_{\|\Pi\|\to0}\sum_{j=0}^{n-1}Z_j=0.\tag{4.10.24}
+\]
+This will cause us to obtain (4.10.22) when we take the limit in (4.10.23). Prove (4.10.24) in the following steps.
+\begin{enumerate}[label=(\roman*),start=2]
+\item Show that $\E\sum_{j=0}^{n-1}Z_j=0$.
+\item Under the assumption that $\E\int_0^T\bigl[f''(W(t))\bigr]^2dt$ is finite, show that
+\[
+\lim_{\|\Pi\|\to0}\mathrm{Var}\Biggl[\sum_{j=0}^{n-1}Z_j\Biggr]=0.
+\]
+(Warning: The random variables $Z_1,Z_2,\dots,Z_{n-1}$ are not independent.)
+\end{enumerate}
+From (iii), we conclude that $\sum_{j=0}^{n-1}Z_j$ converges to its mean, which by (ii) is zero. This establishes (4.10.24).
+\begin{refmaterial}
+(1) S-II \S4.4.1, printed pp.~138--139 [PDF pp.~158--159]. ``\textit{Theorem 4.4.1 (It\^o-Doeblin formula for Brownian
+motion).} Let $f(t,x)$ be a function for which the partial derivatives $f_t(t,x)$, $f_x(t,x)$, and $f_{xx}(t,x)$ are
+defined and continuous, and let $W(t)$ be a Brownian motion. Then, for every $T\ge0$,
+\[
+f(T,W(T))=f(0,W(0))+\int_0^Tf_t(t,W(t))\,dt+\int_0^Tf_x(t,W(t))\,dW(t)+\frac12\int_0^Tf_{xx}(t,W(t))\,dt.\text{''}\tag{4.4.3}
+\]
+In the sketch of proof, with a partition $\Pi$ of $[0,T]$ and Taylor's formula
+$f(x_{j+1})-f(x_j)=f'(x_j)(x_{j+1}-x_j)+\frac12f''(x_j)(x_{j+1}-x_j)^2$ (exact for $f(x)=\frac12x^2$):
+``\,$f(W(T))-f(W(0))=\sum_{j=0}^{n-1}\bigl[f(W(t_{j+1}))-f(W(t_j))\bigr]
+=\sum_{j=0}^{n-1}f'(W(t_j))\bigl[W(t_{j+1})-W(t_j)\bigr]+\frac12\sum_{j=0}^{n-1}f''(W(t_j))\bigl[W(t_{j+1})-W(t_j)\bigr]^2$.\,'' (4.4.5)
+
+(2) S-II p.~104 [PDF p.~124]: ``\textit{Remark 3.4.4.} In the proof above, we derived the equations (3.4.6) and (3.4.7):
+$\E\bigl[(W(t_{j+1})-W(t_j))^2\bigr]=t_{j+1}-t_j$ and $\mathrm{Var}\bigl[(W(t_{j+1})-W(t_j))^2\bigr]=2(t_{j+1}-t_j)^2$. It is
+tempting to argue that when $t_{j+1}-t_j$ is small, $(t_{j+1}-t_j)^2$ is \emph{very} small, and therefore
+$(W(t_{j+1})-W(t_j))^2$, although random, is with high probability near its mean $t_{j+1}-t_j$. We could therefore claim
+that $(W(t_{j+1})-W(t_j))^2\approx t_{j+1}-t_j$. (3.4.8) This approximation is trivially true because, when $t_{j+1}-t_j$
+is small, both sides are near zero. It would also be true if we squared the right-hand side, multiplied the right-hand
+side by 2, or made any of several other significant changes to the right-hand side. In other words, (3.4.8) really has
+no content. A better way to try to capture what we think is going on is to write
+$\frac{(W(t_{j+1})-W(t_j))^2}{t_{j+1}-t_j}\approx1$ (3.4.9) instead of (3.4.8). However,
+$\frac{(W(t_{j+1})-W(t_j))^2}{t_{j+1}-t_j}$ is in fact not near 1, regardless of how small we make $t_{j+1}-t_j$. It is
+the square of the standard normal random variable $Y_{j+1}=\frac{W(t_{j+1})-W(t_j)}{\sqrt{t_{j+1}-t_j}}$, and its
+distribution is the same, no matter how small we make $t_{j+1}-t_j$. To understand better the idea behind Theorem
+3.4.3, we choose a large value of $n$ and take $t_j=\frac{jT}n$, $j=0,1,\dots,n$. Then $t_{j+1}-t_j=\frac Tn$ for all $j$
+and $(W(t_{j+1})-W(t_j))^2=T\cdot\frac{Y_{j+1}^2}n$. Since the random variables $Y_1,Y_2,\dots,Y_n$ are independent and
+identically distributed, the Law of Large Numbers implies that $\sum_{j=0}^{n-1}\frac{Y_{j+1}^2}n$ converges to the common
+mean $\E Y_{j+1}^2$ as $n\to\infty$. This mean is 1, and hence $\sum_{j=0}^{n-1}(W(t_{j+1})-W(t_j))^2$ converges to $T$.
+Each of the terms $(W(t_{j+1})-W(t_j))^2$ in this sum can be quite different from its mean $t_{j+1}-t_j=\frac Tn$, but
+when we sum many terms like this, the differences average out to zero.''
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $h_j=t_{j+1}-t_j$, $D_j=W(t_{j+1})-W(t_j)\sim N(0,h_j)$ independent of $\F(t_j)$; $g_j=f''(W(t_j))$, $\F(t_j)$-measurable; $f''$ continuous.
+\item $\E D_j^2=h_j$, $\E D_j^4=3h_j^2$, so $\E[(D_j^2-h_j)^2]=3h_j^2-2h_j^2+h_j^2=2h_j^2$.
+\item $\Sigma_n=\sum_{j=0}^{n-1}Z_j$; $\|\Pi\|=\max_jh_j$.
+\end{notacao}
+
+\passo{1 --- measurability and conditional moments (i)}{$Z_j=g_j(D_j^2-h_j)$ is a Borel function of $W(t_j)$ and
+$W(t_{j+1})$, hence $\F(t_{j+1})$-measurable. Taking out what is known and using independence of $D_j$ from $\F(t_j)$:
+\[
+\E[Z_j\mid\F(t_j)]=g_j\,\E[D_j^2-h_j]=0,\qquad
+\E[Z_j^2\mid\F(t_j)]=g_j^2\,\E\bigl[(D_j^2-h_j)^2\bigr]=2g_j^2h_j^2 .
+\]
+(The conditional expectations are taken of a product of an $\F(t_j)$-measurable factor and an independent factor, so they
+are well defined for nonnegative or integrable products; under the assumption of (iii), $\E g_j^2<\infty$ for the grid
+points, as Step 3 shows, and all moments below are finite.)}
+
+\passo{2 --- mean (ii)}{By the tower property, $\E Z_j=\E\bigl[\E[Z_j\mid\F(t_j)]\bigr]=0$ for each $j$, so $\E\Sigma_n=0$.}
+
+\passo{3 --- variance (iii): the cross terms vanish}{$\mathrm{Var}\,\Sigma_n=\E\Sigma_n^2=\sum_j\E Z_j^2+2\sum_{i<j}\E[Z_iZ_j]$.
+For $i<j$, $Z_i$ is $\F(t_{i+1})\subseteq\F(t_j)$-measurable, so
+$\E[Z_iZ_j]=\E\bigl[Z_i\,\E[Z_j\mid\F(t_j)]\bigr]=0$: the $Z_j$ are not independent, but they are martingale
+differences, hence orthogonal in $L^2$. Therefore
+\begin{equation}
+\mathrm{Var}\,\Sigma_n=\sum_{j=0}^{n-1}\E\bigl[\E[Z_j^2\mid\F(t_j)]\bigr]=2\sum_{j=0}^{n-1}\E[g_j^2]\,h_j^2
+\le2\|\Pi\|\sum_{j=0}^{n-1}\E\bigl[f''(W(t_j))^2\bigr]h_j .\label{q11:var}
+\end{equation}}
+
+\passo{4 --- the Riemann sum stays bounded}{The last sum is a Riemann sum of $m(t)=\E[f''(W(t))^2]$. When $m$ is continuous
+on $[0,T]$ (true, e.g., when $f''$ is continuous with polynomial or exponential growth, by dominated convergence),
+it converges to $\int_0^Tm(t)\,dt=\E\int_0^T[f''(W(t))]^2dt$ (Tonelli), which is finite by assumption. A convergent
+sequence is bounded, so \eqref{q11:var} gives $\mathrm{Var}\,\Sigma_n\le2\|\Pi\|\cdot C\to0$.}
+
+\passo{5 --- conclusion}{$\E(\Sigma_n-0)^2=\mathrm{Var}\,\Sigma_n\to0$: $\sum_jZ_j\to0$ in $L^2$, which is (4.10.24). In
+(4.10.23) the second sum $\sum_jf''(W(t_j))h_j$ is a Riemann sum of the continuous path $t\mapsto f''(W(t))$ and
+converges to $\int_0^Tf''(W(t))\,dt$ for every path. Hence (4.10.22) holds (in $L^2$, and in probability).}
+
+\passo{6 --- a worked number}{Take $f(x)=x^4/12$, so $f''(x)=x^2$, $T=1$, $t_j=j/n$. Then $\E[W(t_j)^4]=3t_j^2$ and
+\[
+\mathrm{Var}\,\Sigma_n=2\sum_{j=0}^{n-1}3t_j^2\,\frac1{n^2}=\frac6{n^2}\sum_{j=0}^{n-1}\frac{j^2}{n^2}=\frac{(n-1)(2n-1)}{n^3}\approx\frac2n ;
+\]
+for $n=100$ this is $0.019701$. The Monte Carlo check in \texttt{L04-check.py}, Q11 (40\,000 paths) reproduces mean $0$
+and variance $0.0197$ within 5\%.}
+
+\par\textbf{Answer.} (i) $Z_j\in\F(t_{j+1})$, $\E[Z_j\mid\F(t_j)]=0$, $\E[Z_j^2\mid\F(t_j)]=2[f''(W(t_j))]^2h_j^2$;
+(ii) $\E\sum Z_j=0$; (iii) $\mathrm{Var}\sum Z_j=2\sum_j\E[f''(W(t_j))^2]h_j^2\le2\|\Pi\|\sum_j\E[f''(W(t_j))^2]h_j\to0$.
+The point is not that each $(\Delta W_j)^2$ is close to $h_j$ (it is not), but that the errors are orthogonal martingale
+differences whose total variance is of order $\|\Pi\|$. Agrees with the S-II solution manual, which uses the same
+orthogonality argument (it states the Riemann-sum convergence without the continuity condition made explicit in Step 4).
+\refbib{rules/04\_ito-calculus.md, ``It\^o--Doeblin formula (S-II 4.4)'' and ``Quadratic variation''; deck class-04,
+``It\^o--Doeblin formula for Brownian motion (Shreve II, 4.4.1)''; S-II \S3.4, \S4.4.1.}
+\end{sol}
+
+\end{document}

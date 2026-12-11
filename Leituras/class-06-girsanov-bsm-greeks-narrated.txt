@@ -1,0 +1,457 @@
+Class 06. Girsanov, risk-neutral pricing, Black–Scholes–Merton and higher-order Greeks. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 06 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: why the drift must change from alpha to r, Girsanov's theorem and its proof through Lévy's characterisation, the risk-neutral pricing formula, hedging from martingale representation, the two fundamental theorems of asset pricing, dividends, forwards and futures, the Black–Scholes–Merton formula with a dividend yield, every closed-form Greek up to vanna, volga, charm and speed, the worked numbers, the profit and loss of a delta hedge, the discrete-hedging law, implied volatility, the pitfalls and the self-check questions.
+
+The script has twenty-three parts. Parts one to sixteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts seventeen to twenty-three are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "W tilde" is the Brownian motion under the risk-neutral measure, and "P tilde" and "E tilde" are that measure and its expectation. "N of d plus" is the standard normal cumulative distribution function at d plus; "phi of d plus" is the standard normal density at d plus. "Tau" is the time to expiry, T minus t. "The partial of c with respect to sigma" is said in full. After each formula you will hear what it means.
+
+A warning about letters. Capital Theta is used twice: as the market price of risk in Girsanov's theorem, and as the Greek theta, the time decay of an option. Capital Gamma is also used twice: the Greek gamma, and Gamma tilde, the integrand in martingale representation. The rules file writes the time to expiry as T and calls d plus and d minus "d one" and "d two"; the deck writes tau, d plus and d minus. They are the same quantities. The script says which is meant each time.
+
+Three scope notes from the source. First, the Novikov condition is quoted from Øksendal chapter 8 as a sufficient condition; it is not proved here. Second, the Derman–Miller–Park constant for discrete hedging is quoted by the deck from their chapter 6, equation 6.12; the rules file warns: check it there before quoting it. Third, Taleb's "Dynamic Hedging" is cited by chapter numbers from the publisher's listing, because the available copy is an image-only scan. The deck's one figure, a gamma profile, is described in words.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous class, class 05: Feynman–Kac turns the expectation under the tilde measure of e to the minus r tau times h of S at T into the Black–Scholes–Merton partial differential equation. But which measure makes the drift r?
+
+This class: Girsanov's theorem; the risk-neutral measure; martingale representation and hedging; the fundamental theorems; Black–Scholes–Merton with dividends; closed-form Greeks up to vanna, volga, charm and speed; and the profit and loss of discrete hedging.
+
+Next class, class 07: when no closed form exists, Monte Carlo prices and Monte Carlo Greeks, by finite differences, pathwise, and likelihood ratio.
+
+The model courses. Martin Haugh's Columbia IEOR E4707, topic three, "Black–Scholes, Greeks, volatility surface", about three lectures, with his notes "Black-Scholes and the Volatility Surface"; Columbia E4706, block six; and NYU FRE-GY 6233, weeks four and five, Black–Scholes by the martingale approach, Shreve volume two chapters 4 and 5.
+
+Seven learning goals from the deck. One: state Girsanov's theorem and prove it via Lévy's characterisation. Two: construct the tilde measure from the market price of risk and show that discounted prices are martingales under it. Three: derive the hedge from martingale representation, and state both fundamental theorems of asset pricing. Four: derive the Black–Scholes–Merton formula with a dividend yield. Five: derive delta, gamma, vega, theta and rho, and the second-order Greeks vanna, volga, charm and speed, in closed form. Six: explain the gamma–theta trade-off and the law of N to the power minus one half for discrete hedging. Seven: implement the Greeks and test them against finite differences.
+
+The rules file adds: handle dividends, forwards and futures; and build a robust implied-volatility solver.
+
+Checklist for part one. You should be able to state the question class 05 left open, and list the seven goals.
+
+Part two. Motivation: from alpha to r.
+
+Under the real-world measure P, the stock follows d S equals alpha S d t plus sigma S d W. The money market follows d B equals r B d t. The discount process D is one over B, so d D equals minus r D d t.
+
+The discounted stock, by the product rule. d of D S equals D d S plus S d D, with no cross term because D has no d W part. That is D times alpha S d t plus sigma S d W, minus r D S d t, which equals D S times the quantity alpha minus r, d t, plus sigma d W. Factor out sigma: d of D S equals sigma D S times the bracket Theta d t plus d W, where Theta is alpha minus r, over sigma.
+
+Theta, alpha minus r over sigma, is the market price of risk: the excess return per unit of volatility.
+
+The idea. If W tilde of t, equal to W of t plus the integral from zero to t of Theta d u, were a Brownian motion under some measure, then d of D S would equal sigma D S d W tilde, which is a martingale. That is exactly what pricing needs.
+
+The one-variable precedent, from class 02. For a single standard normal X, the weight Z equal to e to the power minus theta X minus theta squared over two makes X plus theta a standard normal under the new measure. Girsanov does the same thing for the whole path.
+
+Checklist for part two. You should be able to derive d of D S by the product rule, define the market price of risk, and say what Girsanov must deliver.
+
+Part three. Girsanov's theorem, Shreve volume two, Theorem five point two point three.
+
+The theorem. Let Theta be adapted. Define Z of t equal to e to the power minus the integral from zero to t of Theta, d W, minus one half the integral from zero to t of Theta squared, d u. Define W tilde of t equal to W of t plus the integral from zero to t of Theta of u, d u. Assume the expectation of the integral from zero to T of Theta squared times Z squared, d u, is finite, so that Z is a martingale with expectation of Z of T equal to one. Define the new measure: P tilde of a set A is the integral over A of Z of T, d P. Then W tilde is a Brownian motion under P tilde on the interval from zero to T.
+
+In words. Z of T is the Radon–Nikodym derivative of P tilde with respect to P: the density of the new measure with respect to the old. Reweighting paths by Z of T shifts the drift of W by Theta.
+
+The rules file states the integrability assumption differently: assume the expectation of Z of T equals one; the Novikov condition suffices. Novikov: the expectation of e to the power one half the integral from zero to T of Theta squared, d u, is finite. The deck cites it from Øksendal chapter 8 as a sufficient condition in practice, trivially true for bounded Theta.
+
+Two remarks from the deck. First, only the drift changes. Volatility, quadratic variation, and null sets are the same under P and P tilde. Second, the multidimensional version, Shreve volume two, section five point four point one: Theta is a d-dimensional vector, and Z equals e to the power minus the integral of the dot product of Theta and d W, minus one half the integral of the squared length of Theta.
+
+Checklist for part three. You should be able to state the theorem with Z, W tilde and the new measure, state the integrability condition and Novikov, and say what does and does not change under the new measure.
+
+Part four. Proof sketch, in four steps.
+
+Step one, Shreve volume two, Lemma five point two point two. For Y measurable with respect to F of t, and s at most t: the conditional expectation under P tilde of Y given F of s equals one over Z of s, times the conditional expectation under P of Y times Z of t, given F of s. This is the continuous-time version of class 02's lemma. Consequence: M is a martingale under P tilde if and only if M times Z is a martingale under P.
+
+Step two. Itô on the exponential gives d Z equals minus Theta Z d W. Then the product rule: d of W tilde times Z equals W tilde d Z, plus Z d W tilde, plus d W tilde d Z. Expand each piece. W tilde d Z is minus W tilde Theta Z d W. Z d W tilde is Z d W plus Z Theta d t. The cross term d W tilde d Z is d W times minus Theta Z d W, which is minus Theta Z d t. The two d t terms, plus Z Theta d t and minus Theta Z d t, cancel. What remains is the quantity one minus Theta W tilde, times Z d W. There is no d t term, so W tilde times Z is a martingale under P, and by step one, W tilde is a martingale under P tilde.
+
+Step three. W tilde is continuous, and its quadratic variation up to t equals that of W, which is t. Adding a d t term does not change quadratic variation, and quadratic variation is a pathwise quantity, the same under equivalent measures.
+
+Step four. Lévy's characterisation, from class 04: a continuous martingale starting at zero with quadratic variation t is a Brownian motion. So W tilde is a Brownian motion under P tilde. End of proof.
+
+The rules file's first self-check question asks you to show that W tilde has the right quadratic variation; that is step three.
+
+Checklist for part four. You should be able to state the lemma that converts martingales between measures, compute d of W tilde Z and show the d t terms cancel, explain why quadratic variation survives, and say exactly where Lévy enters.
+
+Part five. Risk-neutral pricing, Shreve volume two, sections five point two point two to five point two point four.
+
+With Theta equal to alpha minus r over sigma, and P tilde from Girsanov: d S equals r S d t plus sigma S d W tilde, and d of D S equals sigma D S d W tilde.
+
+A self-financing portfolio with Delta shares. Its wealth X follows d X equals Delta d S plus r times X minus Delta S, d t: the shares earn the stock's return, the rest earns r. Then d of D X equals Delta times d of D S, which equals Delta sigma D S d W tilde. So discounted wealth is a martingale under P tilde, for every strategy.
+
+The pricing formula. If X of T equals V of T almost surely, then D of t X of t equals the conditional expectation under P tilde of D of T V of T given F of t. That gives the risk-neutral pricing formula: V of t equals the expectation under P tilde, conditional on the information at time t, of e to the power minus the integral from t to T of R of u, d u, times V of T. With a constant rate, the rules file writes it as V sub t equals the conditional expectation under P tilde of e to the minus r times T minus t, times V sub T.
+
+This is the expectation that Feynman–Kac, in class 05, turns into a partial differential equation.
+
+The key idea. P tilde is a computational device, equivalent to P. Prices are identical whatever alpha is; only sigma, the quadratic variation, survives the change of measure.
+
+Checklist for part five. You should be able to write the stock under P tilde, show that discounted wealth is a P tilde martingale, and derive the risk-neutral pricing formula.
+
+Part six. Hedging and the fundamental theorems.
+
+Martingale representation, Shreve volume two, Theorems five point three point one and five point three point two. If the filtration is generated by W, then D of t V of t equals V of zero plus the integral from zero to t of Gamma tilde of u, d W tilde of u, for some adapted Gamma tilde. This Gamma tilde is the integrand of the representation, not the Greek gamma.
+
+Match this with d of D X equals Delta sigma D S d W tilde. The hedge is Delta of t equals Gamma tilde of t divided by the product sigma of t times D of t times S of t.
+
+The fundamental theorems of asset pricing, Shreve volume two, section five point four.
+
+The first. If a risk-neutral measure exists, there is no arbitrage. The reason: discounted wealth is a P tilde martingale, so a strategy with X of zero equal to zero and X of T at least zero has expected discounted terminal wealth zero, which forces X of T equal to zero almost surely.
+
+The second. A market with a risk-neutral measure is complete if and only if that measure is unique. The rules file adds: complete means every claim is hedgeable, which comes from martingale representation.
+
+Several stocks. With m stocks and d Brownian motions, a risk-neutral measure exists if and only if the market price of risk equations have a solution: for each stock i from 1 to m, alpha sub i minus R equals the sum over j from 1 to d of sigma sub i j times Theta sub j. Uniqueness needs as many independent traded risks as Brownian motions.
+
+Dividends, forwards and futures, from the rules file, Shreve volume two sections five point five and five point six. A continuous dividend yield q gives d S equals the quantity r minus q, times S d t, plus sigma S d W tilde. The forward price is F equals S sub t divided by P of t and T, the zero-coupon bond price. The futures price is the conditional expectation under P tilde, at time t, of S sub T. The two are equal when rates are deterministic.
+
+Checklist for part six. You should be able to derive the hedge ratio from martingale representation, state both fundamental theorems with the argument for the first, write the market price of risk equations, and state when forward and futures prices coincide.
+
+Part seven. The Black–Scholes–Merton formula with a dividend yield, Shreve volume two, section five point five point two.
+
+Under P tilde, d S equals r minus q, S d t, plus sigma S d W tilde. With tau equal to T minus t and Y a standard normal independent of F of t: S of T equals S of t times e to the power minus sigma square root of tau times Y, plus the quantity r minus q minus one half sigma squared, times tau.
+
+The Gaussian integral of class 05, with the independence lemma and completing the square, gives the boxed formula. c of t and x equals x e to the minus q tau, N of d plus, minus K e to the minus r tau, N of d minus. Here d plus or minus is a fraction: the numerator is the natural log of x over K, plus the quantity r minus q plus or minus one half sigma squared, times tau; the denominator is sigma square root of tau.
+
+The put from put–call parity. p equals c minus x e to the minus q tau plus K e to the minus r tau, which equals K e to the minus r tau N of minus d minus, minus x e to the minus q tau N of minus d plus.
+
+The rules file writes the same pair with T as time to expiry: C equals S e to the minus q T, N of d one, minus K e to the minus r T, N of d two; and P equals K e to the minus r T N of minus d two, minus S e to the minus q T N of minus d one.
+
+Three readings. N of d minus is the P tilde probability that S of T exceeds K: the risk-neutral exercise probability. N of d plus is the same probability under the measure with the stock as numéraire, which comes in class 10. And the partial differential equation becomes c sub t plus r minus q times x c sub x plus one half sigma squared x squared c sub x x equals r c.
+
+Checklist for part seven. You should be able to write S of T under P tilde with a yield, state the call and put formulas with d plus and d minus, derive the put by parity, and interpret N of d minus and N of d plus.
+
+Part eight. First-order Greeks and the key identity.
+
+The key identity. The natural log of phi of d minus over phi of d plus equals d plus squared minus d minus squared, over two. Factor the difference of squares: d plus minus d minus, times d plus plus d minus, over two. Now d plus minus d minus is sigma square root of tau, and d plus plus d minus is two times the log of x over K plus r minus q times tau, all over sigma square root of tau. Their product over two is the log of x over K plus r minus q, times tau. Exponentiate: x e to the minus q tau, phi of d plus, equals K e to the minus r tau, phi of d minus.
+
+What it means. The two density terms that appear whenever you differentiate the formula are equal and opposite, so they cancel.
+
+Delta. The partial of d plus with respect to x equals the partial of d minus with respect to x, because they differ by a constant. Differentiate c: Delta equals e to the minus q tau N of d plus, plus the bracket x e to the minus q tau phi of d plus minus K e to the minus r tau phi of d minus, times the partial of d plus with respect to x. The bracket is zero by the identity. So Delta equals e to the minus q tau N of d plus.
+
+The same cancellation gives all the others. For the call, with theta in calendar time t, the deck's table gives four.
+
+Gamma equals e to the minus q tau phi of d plus, divided by x sigma square root of tau.
+
+Vega, the partial of c with respect to sigma, equals x e to the minus q tau phi of d plus times the square root of tau.
+
+Rho, the partial of c with respect to r, equals K tau e to the minus r tau N of d minus.
+
+Theta, the partial of c with respect to t, equals minus x e to the minus q tau phi of d plus sigma, over two square root of tau; minus r K e to the minus r tau N of d minus; plus q x e to the minus q tau N of d plus.
+
+The rules file adds the put. Delta of the put equals minus e to the minus q T N of minus d one. Rho of the put equals minus K T e to the minus r T N of minus d two. Theta of the put: replace minus r K e to the minus r T N of d two by plus r K e to the minus r T N of minus d two, and replace plus q S e to the minus q T N of d one by minus q S e to the minus q T N of minus d one. Gamma and vega are the same for calls and puts. The rules file states theta per year of calendar time.
+
+Checklist for part eight. You should be able to derive the key identity, use it to get delta, and write gamma, vega, rho and theta for the call, and the put versions of delta, rho and theta.
+
+Part nine. Theta, gamma, and the profit and loss of a delta hedge.
+
+The partial differential equation rewritten in Greeks: Theta plus r minus q times x Delta plus one half sigma squared x squared Gamma equals r c. The rules file writes it as Theta plus one half sigma squared S squared Gamma plus r minus q times S Delta minus r V equals zero.
+
+The hedged profit and loss, with q equal to zero. Hold the option c, short Delta equal to c sub x shares, and finance at r. Over d t, by Itô and the partial differential equation: d c minus Delta d S minus r times c minus Delta S, d t, equals one half Gamma S squared times the bracket d S over S, squared, minus sigma squared d t.
+
+What it means. The hedged position earns one half Gamma S squared times the difference between realised variance over the interval and the variance priced in. Long gamma earns when realised variance exceeds implied; theta is the rent paid for it. Passarelli chapter 13 calls this "gamma scalping".
+
+The rules file gives the integrated form. For a delta-hedged, self-financed position with realised volatility sigma R and pricing volatility sigma I: d Pi is approximately one half Gamma S squared times sigma R squared minus sigma I squared, d t. Summing, the profit and loss equals one half the integral from zero to T of e to the minus r t, Gamma sub t, S sub t squared, times sigma R squared minus sigma I squared, d t. Long gamma pays theta and earns when realised exceeds implied; Derman–Miller–Park chapter 5.
+
+The deck's figure. Gamma against the stock price, for K equal to 100, sigma 20 per cent and r 5 per cent, with two curves: tau equal to 1, low and broad; and tau equal to 0.25, taller and narrower. Gamma concentrates at the strike as tau goes to zero.
+
+Checklist for part nine. You should be able to write the equation in Greeks, derive the hedged profit and loss over d t, state its integrated form, and describe how gamma changes as expiry nears.
+
+Part ten. Second-order Greeks: derivations.
+
+Four tools. The partial of d plus with respect to sigma equals minus d minus over sigma. The partial of d minus with respect to sigma equals minus d plus over sigma. The partial of d plus with respect to tau is a fraction: numerator two times r minus q times tau, minus d minus sigma square root of tau; denominator two tau sigma square root of tau. And the derivative of the normal density, phi prime of z, equals minus z phi of z.
+
+Vanna, the partial of Delta with respect to sigma, which equals the partial of vega with respect to x. Differentiate e to the minus q tau N of d plus in sigma: e to the minus q tau phi of d plus times the partial of d plus with respect to sigma, which is minus e to the minus q tau phi of d plus times d minus over sigma.
+
+Volga, also called vomma, the partial of vega with respect to sigma. Differentiate x e to the minus q tau square root of tau phi of d plus in sigma: by phi prime, x e to the minus q tau square root of tau phi of d plus, times minus d plus, times the partial of d plus with respect to sigma. Substitute minus d minus over sigma: the two minus signs cancel and the result is vega times d plus d minus over sigma.
+
+Speed, the partial of Gamma with respect to x. The result: minus Gamma over x, times one plus d plus over sigma square root of tau.
+
+Charm, the partial of Delta with respect to calendar time t, which is minus the partial with respect to tau. The result: q e to the minus q tau N of d plus, minus e to the minus q tau phi of d plus times the fraction two r minus q tau minus d minus sigma square root of tau, over two tau sigma square root of tau.
+
+The rules file gives the same four with T as time to expiry, and the put version of charm. Vanna equals minus e to the minus q T phi of d one times d two over sigma. Volga equals vega times d one d two over sigma. Speed equals minus Gamma over S times the quantity d one over sigma square root of T, plus one. Charm, written as minus the partial of Delta with respect to T: plus or minus q e to the minus q T times N of plus or minus d one, with the plus for the call and the minus for the put, minus e to the minus q T phi of d one times two r minus q T minus d two sigma square root of T, over two T sigma square root of T. Vanna, volga and speed are the same for calls and puts. The rules file records that these formulas were checked against central finite differences when it was written, and the lab re-checks them in C plus plus to ten to the power minus six.
+
+What each one is for. Vanna and volga drive smile risk and the Vanna–Volga method of class 11. Charm is the overnight drift of delta. Speed tells how fast a gamma hedge goes stale.
+
+Checklist for part ten. You should be able to state the four derivative tools, derive vanna and volga step by step, write speed and charm, and give the use of each.
+
+Part eleven. Worked numbers.
+
+A call with x equal to K equal to 100, tau equal to 1, r 5 per cent, q zero, sigma 20 per cent. Then d plus equals 0.35 and d minus equals 0.15.
+
+The deck's table, read as a list: the quantity, its value, and its unit.
+
+The price c is 10.4506.
+
+Delta is 0.6368, per unit of S.
+
+Gamma is 0.018762, per unit of S, squared.
+
+Vega is 37.524 per unit of sigma, which is 0.3752 per vol point.
+
+Theta is minus 6.414 per year, which is approximately minus 0.0176 per calendar day.
+
+Rho is 53.232 per unit of r.
+
+Vanna is minus 0.2814 per unit of sigma.
+
+Volga is 9.850 per unit of sigma, squared.
+
+Charm is minus 0.06567 per year.
+
+Speed is minus 0.000516 per unit of S, cubed.
+
+Every value was checked against central finite differences of the price.
+
+Checklist for part eleven. You should be able to reproduce d plus and d minus for these inputs, recall the price and delta, and say the unit of each Greek, especially vega per unit against per vol point and theta per year against per day.
+
+Part twelve. Python: analytic Greeks with a finite-difference test.
+
+The deck shows a Python function returning the price and the Greeks of a call, and a mixed finite-difference test for vanna. The rules file shows a function for vanna, volga and speed, and an implied-volatility function. Both are described in part nineteen.
+
+The point of the slide: every analytic Greek is tested against a finite difference of the price. Vanna, a cross derivative, needs a mixed central difference in spot and volatility.
+
+Checklist for part twelve. You should be able to say why a cross derivative needs four price evaluations.
+
+Part thirteen. C plus plus for qlib: the core of the analytic module.
+
+The deck shows the core of the analytic module: a structure holding the price, delta, gamma, vega, theta, rho, vanna and volga, a normal distribution function built from the complementary error function, a normal density with the constant one over the square root of two pi, and one function filling the structure for a call. The rules file shows the extension: a second structure for vanna, volga, charm and speed, an implied-volatility function using Newton with a Brent fallback, and pybind11 bindings that expose the price to Python. All are described in part nineteen.
+
+The lab adds speed, charm, the put, an implied-volatility solver, Newton with a Brent fallback following Duffy Appendix 2, and the pybind11 bindings.
+
+Checklist for part thirteen. You should be able to list what the analytic module returns and what the lab adds.
+
+Part fourteen. Implied volatility, from the rules file.
+
+The call price as a function of sigma is increasing, because vega is positive. Its no-arbitrage bounds: the maximum of S e to the minus q T minus K e to the minus r T and zero, is strictly less than C, which is strictly less than S e to the minus q T.
+
+Newton's iteration: sigma sub k plus one equals sigma sub k minus a fraction; the numerator is C at sigma sub k minus the market price; the denominator is vega at sigma sub k. Start from a good initial guess. Fall back to Brent's method on a bracket when vega is tiny: deep in or out of the money, or short maturity.
+
+Checklist for part fourteen. You should be able to state why the inversion is well posed, give the price bounds, write the Newton step, and say when to fall back to Brent.
+
+Part fifteen. Discrete hedging: the law of N to the power minus one half.
+
+Hedging N times over the interval from zero to T at the correct volatility leaves a profit and loss that is unbiased but random. Each step contributes one half Gamma S squared times the bracket Delta S over S, squared, minus sigma squared Delta t: a centred, chi-squared-type term.
+
+The rules file spells out the scaling. Each step's error is one half Gamma S squared sigma squared Delta t times Z squared minus one, with mean zero and variance of order Delta t squared. Summing N equal to T over Delta t of them gives a hedging-error variance of order one over N, so the standard deviation of the profit and loss is proportional to N to the power minus one half.
+
+Derman–Miller–Park, chapter 6, equation 6.12, as quoted by the deck: the standard deviation of the hedging error is approximately the square root of pi over four, times vega, times sigma over the square root of N. The rules file calls this the Derman–Kamal constant and says to check it in chapter 6 before quoting it.
+
+Consequences. Halving the error needs four times as many rebalances; transaction costs grow with N, Derman–Miller–Park chapter 7. That is the trade-off behind every hedging-frequency choice.
+
+The lab experiment. Delta-hedge under simulated geometric Brownian motion for N from 1 to 252, regress the log of the profit-and-loss standard deviation on the log of N, and do it once on a historical SPY path. The rules file warns: use many paths per N, not a single seed per N.
+
+Checklist for part fifteen. You should be able to write the per-step error, derive the N to the minus one half scaling, quote the Derman–Miller–Park approximation with its caveat, and describe the lab regression.
+
+Part sixteen. Lab brief.
+
+The lab folder is lab-06-girsanov-bsm-greeks, inside the Labs directory. C plus plus and Python.
+
+The task. An analytic Black–Scholes module with all first- and second-order Greeks plus speed and charm, a Newton and Brent implied-volatility solver following Duffy Appendix 2, and pybind11 bindings. The rules file places it in the qlib Black–Scholes header, with the bindings in the qlib Python bindings file. A Python experiment then delta-hedges at frequencies N from 1 to 252 under simulated geometric Brownian motion, and once on a historical SPY path. Data: the FRED series SP500, or SPY from yfinance.
+
+Measurable output, three items. One: every analytic Greek matches central finite differences to ten to the power minus six relative error. Two: the standard deviation of the hedging profit and loss scales as N to the minus one half, with a fitted slope within 0.05 either side, Derman–Miller–Park chapter 6. Three: the implied-volatility solver round-trips to ten to the power minus ten.
+
+Checklist for part sixteen. You should be able to state the module's contents, the experiment, and the three measurable outputs.
+
+Part seventeen. Pitfalls.
+
+The pitfalls of the deck and the rules file, merged.
+
+The error is applying Girsanov without checking that Z is a true martingale. The correction: verify that the expectation of Z of T equals one, for example by Novikov.
+
+The error is believing tilde probabilities are forecasts. The correction: N of d minus is the risk-neutral probability of exercise, not the real-world one.
+
+The error is mixing sign and unit conventions. The correction: state them. Theta per year versus per day, a factor of 365 or 252; theta in t versus in tau, since the partial of V with respect to time to expiry is usually positive and the partial with respect to calendar time usually negative; vega per unit versus per vol point, a factor of 100; rho per unit versus per basis point.
+
+The error is forgetting q, or the forward, in delta for index or FX options. The correction: Delta equals e to the minus q tau N of d plus, not N of d plus; unit 10 uses q equal to the foreign rate.
+
+The error is checking Greeks by finite differences with a bump that is too small, which gives round-off or cancellation, too large, which gives truncation error, or one-sided, which gives bias. The correction: central differences and relative errors, with the spot bump scaled to S sigma square root of T.
+
+The error is evaluating d plus and d minus at tau equal to zero or sigma equal to zero. The correction: guard those limits explicitly.
+
+The error is Newton for implied volatility without a bracket. The correction: it diverges for deep out-of-the-money options, so keep a bracket and fall back to Brent.
+
+The error is fitting the hedging-error slope from a single simulation seed per N. The correction: use many paths per N.
+
+Part eighteen. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: the discounted stock. Pause. d of D S equals sigma D S times Theta d t plus d W, with Theta equal to alpha minus r over sigma.
+
+Formula two: the Girsanov density. Pause. Z of t equals e to the power minus the integral of Theta d W minus one half the integral of Theta squared d u.
+
+Formula three: the shifted Brownian motion. Pause. W tilde of t equals W of t plus the integral from zero to t of Theta d u; P tilde of A is the integral over A of Z of T d P.
+
+Formula four: Novikov. Pause. The expectation of e to the one half integral from zero to T of Theta squared is finite.
+
+Formula five: the change-of-measure lemma. Pause. The P tilde conditional expectation of Y given F of s equals one over Z of s times the P conditional expectation of Y Z of t given F of s.
+
+Formula six: the product in the proof. Pause. d of W tilde Z equals one minus Theta W tilde, times Z d W.
+
+Formula seven: the stock under P tilde. Pause. d S equals r S d t plus sigma S d W tilde; with a yield, r minus q.
+
+Formula eight: self-financing wealth. Pause. d X equals Delta d S plus r times X minus Delta S d t, and d of D X equals Delta d of D S.
+
+Formula nine: risk-neutral pricing. Pause. V of t equals the P tilde conditional expectation of e to the minus the integral from t to T of R d u, times V of T.
+
+Formula ten: the hedge. Pause. Delta equals Gamma tilde over sigma D S.
+
+Formula eleven: the market price of risk equations. Pause. Alpha sub i minus R equals the sum over j of sigma sub i j Theta sub j.
+
+Formula twelve: d plus and d minus. Pause. The log of x over K plus r minus q plus or minus one half sigma squared times tau, all over sigma square root of tau.
+
+Formula thirteen: the call and the put. Pause. c equals x e to the minus q tau N of d plus minus K e to the minus r tau N of d minus; p equals K e to the minus r tau N of minus d minus minus x e to the minus q tau N of minus d plus.
+
+Formula fourteen: the key identity. Pause. x e to the minus q tau phi of d plus equals K e to the minus r tau phi of d minus.
+
+Formula fifteen: delta and gamma. Pause. Delta equals e to the minus q tau N of d plus; Gamma equals e to the minus q tau phi of d plus over x sigma square root of tau.
+
+Formula sixteen: vega and rho. Pause. Vega equals x e to the minus q tau phi of d plus square root of tau; rho equals K tau e to the minus r tau N of d minus.
+
+Formula seventeen: theta. Pause. Minus x e to the minus q tau phi of d plus sigma over two square root of tau, minus r K e to the minus r tau N of d minus, plus q x e to the minus q tau N of d plus.
+
+Formula eighteen: vanna and volga. Pause. Vanna equals minus e to the minus q tau phi of d plus d minus over sigma; volga equals vega d plus d minus over sigma.
+
+Formula nineteen: speed and charm. Pause. Speed equals minus Gamma over x times one plus d plus over sigma square root of tau; charm equals q e to the minus q tau N of d plus minus e to the minus q tau phi of d plus times two r minus q tau minus d minus sigma square root of tau, over two tau sigma square root of tau.
+
+Formula twenty: the equation in Greeks. Pause. Theta plus r minus q x Delta plus one half sigma squared x squared Gamma equals r c.
+
+Formula twenty-one: hedged profit and loss. Pause. One half Gamma S squared times d S over S squared minus sigma squared d t; integrated, one half the integral of e to the minus r t Gamma S squared times sigma R squared minus sigma I squared d t.
+
+Formula twenty-two: discrete hedging. Pause. Standard deviation proportional to N to the minus one half; approximately the square root of pi over four times vega times sigma over the square root of N.
+
+Formula twenty-three: Newton for implied volatility. Pause. Sigma sub k plus one equals sigma sub k minus C of sigma sub k minus the market price, over vega of sigma sub k.
+
+Part nineteen. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, the deck's Python call pricer with Greeks. Inputs: spot x, strike K, time to expiry tau, rates r and q, volatility s. Compute s times the square root of tau; compute d plus from the log-moneyness and the drift, and d minus as d plus minus that quantity. Compute the two discount factors, the density at d plus and the distribution function at d plus. Then fill a dictionary: price, delta, gamma, vega, vanna, volga, speed and charm, each from the closed forms of parts eight and ten, reusing vega for volga and gamma for speed.
+
+Routine two, the deck's finite-difference test for vanna. Define the price as a function of spot and volatility, with K 100, tau 1, r 0.05 and q zero. Take h equal to ten to the power minus three, and the analytic Greeks at spot 100 and sigma 0.2. The mixed central difference is the price at spot plus h and vol plus h, minus the price at spot plus h and vol minus h, minus the price at spot minus h and vol plus h, plus the price at spot minus h and vol minus h, all divided by four h squared. Assert that the ratio of the difference to the analytic vanna is within ten to the power minus four of one, and repeat for every Greek in the lab. Note the tolerance difference: the slide's assertion is ten to the power minus four, the lab's target is ten to the power minus six relative error. The trap: a bump too small for double precision, or a one-sided difference.
+
+Routine three, the rules file's Python version. Its higher-Greeks function computes the same d one, d two, density, dividend discount, vega and gamma, and returns only vanna, volga and speed; the rules file writes T for time to expiry where the deck writes tau. Its implied-volatility function defines the pricing error as the model price at sigma minus the market price, and finds its root with Brent's method on the bracket from ten to the power minus six to 5.0, with an x tolerance of ten to the power minus fourteen. The model price comes from the pybind11 module built in the lab, or from plain NumPy. The trap: a bracket that does not contain the root, which happens when the market price violates the no-arbitrage bounds.
+
+Routine four, the deck's C plus plus analytic core. Define the normal distribution function as one half times the complementary error function of minus z over the square root of two, and the normal density as 0.3989422804014327 times e to the minus one half z squared. For a call: compute s square root of tau and half the variance, then d plus and d minus, the two discount factors and the density at d plus, once. Then fill price, delta, gamma, vega, rho, theta, vanna and volga from those shared pieces. The trap: dividing by s times the square root of tau, so a call at tau equal to zero or sigma equal to zero must be guarded explicitly before d plus is computed.
+
+Routine five, the rules file's C plus plus extension. In the qlib namespace, add a structure for vanna, volga, charm and speed, a function that fills it from an option type and the Black–Scholes inputs, and an implied-volatility function, with a default tolerance of ten to the power minus twelve, that runs Newton and falls back to Brent. Then a pybind11 module named qlib py exposes a price function that takes a call flag, spot, strike, the two rates, volatility and time, selects the option type, and returns the price field. The trap: Newton without the fallback, which diverges when vega is tiny.
+
+Routine six, the discrete-hedging experiment. For each N from 1 to 252, simulate many geometric Brownian motion paths; at each of the N dates set the hedge to the analytic delta, finance the cash at r, and at expiry record the hedged profit and loss. Compute its standard deviation across paths, regress its log on the log of N, and check that the slope is minus one half within 0.05. Repeat once on a historical SPY path. The trap: one seed per N, which makes the slope noise.
+
+Part twenty. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Core: Shreve, volume two, chapter 5, "Risk-Neutral Pricing", sections five point two to five point five, and the rules file adds five point six, forwards and futures; and chapter 7, "Exotic Options".
+
+Core: Hull, ninth global edition, chapter 15, "The Black–Scholes–Merton model", and chapter 19, "The Greek letters", with the Student Solutions Manual.
+
+Core: Arguin, chapter 9, "Change of Probability", and chapter 10, sections ten point four, Black–Scholes, ten point five, Greeks, and ten point six, risk-neutral pricing.
+
+Greeks: Taleb, "Dynamic Hedging", chapters 7 to 11: chapter 7, "Adapting Black-Scholes-Merton: The Delta"; chapter 8, "Gamma and Shadow Gamma"; chapter 9, "Vega and the Volatility Surface"; chapter 10, "Theta and Minor Greeks"; chapter 11, "The Greeks and Their Behavior".
+
+Hedging: Derman, Miller and Park, chapters 5 to 7: the profit and loss of hedged options, discrete hedging, and transaction costs.
+
+Practice: Natenberg, chapters 7 and 9, "Risk Measurement" one and two, and chapter 8, "Dynamic Hedging". Passarelli, chapter 2, "Greek Philosophy", chapter 7, "Rho", and chapter 13, gamma scalping.
+
+Supporting: Baxter and Rennie, chapters 3 and 4; Steele, chapters 10 and 12 to 14; Klebaner, chapters 10 and 11.
+
+C plus plus: Duffy, Appendix 2, the implied-volatility solver.
+
+Model course: Haugh, IEOR E4707 notes, "Black-Scholes and the Volatility Surface".
+
+Exercises: the sources name no specific textbook exercise numbers; Hull's Student Solutions Manual is listed to pair with chapters 15 and 19.
+
+Part twenty-one. Self-test.
+
+Fourteen questions from the deck and the rules file; where both ask the same thing, they are merged. Pause after each and answer before moving on.
+
+Question one. State Girsanov's theorem and show that W tilde has the right quadratic variation. Where exactly does Lévy's characterisation enter the proof? Pause and answer.
+
+Question two. Show that d of D X equals Delta times d of D S for a self-financing portfolio. Pause and answer.
+
+Question three. Why does a unique P tilde imply completeness in the one-stock, one-Brownian-motion model? Pause and answer.
+
+Question four. Derive Delta of the call by differentiating the formula. Why do the phi terms cancel? Pause and answer.
+
+Question five. Derive rho and theta for the call using the key identity. Pause and answer.
+
+Question six. Show that vega is the same for a call and a put with the same strike, and explain why. Pause and answer.
+
+Question seven. Show that the partial of Delta with respect to sigma equals the partial of vega with respect to x, and compute both from the formulas. Pause and answer.
+
+Question eight. Interpret vanna and volga in terms of smile risk, the bridge to unit 11. Pause and answer.
+
+Question nine. Derive the gamma–theta profit and loss of a delta-hedged option when realised volatility differs from implied. Pause and answer.
+
+Question ten. A long at-the-money straddle is delta-hedged daily. Realised volatility is 15 per cent, implied 20 per cent. What is the sign of the expected profit and loss, and which Greek sets its size? Pause and answer.
+
+Question eleven. Why does discrete-hedging error scale as N to the minus one half rather than N to the minus one? Pause and answer.
+
+Question twelve. By what factor must N grow to cut the hedging-error standard deviation by 10? Pause and answer.
+
+Question thirteen. When are forward and futures prices different, and in which direction for an asset positively correlated with rates? Pause and answer.
+
+Question fourteen. Give a case where Newton's method for implied volatility fails, and the fallback you would use. Pause and answer.
+
+Part twenty-two. Glossary.
+
+Real-world measure: the probability P under which the stock drifts at alpha.
+
+Risk-neutral measure: an equivalent measure P tilde under which discounted traded prices are martingales and the stock drifts at r.
+
+Market price of risk: Theta, alpha minus r over sigma, the excess return per unit of volatility.
+
+Radon–Nikodym derivative: the density Z of T of the new measure with respect to the old one.
+
+Girsanov's theorem: reweighting by the exponential Z turns W plus the integral of Theta into a Brownian motion under the new measure.
+
+Novikov condition: finiteness of the expectation of e to the one half integral of Theta squared, sufficient for Z to be a true martingale.
+
+Equivalent measures: measures with the same null sets, under which quadratic variation is the same.
+
+Self-financing portfolio: a strategy whose wealth changes only through gains on its holdings, with no injections or withdrawals.
+
+Martingale representation: every martingale of a Brownian filtration is a constant plus an Itô integral against the Brownian motion.
+
+First fundamental theorem: existence of a risk-neutral measure implies no arbitrage.
+
+Second fundamental theorem: given a risk-neutral measure, the market is complete if and only if that measure is unique.
+
+Complete market: a market in which every claim can be hedged.
+
+Dividend yield: the continuous rate q at which the stock pays out, lowering its risk-neutral drift to r minus q.
+
+Forward price: the stock price divided by the zero-coupon bond price to the delivery date.
+
+Futures price: the risk-neutral expectation of the terminal stock price, equal to the forward when rates are deterministic.
+
+Delta: the sensitivity of the price to the spot.
+
+Gamma: the sensitivity of delta to the spot.
+
+Vega: the sensitivity of the price to volatility, quoted per unit or per vol point.
+
+Theta: the sensitivity of the price to the passage of time, quoted per year or per day.
+
+Rho: the sensitivity of the price to the interest rate.
+
+Vanna: the cross sensitivity of delta to volatility, equal to that of vega to the spot.
+
+Volga, or vomma: the sensitivity of vega to volatility.
+
+Charm: the drift of delta with the passage of calendar time.
+
+Speed: the sensitivity of gamma to the spot.
+
+Gamma scalping: earning the gap between realised and implied variance by delta-hedging a long-gamma position.
+
+Implied volatility: the sigma that makes the model price equal the market price.
+
+Derman–Miller–Park approximation: the hedging-error standard deviation of about the square root of pi over four times vega times sigma over the square root of N.
+
+Part twenty-three. The whole topic in five lines.
+
+One: Girsanov's density, e to the minus the integral of Theta d W minus one half the integral of Theta squared, turns W plus the integral of Theta into a Brownian motion; with Theta equal to alpha minus r over sigma, discounted prices become martingales.
+
+Two: the risk-neutral pricing formula gives prices, martingale representation gives the hedge, and the fundamental theorems say existence of the measure means no arbitrage and uniqueness means completeness.
+
+Three: Black–Scholes–Merton with yield q is x e to the minus q tau N of d plus minus K e to the minus r tau N of d minus, and every Greek follows from the identity x e to the minus q tau phi of d plus equals K e to the minus r tau phi of d minus.
+
+Four: the hedged profit and loss is one half Gamma S squared times realised minus implied variance, and discrete-hedging error falls as N to the minus one half.
+
+Five: next class finds Greeks without formulas, by differentiating the Monte Carlo estimator itself, pathwise, or the density, by likelihood ratio.

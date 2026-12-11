@@ -1,0 +1,545 @@
+Class 13. Term-structure estimation: Nelson–Siegel and Svensson, Diebold–Li, and Vasicek, CIR and Hull–White by maximum likelihood and the Kalman filter. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 13 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: why a smooth curve answers a different question from an exact-fit curve; the Nelson–Siegel yield curve derived from its forward curve, term by term; the factor loadings and their limits; the Svensson extension and profiled least squares; the Diebold–Li dynamic model, its forecast and the Diebold–Mariano test; the linear Gaussian state-space form; the Kalman filter, derived as the conditioning of a joint Gaussian; the likelihood by the prediction-error decomposition; exact maximum likelihood for Vasicek, which turns out to be an ordinary least-squares regression; exact maximum likelihood for CIR through the non-central chi-squared density; the physical and risk-neutral parameters and which data identify which; the Hull–White drift fitted to today's curve; the Bayesian version of Nelson–Siegel; the code; the pitfalls; and the self-check questions.
+
+The script has twenty-five parts. Parts one to eighteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts nineteen to twenty-five are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "y of tau" is the zero yield at maturity tau. "f of tau" is the instantaneous forward rate at maturity tau, and "f of zero comma t" is today's instantaneous forward for time t. "d r equals kappa times theta minus r, d t, plus sigma d W" is how a short-rate equation is said. "r sub t plus Delta given r sub t" is the value of the short rate one sampling step later, conditional on today's value; capital Delta is the sampling step. "N of m comma v" is a normal distribution with mean m and variance v. A "transposed" matrix is the matrix flipped across its diagonal, and "F sub t inverse" is the inverse of the matrix F sub t. "ln" is the natural logarithm and "det" is the determinant. "bp" is said "basis points". After each formula you will hear what it means.
+
+A warning about letters, because the deck and the rules file label the same objects differently, and some letters mean two things.
+
+First, the Nelson–Siegel coefficients. The deck numbers them beta one, beta two, beta three, with beta one the level, and calls the Svensson extra coefficient beta four. The rules file numbers them beta zero, beta one, beta two, with beta zero the level, and calls the Svensson extra coefficient beta three. Each time a formula is quoted you will hear whose numbering it uses.
+
+Second, the letter lambda. In Nelson–Siegel, lambda is the decay rate of the exponentials, and in Svensson there are two, lambda one and lambda two. In the rules file's section on physical and risk-neutral parameters, lambda is also the market price of risk; the deck calls that one lambda sub r to avoid the clash. In the CIR transition the rules file writes lambda sub n c for the non-centrality parameter; the deck writes "n c". You will hear which lambda is meant each time.
+
+Third, the state-space letters. The deck writes the transition as beta sub t minus mu equals A times beta sub t minus one minus mu, plus eta sub t, with loading matrix X, and uses capital T for the number of dates. The rules file writes beta sub t equals c plus T times beta sub t minus one plus eta sub t, with loading matrix Z, so in the rules file capital T is the transition matrix and the number of dates is n. The rules file also writes the filtered state as a sub t given t, where the deck writes beta sub t given t. In the rules file's log-likelihood, k is the number of observed yields; in the deck, that number is N, and k is the number of factors.
+
+Fourth, other double uses. Theta is the long-run mean of Vasicek and CIR; theta of t, a function of time, is the Hull–White drift; and the deck's "vartheta", a script theta, is the whole parameter vector of the state-space model. The letter a is the intercept of the Vasicek autoregression and also the mean-reversion speed in Hull–White. The letter c is the CIR scale constant, but c sub i is the intercept of a factor autoregression in Diebold–Li, and, in the rules file, c is also the transition intercept. Tau is a maturity, and also the name of the Svensson parameters the Fed publishes, tau one and tau two.
+
+Three scope notes from the source. First, the Diebold and Li paper of 2006 and the Diebold and Rudebusch book are listed as not on disk; their content is used as stated in the rules file. Second, the Fed Board's GSW curve page has shown "Last Update: November 05, 2019"; check the data's last date before relying on it. Third, the direct download of ANBIMA's daily curve parameters is marked unverified in the rules file. Pricing with Hull–White, and the arbitrage-free models in general, are deferred to class 14; the Bayesian redo of Vasicek and CIR and the particle filter are deferred to class 16. The deck's two figures, the loading curves and the state-space diagram, are described in words.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous class, class 12: exact-fit curve bootstrapping, the multi-curve framework, the Brazilian DI1 curve, and key-rate risk.
+
+This class: smooth parametric curves, Nelson–Siegel and Svensson; their dynamics, Diebold–Li; and the statistics of short-rate models, namely Vasicek and CIR by exact maximum likelihood, the state-space form, and the Kalman filter.
+
+Next class, class 14: arbitrage-free term-structure models, Hull–White, HJM and the LIBOR market model, for pricing options.
+
+Later, class 16 redoes the Vasicek and CIR estimation the Bayesian way and replaces the Kalman filter by a particle filter.
+
+The model courses. The deck names Columbia IEOR E4724, taught by Capriotti, on short-rate models "with practical calibration", and Martin Haugh's IEOR E4706, block three, on term-structure lattice models and calibration. The rules file names the same Capriotti course, then Haugh's E4703 with Kalman and particle filtering in block eight, and Columbia MATH GR5260 for its theory-plus-lab format. The two sources cite different Haugh courses and blocks; both are given here as stated.
+
+Six learning goals from the deck. One: derive the Nelson–Siegel yield curve from its forward curve and interpret the three factors. Two: fit Nelson–Siegel and Svensson by profiled least squares and benchmark against the Fed GSW curve. Three: run the Diebold–Li two-step forecast and test it against a random walk with the Diebold–Mariano test. Four: write a dynamic factor model in state-space form and derive the Kalman filter and its likelihood. Five: estimate Vasicek exactly, where the autoregression by ordinary least squares equals maximum likelihood, and CIR with the non-central chi-squared density. Six: distinguish physical parameters, identified by a time series, from risk-neutral parameters, identified by a cross-section, and fit the Hull–White theta of t.
+
+The rules file adds three things. Compare your fitted curves with the published Svensson curves of the Fed, GSW, and of ANBIMA. Estimate Diebold–Li in one step as well as two, through state space and the Kalman filter. And attach standard errors to the Vasicek and CIR estimates.
+
+Checklist for part one. You should be able to say what class 12 built and how this class differs from it, and to name the three families of models estimated here.
+
+Part two. Motivation: two different questions.
+
+Exact fit, the job of class 12: reprice the traded instruments to 0.01 basis points. That curve is used for pricing and hedging.
+
+Smooth fit, the job of this class: a few parameters that summarise the whole curve. Four uses. Relative-value analysis: which bond is cheap against the fitted curve. Macro and risk factors: level, slope and curvature. Forecasting and scenario generation. And benchmarks: the Fed's GSW curve, which is a Svensson curve, and ANBIMA's ETTJ, also Svensson, for Brazil.
+
+Short-rate estimation asks a third question: how does the overnight rate move under the physical measure? The overnight rates in view are SOFR, the secured overnight financing rate; the euro short-term rate; and the Brazilian CDI. The answers feed risk work and the Bayesian work of class 16.
+
+The key idea of the frame. Parsimony is the point: a smooth curve should not reprice every bond. Its residuals are information, or noise.
+
+Checklist for part two. You should be able to say why a smooth curve deliberately misses some prices, and list the four uses of a smooth fit.
+
+Part three. Nelson–Siegel: from the forward curve to the yield curve. Nawalkha, Soto and Beliaeva, chapter 3.
+
+The claim, before the derivation. If the instantaneous forward curve is a constant plus a decaying exponential plus a hump, then the yield curve is a constant plus two specific loading functions, and those loadings are what Nelson–Siegel is.
+
+The forward curve, in the deck's numbering. f of tau equals beta one, plus beta two times e to the power of minus lambda tau, plus beta three times lambda tau times e to the power of minus lambda tau.
+
+The yield is the average forward. y of tau equals one over tau, times the integral from zero to tau of f of s, d s.
+
+Do it term by term.
+
+The constant term. One over tau times the integral from zero to tau of beta one, d s, is just beta one.
+
+The exponential term, step one. The integral from zero to tau of e to the power of minus lambda s, d s, equals one minus e to the power of minus lambda tau, all over lambda. Divide by tau: one over tau times that integral equals a fraction whose numerator is one minus e to the power of minus lambda tau and whose denominator is lambda tau.
+
+The hump term, step two, by parts. You want the integral from zero to tau of lambda s times e to the power of minus lambda s, d s. Take s as the part to differentiate, and lambda e to the power of minus lambda s as the part to integrate, whose antiderivative is minus e to the power of minus lambda s. The boundary term is minus s times e to the power of minus lambda s, evaluated from zero to tau, which is minus tau times e to the power of minus lambda tau. The remaining integral is plus the integral from zero to tau of e to the power of minus lambda s, d s, which is one minus e to the power of minus lambda tau, over lambda. So the integral equals one minus e to the power of minus lambda tau, over lambda, minus tau times e to the power of minus lambda tau.
+
+Divide that by tau. One over tau times the integral of lambda s e to the power of minus lambda s equals one minus e to the power of minus lambda tau, over lambda tau, minus e to the power of minus lambda tau.
+
+Assemble, and you have the boxed result of the deck. y of tau equals beta one, plus beta two times one minus e to the power of minus lambda tau over lambda tau, plus beta three times the quantity one minus e to the power of minus lambda tau over lambda tau, minus e to the power of minus lambda tau.
+
+The rules file writes the same formula with beta zero as the level, beta one on the slope loading, and beta two on the curvature loading.
+
+The limits. As tau tends to zero from above, the fraction one minus e to the power of minus lambda tau over lambda tau tends to one, because for a small argument one minus e to the power of minus x is approximately x. And e to the power of minus lambda tau tends to one too, so the curvature loading tends to one minus one, which is zero. So y at zero plus equals beta one plus beta two, in the deck's numbering: the short rate. As tau tends to infinity, both the fraction and the exponential tend to zero, so y at infinity equals beta one: the long rate.
+
+The reading. Beta one is the level. Minus beta two is the slope, long minus short, because long minus short equals beta one minus the quantity beta one plus beta two, which is minus beta two. Beta three is the curvature. In the rules file's numbering: the limit as tau tends to zero is beta zero plus beta one, the short rate, and the limit as tau tends to infinity is beta zero.
+
+Checklist for part three. You should be able to derive the Nelson–Siegel yield from the forward curve, including the integration by parts for the hump term, compute both limits, and say which coefficient is level, slope and curvature in either numbering.
+
+Part four. The Nelson–Siegel factor loadings.
+
+The deck's figure plots the three loadings against maturity tau in months, from zero to 120 months, with lambda equal to 0.0609 per month.
+
+The level loading, in blue, is the flat line at one.
+
+The slope loading, in green, is one minus e to the power of minus lambda tau, over lambda tau. It starts at one and decays toward zero.
+
+The curvature loading, in red, is the same fraction minus e to the power of minus lambda tau. It starts at zero, rises to a hump, and decays back to zero. A dashed vertical line near 30 months marks where it peaks.
+
+The rules file says the same in words. The loadings are level, equal to one; slope, decaying from one to zero; and curvature, a hump whose peak sits at a maturity fixed by lambda. So lambda sets where the hump is: larger lambda, faster decay, an earlier hump.
+
+The value 0.0609 with tau in months is the choice of Diebold and Li, 2006: with it, the curvature loading is maximised near 30 months.
+
+The second point of the frame, and the one that matters. Fixing lambda makes the model linear in beta. Once the loadings are numbers, the yield is a linear combination of three regressors, and fitting is ordinary least squares.
+
+Checklist for part four. You should be able to describe the three loading curves, say what lambda controls, and say why fixing lambda turns the fit into a linear regression.
+
+Part five. Svensson, and fitting in practice.
+
+Svensson adds a second hump. y of tau equals the Nelson–Siegel curve of tau, plus beta four times the quantity one minus e to the power of minus lambda two tau, over lambda two tau, minus e to the power of minus lambda two tau. That is the deck's numbering; the rules file calls the extra coefficient beta three, and writes the first decay as lambda, or lambda one. The second hump peaks at a maturity set by lambda two.
+
+Who uses it. The Fed's GSW curve, after Gürkaynak, Sack and Wright, and ANBIMA's ETTJ. The rules file adds a note: GSW publishes its parameters as tau one equals one over lambda one, and tau two equals one over lambda two. So to use the published numbers in these formulas, invert them.
+
+Profiled least squares. For fixed lambda, or fixed lambda one and lambda two, the model y equals X of lambda times beta plus epsilon is linear. Here y is the vector of observed yields across maturities on one date, X of lambda is the matrix whose rows are the loadings at each maturity, and epsilon is the error. So beta hat of lambda equals X transposed X, inverse, times X transposed y: the ordinary least-squares formula. Then lambda hat is the arg min over lambda of the squared norm of y minus X of lambda times beta hat of lambda. That is a one-dimensional grid search over lambda, with beta solved exactly at each point of the grid. The rules file says the same: for fixed lambdas, the fit is linear least squares in beta; profile over lambda.
+
+What to fit. Treasury par yields are coupon-bond yields, not zero yields. Two correct routes. Either bootstrap zeros first, as in class 12, and fit the zero yields. Or fit bond prices directly, with weights approximately one over duration, which turns price errors into yield errors, because a price error divided by duration is approximately a yield error. The rules file puts it as: fitting to par yields requires pricing the par bonds, not regressing par yields on zero loadings.
+
+A numerical warning. Svensson is ill-conditioned when lambda one is close to lambda two, because the two humps become collinear and the regression cannot tell beta three from beta four. Constrain the lambdas, or grid-search with a gap between them.
+
+Checklist for part five. You should be able to write the Svensson term, explain profiled least squares as an inner regression inside an outer grid, convert GSW's tau parameters into lambdas, and say what goes wrong when fitting par yields with zero loadings.
+
+Part six. Diebold–Li: dynamic Nelson–Siegel.
+
+The rules file states the model. y sub t of tau equals capital Lambda of tau semicolon lambda, times beta sub t, plus epsilon sub t of tau. Capital Lambda is the row of three Nelson–Siegel loadings at maturity tau, beta sub t is the vector of three factors on date t, and epsilon is the error. Lambda equals 0.0609 with tau in months, as in Diebold and Li, 2006.
+
+Step one, the cross-section. On each date t, fix lambda and run ordinary least squares of the yields y sub t of tau j, across the maturities j, on the loadings. That gives beta hat sub t, the three numbers beta hat one t, beta hat two t, beta hat three t.
+
+Step two, the time series. Fit an AR one, a first-order autoregression, to each factor: beta hat i at t plus one equals c sub i plus gamma sub i times beta hat i t, plus eta i at t plus one. Or fit a vector autoregression of order one to all three together.
+
+The forecast, h steps ahead. Iterate the autoregression h times. The forecast of factor i at t plus h given t equals c hat sub i times the sum for k from zero to h minus one of gamma hat sub i to the power k, plus gamma hat sub i to the power h times beta hat i t. Why: each step multiplies the previous forecast by gamma and adds c, so after h steps the intercept has been added h times with geometric weights, and today's value has been multiplied by gamma h times. Then the yield forecast is y hat at t plus h given t, of tau, equals X of tau semicolon lambda, times the factor forecast vector. In the rules file's letters, y hat at t plus h equals capital Lambda times beta hat at t plus h given t.
+
+The benchmark. A random walk: y hat at t plus h given t equals y sub t, today's yield. Compare out-of-sample root mean squared errors by maturity and by horizon, at 1, 6 and 12 months.
+
+The one-step alternative, from the rules file: write the same model in state-space form and estimate everything jointly. That is parts eight to ten.
+
+Checklist for part six. You should be able to state the two steps, derive the h-step forecast of an AR one, and name the benchmark and the horizons.
+
+Part seven. The Diebold–Mariano test.
+
+Why it is needed. Two forecasts have different root mean squared errors in a given sample; the question is whether the difference is larger than sampling noise.
+
+The loss differential. In the deck, d sub t equals e one t squared minus e two t squared, the difference between the squared errors of forecast one and forecast two on date t. The rules file is general: d sub t equals L of the error of model one minus L of the error of model two, for any loss function L, for h-step errors.
+
+The statistic. DM equals d bar, the sample mean of the loss differential, divided by the square root of the estimated long-run variance of d divided by the sample size. Under the null of equal accuracy it is asymptotically standard normal. The deck writes the sample size as T; the rules file writes n.
+
+Why a HAC variance. HAC means heteroskedasticity and autocorrelation consistent; the deck and the rules file both name the Newey–West estimator. Forecast errors at horizon h overlap: two consecutive 12-month errors share 11 months of the same shocks. So d sub t is autocorrelated, and the plain variance understates the uncertainty. The rules file specifies Newey–West with h minus one lags.
+
+Checklist for part seven. You should be able to write the Diebold–Mariano statistic, say what its null is, and explain why overlapping h-step errors need h minus one Newey–West lags.
+
+Part eight. State-space form.
+
+The measurement equation, in the deck's letters. y sub t equals X of lambda times beta sub t, plus epsilon sub t, with epsilon sub t distributed normal with mean zero and covariance H.
+
+The transition equation. Beta sub t minus mu equals A times the quantity beta sub t minus one minus mu, plus eta sub t, with eta sub t distributed normal with mean zero and covariance Q.
+
+Here y sub t holds N observed yields, and beta sub t holds 3 latent factors.
+
+The rules file writes the same model with an intercept instead of a mean: beta sub t equals c plus T times beta sub t minus one plus eta sub t, and y sub t equals Z times beta sub t plus epsilon sub t. The two are the same if c equals the identity minus A, times mu, with T playing the role of A and Z the role of X.
+
+Why this matters. The model is linear and Gaussian, so the Kalman filter gives the exact likelihood, and one-step maximum likelihood of lambda, mu, A, Q and H jointly becomes possible.
+
+The same template covers affine short-rate models. y sub t of tau equals a of tau plus b of tau times r sub t, plus epsilon sub t, with the short rate r sub t latent.
+
+The deck's diagram. Three circles in a row, beta at t minus one, beta at t, beta at t plus one, labelled "latent (filtered)", linked left to right by arrows marked A. Under each circle a shaded square, y at t minus one, y at t, y at t plus one, labelled "observed", each reached by a downward arrow marked X. The hidden factors evolve by A; each is seen only through X plus noise.
+
+Checklist for part eight. You should be able to write the measurement and transition equations in either set of letters, convert between the mean form and the intercept form, and say why linearity and Gaussianity give an exact likelihood.
+
+Part nine. The Kalman filter recursions, and why they are right.
+
+Start from the filtered mean beta sub t minus one given t minus one, and its covariance P sub t minus one given t minus one, both conditional on the data up to t minus one.
+
+Step one, predict. Beta sub t given t minus one equals mu plus A times the quantity beta sub t minus one given t minus one, minus mu. And P sub t given t minus one equals A times P sub t minus one given t minus one times A transposed, plus Q. In words: push the mean through the transition, and push the covariance through it as well, then add the new shock's covariance.
+
+Step two, the innovation. v sub t equals y sub t minus X times beta sub t given t minus one: the part of today's yields that the prediction did not anticipate. Its covariance is F sub t equals X times P sub t given t minus one times X transposed, plus H.
+
+Step three, the gain. K sub t equals P sub t given t minus one, times X transposed, times F sub t inverse.
+
+Step four, update. Beta sub t given t equals beta sub t given t minus one plus K sub t times v sub t. And P sub t given t equals the identity minus K sub t X, times P sub t given t minus one.
+
+The rules file writes the same four steps with its letters: a sub t given t minus one equals c plus T a sub t minus one given t minus one; P sub t given t minus one equals T P T transposed plus Q; the innovation v sub t equals y sub t minus Z a sub t given t minus one; F sub t equals Z P Z transposed plus H; the gain K sub t equals P Z transposed F sub t inverse; and the update a sub t given t equals a sub t given t minus one plus K sub t v sub t, with P sub t given t equals the identity minus K sub t Z, times P sub t given t minus one.
+
+Why it is right. Given the data up to t minus one, the pair beta sub t and y sub t is jointly Gaussian. The mean vector stacks beta sub t given t minus one on top of X times beta sub t given t minus one. The covariance matrix has four blocks: top left, P sub t given t minus one; top right, P sub t given t minus one times X transposed; bottom left, X times P sub t given t minus one; bottom right, F sub t.
+
+Now use the rule for conditioning a Gaussian on one of its blocks. The conditional mean of beta sub t given y sub t is the prior mean plus the cross-covariance times the inverse of the covariance of y, times the surprise in y. That is beta sub t given t minus one plus P X transposed F sub t inverse v sub t. The conditional covariance is the prior covariance minus the cross-covariance times the inverse covariance of y times the cross-covariance transposed: P minus P X transposed F sub t inverse X P. Name P X transposed F sub t inverse as K sub t, and these are exactly steps three and four.
+
+Checklist for part nine. You should be able to write the four steps, write the joint Gaussian of the state and the observation with all four covariance blocks, and derive the update from the Gaussian conditioning rule.
+
+Part ten. The likelihood: the prediction-error decomposition.
+
+Factor the joint density by conditioning. p of y one through y T equals the product for t from one to T of p of y sub t given y one through y t minus one. This is just the definition of conditional density applied repeatedly.
+
+Each factor is Gaussian with mean X times beta sub t given t minus one and covariance F sub t. Equivalently, the innovation v sub t is normal with mean zero and covariance F sub t.
+
+So take logs and add up the Gaussian log-densities. ln L of vartheta equals minus one half times the sum for t from one to T of the quantity N times ln of two pi, plus ln det F sub t, plus v sub t transposed times F sub t inverse times v sub t. The rules file writes the same sum with n dates and k observed yields in place of N.
+
+Why the filter computes it in linear time. A brute-force evaluation would build the covariance of all the stacked yields, a matrix with T times N rows, and invert it. The filter visits each date once, inverting only an N by N matrix, so the cost grows linearly in the number of dates.
+
+How to maximise. Optimise numerically over vartheta, the vector lambda, mu, A, Q, H. Parameterise Q and H through Cholesky factors, or logs of variances, so that they stay positive definite during the search.
+
+How to start. Initialise at the stationary distribution of the factors: beta zero given zero equals mu, and vec of P zero given zero equals the inverse of the identity minus the Kronecker product of A with itself, times vec of Q. "vec" stacks the columns of a matrix into one long vector. This equation is the stationary condition P equals A P A transposed plus Q, rewritten in vectorised form. The rules file writes the same with T in place of A.
+
+The lab check. On a small sample, the filter's log-likelihood must match the brute-force Gaussian log-likelihood of the stacked vector y one through y T to ten to the power minus eight.
+
+The smoother. The Rauch–Tung–Striebel smoother gives beta sub t given T, the estimate using all the data, for plots and for the EM algorithm.
+
+The continuous-time analogue, from the rules file: the Kalman–Bucy filter, Øksendal chapter 6.
+
+Checklist for part ten. You should be able to derive the prediction-error decomposition, write the log-likelihood, explain the linear cost, write the stationary initialisation, and state the brute-force check and its tolerance.
+
+Part eleven. Code: the Kalman filter log-likelihood.
+
+No code is read. The deck's routine takes the yields as a T by N array, the N by k loading matrix X, and mu, A, Q and H. It returns the log-likelihood and the filtered states.
+
+The order of operations. Set the state to mu. Solve for the stationary covariance from the Kronecker equation of part ten and reshape it to k by k. Then, for each date: predict the state and covariance; form the innovation and its covariance F; invert F and form the gain; update the state and covariance; subtract one half of N log two pi plus the log-determinant of F plus the quadratic form of the innovation from the running log-likelihood; store the filtered state.
+
+The deck's footnote. The prediction at the first date starts from the stationary moments, which act as the filter's prior for beta zero. For production, use Cholesky solves instead of an explicit inverse, and the Joseph form for the covariance update.
+
+The rules file's version differs in two ways. It takes the initial state and covariance as inputs instead of computing the stationary covariance inside. And it returns only the log-likelihood, not the filtered states. It also writes the transition with an intercept c and matrix T, and the loadings as Z.
+
+The trap. If F loses positive definiteness through rounding, the log-determinant and the inverse are garbage; the cure, named in both sources, is the Joseph form or a square-root filter.
+
+Checklist for part eleven. You should be able to list the steps of the filter loop in order and name the two production improvements.
+
+Part twelve. Vasicek: exact maximum likelihood is ordinary least squares on an AR one.
+
+The model. d r equals kappa times theta minus r, d t, plus sigma d W. Kappa is the speed of mean reversion, theta the long-run mean, sigma the volatility.
+
+The exact transition, by solving the linear equation as in class 05. Over a sampling step capital Delta, r sub t plus Delta given r sub t is normal with mean theta plus the quantity r sub t minus theta times e to the power of minus kappa Delta, and variance sigma squared over two kappa, times one minus e to the power of minus two kappa Delta. In words: the distance from the long-run mean shrinks by the factor e to the power of minus kappa Delta, and the noise accumulated over the step has that variance.
+
+Step one: this is an AR one. r sub t plus Delta equals a plus b times r sub t plus epsilon, with b equal to e to the power of minus kappa Delta. Expand the mean: theta plus r sub t times b minus theta times b, which is theta times one minus b, plus b times r sub t. So a equals theta times one minus b. And because e to the power of minus two kappa Delta is b squared, the variance of epsilon is s squared, equal to sigma squared times one minus b squared, over two kappa.
+
+Step two. The conditional Gaussian likelihood in a, b and s squared is the likelihood of a normal linear regression. So the maximum-likelihood estimates of a and b are the ordinary least-squares estimates, and s hat squared equals the residual sum of squares divided by n.
+
+Step three: invert, by the invariance of maximum likelihood. A function of maximum-likelihood estimates is the maximum-likelihood estimate of that function. So kappa hat equals minus ln b hat over Delta. Theta hat equals a hat over one minus b hat. Sigma hat squared equals two kappa hat times s hat squared, divided by one minus b hat squared.
+
+Step four. Standard errors by the delta method from the ordinary least-squares covariance of a hat and b hat: multiply that covariance on each side by the gradient of the inverse map. The rules file adds the alternative: the inverse Hessian of the log-likelihood.
+
+The small-sample warning. With daily data, b hat is close to one and biased down. Because kappa hat equals minus ln b hat over Delta, a downward bias in b hat is an upward bias in kappa hat. And theta hat, which divides by one minus b hat, a number close to zero, is very imprecise. Report intervals, not just point estimates. The rules file says the same: kappa is badly identified in short samples, with an upward bias.
+
+The affine bond price, from the rules file, citing Shreve volume two, section ten point two. It uses risk-neutral parameters. With B of tau equal to one minus e to the power of minus kappa tau, over kappa, the zero-coupon bond price P of t comma t plus tau equals e to the power of the following: theta minus sigma squared over two kappa squared, times the quantity B of tau minus tau; minus sigma squared B of tau squared, over four kappa; minus B of tau times r sub t. In the deck's shorter form, P of t comma T equals e to the power of minus A of tau minus B of tau r sub t, so the yield y of tau equals A of tau plus B of tau r sub t, all over tau. The yield is linear in r sub t, which is what makes the model Kalman-ready.
+
+Checklist for part twelve. You should be able to write the Vasicek transition, map it to an AR one with a, b and s squared, invert for kappa, theta and sigma, explain the direction of the bias in kappa hat, and write the affine bond price.
+
+Part thirteen. CIR: the exact likelihood with the non-central chi-squared.
+
+The model. d r equals kappa times theta minus r, d t, plus sigma times the square root of r, d W. The Feller condition, two kappa theta greater than or equal to sigma squared, keeps r strictly positive.
+
+The exact transition. Define c equal to two kappa, divided by sigma squared times one minus e to the power of minus kappa Delta. Then two c times r sub t plus Delta, given r sub t, follows a non-central chi-squared distribution with degrees of freedom four kappa theta over sigma squared, and non-centrality two c times r sub t times e to the power of minus kappa Delta. The rules file names these nu, for the degrees of freedom, and lambda sub n c, for the non-centrality.
+
+The density of r sub t plus Delta itself is a change of variables: two c times the non-central chi-squared density evaluated at two c times r sub t plus Delta. The factor two c is the Jacobian of the scaling.
+
+So the log-likelihood is the sum over t of ln of two c, plus the log of the non-central chi-squared density at two c r sub t plus Delta, with the degrees of freedom and the date-specific non-centrality.
+
+Starting values. Use ordinary least squares on the Euler discretisation. Start from r sub t plus Delta minus r sub t equals kappa times theta minus r sub t, times Delta, plus sigma times the square root of r sub t times the square root of Delta times epsilon sub t. Divide through by the square root of r sub t to make the noise homoskedastic. The left side becomes r sub t plus Delta minus r sub t, over the square root of r sub t. The right side becomes kappa theta Delta over the square root of r sub t, minus kappa Delta times the square root of r sub t, plus sigma times the square root of Delta times epsilon sub t. That is a regression with no intercept on two regressors, one over the square root of r sub t and the square root of r sub t, from which kappa, theta and sigma can be backed out.
+
+A numerical note. The Bessel function inside the density overflows for large arguments. Use the log-density of the non-central chi-squared from scipy's stats module, which handles it.
+
+The support problem, from the rules file. CIR lives on r greater than or equal to zero. The euro short-term rate was negative for part of its history, so CIR cannot fit it without a shift.
+
+The deck's pitfall box. Overnight rates, SOFR, the euro short-term rate and CDI, are step functions set by central-bank meetings, not diffusions. Expect fat-tailed, clustered residuals and a poorly identified kappa. Weekly or monthly sampling and a regime view help.
+
+Checklist for part thirteen. You should be able to write the constant c, the degrees of freedom and the non-centrality, explain the factor two c in the density, derive the Euler starting-value regression, and say why CIR fails on negative rates.
+
+Part fourteen. Code: Vasicek and CIR estimation.
+
+No code is read. Two routines on the deck.
+
+The Vasicek routine. Split the series into lagged and next values. Fit a straight line of next on lagged by polynomial least squares, which returns the slope b first and the intercept a second; this is ordinary least squares and so the exact maximum-likelihood estimate. Compute s squared as the mean squared residual. Then kappa equals minus log b over the time step, theta equals a over one minus b, and sigma equals the square root of two kappa s squared over one minus b squared.
+
+The CIR routine. A negative log-likelihood that takes log-parameters and exponentiates them, so that kappa, theta and sigma stay positive. Compute c, the degrees of freedom and the vector of non-centralities from the lagged rates, and return minus the sum of ln two c plus the non-central chi-squared log-density at two c times the next rates. The commented line minimises it with Nelder–Mead, starting from the logs of the starting values.
+
+The rules file's versions are log-likelihoods, not negative ones, and take the raw parameters kappa, theta and sigma rather than their logs. Its Vasicek version evaluates the exact normal log-density directly instead of running the regression, which gives the same optimum.
+
+The trap. Using the polynomial fit and reading its two outputs in the wrong order: slope first, intercept second. Swap them and kappa and theta are nonsense.
+
+Checklist for part fourteen. You should be able to describe both routines as orders of operations and say why log-parameters are used for CIR.
+
+Part fifteen. The physical and risk-neutral measures.
+
+The principle. The time series of r sub t identifies the physical, or P, parameters. Prices identify the risk-neutral, or Q, parameters.
+
+The derivation, from the rules file, for Vasicek with a constant market price of risk, which the rules file calls lambda and the deck lambda sub r. Under P, d r equals kappa times theta minus r, d t, plus sigma d W superscript P. The change of measure is d W superscript Q equals d W superscript P plus lambda d t, so d W superscript P equals d W superscript Q minus lambda d t. Substitute: d r equals kappa times theta minus r, d t, minus sigma lambda d t, plus sigma d W superscript Q. Factor kappa out of the drift: kappa times the quantity theta minus lambda sigma over kappa, minus r. So theta superscript Q equals theta superscript P minus lambda sigma over kappa.
+
+The reading. Kappa and sigma are shared by the two measures; only the long-run mean shifts. Sigma is common. A time series of overnight rates alone cannot see theta superscript Q, because the market price of risk does not show up in how r moves under P. Bond yields carry it.
+
+The joint route. A state-space model with yields as observations, run through the Kalman filter, estimates both sets of parameters: the transition is under P, and the yield loadings come from the Q pricing formula.
+
+Checklist for part fifteen. You should be able to derive theta superscript Q from theta superscript P, say which parameters are shared, and say which data identify which.
+
+Part sixteen. Hull–White theta of t.
+
+The problem. A constant-parameter Vasicek cannot fit today's curve: three parameters cannot match a whole curve.
+
+Hull–White. d r equals theta of t minus a r, d t, plus sigma d W. Here a is the mean-reversion speed. The drift function theta of t that fits today's curve exactly is theta of t equals the partial derivative of f of zero comma t with respect to t, plus a times f of zero comma t, plus sigma squared over two a, times one minus e to the power of minus two a t.
+
+In words: the drift has to follow the slope of today's forward curve, pull toward its level at speed a, and add a convexity term that grows with sigma squared.
+
+What to fit it to. The class 12 forward curve, f of zero comma t. Pricing use comes in class 14.
+
+The catch. Theta of t needs the derivative of the forward curve with respect to t. A flat-forward curve, piecewise constant, has jumps, and its derivative is a train of Dirac spikes. So theta of t becomes useless. Use a smooth interpolator for this purpose, or a Nelson–Siegel or Svensson curve, as the rules file suggests.
+
+Checklist for part sixteen. You should be able to write theta of t, say what each of its three terms does, and explain why a flat-forward curve breaks it.
+
+Part seventeen. Bayesian Nelson–Siegel, from the rules file.
+
+Given lambda, the factors beta sub t follow a vector autoregression. A Gibbs sampler cycles through three conditional draws.
+
+First, the factor path beta one through beta n given everything else: either a regression per date, or forward-filtering backward-sampling, which runs the Kalman filter forward and then draws the states backward.
+
+Second, the vector-autoregression coefficients given everything else: a normal draw.
+
+Third, the covariances Q and H given everything else: inverse-Wishart, or inverse-gamma for scalar variances.
+
+Report posterior bands for the factors. The reference is Greenberg, chapters 7 and 8. Class 16 takes the Bayesian thread further.
+
+Checklist for part seventeen. You should be able to name the three blocks of the Gibbs sampler and the distribution drawn in each.
+
+Part eighteen. Lab brief.
+
+The lab folder is lab-13-term-structure-estimation, inside the Labs directory. Python.
+
+Four tasks. (a) Nelson–Siegel and Svensson fits to daily Treasury par yields, benchmarked against the Fed GSW Svensson yields and ANBIMA's ETTJ. (b) Diebold–Li two-step and one-step, Kalman, estimation, with 1, 6 and 12 month forecasts. (c) Vasicek and CIR by exact maximum likelihood on SOFR, the euro short-term rate, and CDI from the Brazilian central bank's SGS system; and the Hull–White theta of t fitted to the class 12 curve. (d) Bayesian Nelson–Siegel: a Gibbs sampler for the factor vector autoregression, Greenberg chapters 7 and 8.
+
+Measurable output, five items. In-sample fitting root mean squared error, in basis points, against GSW. Out-of-sample forecast root mean squared error against the random walk, with the Diebold–Mariano test reported. Vasicek and CIR estimates with asymptotic standard errors. A Kalman log-likelihood matching a brute-force Gaussian likelihood to ten to the power minus eight. Posterior bands for the Nelson–Siegel factors.
+
+Data, from the rules file: the Fed Board's nominal yield curve page, the GSW curve, checking its last date; the US Treasury daily par yield curve; ANBIMA's ETTJ methodology document of 2021, with direct download of daily parameters unverified; FRED, for SOFR; the European Central Bank's data portal for the euro short-term rate; and the Brazilian central bank's SGS system for CDI.
+
+Checklist for part eighteen. You should be able to state the four tasks and the five measurable outputs.
+
+Part nineteen. Pitfalls.
+
+The deck's list and the rules file's list, merged.
+
+The error is fitting Nelson–Siegel in yield space to par yields as if they were zero yields; this mixes coupon effects with the curve. The correction: bootstrap zeros first, or fit bond prices with weights of about one over duration.
+
+The error is letting lambda be free in every cross-section: the factors lose their interpretation and their time series become noisy. The correction: fix lambda for Diebold–Li.
+
+The error is fitting a free lambda by a local optimiser: the objective has multiple local minima. The correction: profile lambda on a grid, then refine.
+
+The error is calling the Euler discretisation "maximum likelihood" at monthly frequency. At daily frequency it is fine; at monthly frequency it is biased. The correction: use the exact transition densities.
+
+The error is annualising the step Delta wrongly, business days against 365. That changes kappa and sigma. The correction: fix the time unit and stick to it.
+
+The error is comparing in-sample root mean squared errors across models with different parameter counts and calling it forecasting. The correction: compare out of sample.
+
+The error is comparing forecast root mean squared errors without a Diebold–Mariano test, or with a non-HAC variance for h greater than one. The correction: report the test, with Newey–West and h minus one lags.
+
+The error is using GSW data beyond its last published date. The correction: check the last date before relying on it.
+
+The error, in the Kalman filter, is a non-positive-definite Q or H during optimisation. The correction: Cholesky or log parameterisations.
+
+The error, in the Kalman filter, is a numerically non-positive-definite F sub t. The correction: the Joseph form or a square-root filter.
+
+The error is trusting Vasicek kappa hat from daily data near a unit root. The uncertainty is huge. The correction: report intervals.
+
+The error is mixing physical estimates into pricing formulas, or risk-neutral calibrated parameters into risk forecasts. The correction: P for risk, Q for pricing.
+
+The error is running CIR on data at zero or on negative rates, as with the euro short-term rate from 2019 to 2022. The CIR likelihood is undefined there. The correction: a shift, or a different model.
+
+Part twenty. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: the Nelson–Siegel forward curve, deck numbering. Pause. f of tau equals beta one plus beta two e to the power of minus lambda tau plus beta three lambda tau e to the power of minus lambda tau.
+
+Formula two: yield from forward. Pause. y of tau equals one over tau times the integral from zero to tau of f of s, d s.
+
+Formula three: the integral for the hump. Pause. The integral from zero to tau of lambda s e to the power of minus lambda s, d s, equals one minus e to the power of minus lambda tau, over lambda, minus tau e to the power of minus lambda tau.
+
+Formula four: the Nelson–Siegel yield. Pause. y of tau equals beta one, plus beta two times one minus e to the power of minus lambda tau over lambda tau, plus beta three times the same fraction minus e to the power of minus lambda tau.
+
+Formula five: the limits. Pause. At zero, beta one plus beta two, the short rate; at infinity, beta one, the long rate; minus beta two is the slope.
+
+Formula six: the Svensson term. Pause. Plus beta four times one minus e to the power of minus lambda two tau over lambda two tau, minus e to the power of minus lambda two tau; GSW publishes tau one equals one over lambda one and tau two equals one over lambda two.
+
+Formula seven: profiled least squares. Pause. Beta hat of lambda equals X transposed X inverse X transposed y; lambda hat minimises the squared norm of y minus X of lambda beta hat of lambda over a one-dimensional grid.
+
+Formula eight: the Diebold–Li forecast. Pause. Beta hat i at t plus h given t equals c hat i times the sum for k from zero to h minus one of gamma hat i to the k, plus gamma hat i to the h times beta hat i t; the yield forecast is X of tau times that vector.
+
+Formula nine: the Diebold–Mariano statistic. Pause. d bar divided by the square root of the long-run variance of d over the sample size, asymptotically standard normal, Newey–West with h minus one lags.
+
+Formula ten: the state-space model. Pause. y sub t equals X beta sub t plus epsilon sub t with covariance H; beta sub t minus mu equals A times beta sub t minus one minus mu plus eta sub t with covariance Q.
+
+Formula eleven: predict. Pause. Beta sub t given t minus one equals mu plus A times beta sub t minus one given t minus one minus mu; P sub t given t minus one equals A P A transposed plus Q.
+
+Formula twelve: innovation and gain. Pause. v sub t equals y sub t minus X beta sub t given t minus one; F sub t equals X P X transposed plus H; K sub t equals P X transposed F sub t inverse.
+
+Formula thirteen: update. Pause. Beta sub t given t equals beta sub t given t minus one plus K sub t v sub t; P sub t given t equals the identity minus K sub t X, times P sub t given t minus one.
+
+Formula fourteen: the log-likelihood. Pause. ln L equals minus one half the sum over t of N ln two pi plus ln det F sub t plus v sub t transposed F sub t inverse v sub t.
+
+Formula fifteen: stationary initialisation. Pause. vec P zero equals the inverse of the identity minus A Kronecker A, times vec Q.
+
+Formula sixteen: the Vasicek transition. Pause. Normal with mean theta plus r sub t minus theta times e to the power of minus kappa Delta, and variance sigma squared over two kappa times one minus e to the power of minus two kappa Delta.
+
+Formula seventeen: the Vasicek inversion. Pause. Kappa hat equals minus ln b hat over Delta; theta hat equals a hat over one minus b hat; sigma hat squared equals two kappa hat s hat squared over one minus b hat squared.
+
+Formula eighteen: the Vasicek bond price. Pause. P of t comma t plus tau equals e to the power of theta minus sigma squared over two kappa squared, times B minus tau, minus sigma squared B squared over four kappa, minus B r sub t; with B of tau equal to one minus e to the power of minus kappa tau, over kappa.
+
+Formula nineteen: the CIR transition. Pause. c equals two kappa over sigma squared times one minus e to the power of minus kappa Delta; two c r sub t plus Delta is non-central chi-squared with degrees of freedom four kappa theta over sigma squared and non-centrality two c r sub t e to the power of minus kappa Delta.
+
+Formula twenty: the Feller condition. Pause. Two kappa theta greater than or equal to sigma squared.
+
+Formula twenty-one: the CIR Euler regression. Pause. r sub t plus Delta minus r sub t over root r sub t equals kappa theta Delta over root r sub t, minus kappa Delta root r sub t, plus sigma root Delta epsilon sub t.
+
+Formula twenty-two: physical to risk-neutral. Pause. d W superscript Q equals d W superscript P plus lambda d t, so theta superscript Q equals theta superscript P minus lambda sigma over kappa.
+
+Formula twenty-three: Hull–White theta. Pause. Theta of t equals the partial derivative of f of zero comma t with respect to t, plus a f of zero comma t, plus sigma squared over two a times one minus e to the power of minus two a t.
+
+Part twenty-one. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, the Nelson–Siegel loadings, from the rules file. Inputs: a vector of maturities and lambda. Compute x equal to lambda times tau, then the slope loading one minus e to the power of minus x over x, then stack three columns: ones, the slope loading, and the slope loading minus e to the power of minus x. The trap: a maturity of exactly zero divides by zero; the limit is one, so treat it separately or keep maturities positive.
+
+Routine two, profiled least squares, described in the deck's fitting frame. For each lambda on a grid, build the loadings, solve the least-squares problem for beta, and record the residual sum of squares; take the best lambda and refine locally. For Svensson, a two-dimensional grid with a gap between lambda one and lambda two. The trap: a grid that lets the two lambdas coincide, which makes the regression singular.
+
+Routine three, the Kalman log-likelihood, as in part eleven. The deck's version computes the stationary covariance internally and returns the filtered states; the rules file's version takes the starting state and covariance as arguments and returns only the log-likelihood. The trap: a non-positive-definite F; use Cholesky solves and the Joseph form.
+
+Routine four, the brute-force check. On a small sample, build the full covariance of the stacked yields implied by the model, evaluate the multivariate normal log-density directly, and compare with the filter's value to ten to the power minus eight. The trap: starting the filter from a different prior than the one used to build the brute-force covariance; both must use the stationary law.
+
+Routine five, Vasicek maximum likelihood. The deck's version is the polynomial-fit regression of part fourteen. The rules file's version evaluates the exact normal log-density, with mean theta plus lagged rate minus theta times e to the power of minus kappa Delta and the exact variance, and sums it; you then maximise. Same optimum. The trap: the order of slope and intercept from the polynomial fit.
+
+Routine six, CIR maximum likelihood. Negative log-likelihood in log-parameters on the deck, log-likelihood in raw parameters in the rules file; both compute c, the degrees of freedom and the non-centralities, and sum ln two c plus the non-central chi-squared log-density. Start from the Euler regression. The trap: any observation at zero or below, where the density is undefined.
+
+Routine seven, Diebold–Li. Fix lambda equal to 0.0609 with maturities in months; regress each date's yields on the loadings; fit an autoregression to each factor series; forecast at 1, 6 and 12 months; compute errors against the random walk; run the Diebold–Mariano test with Newey–West and h minus one lags. The trap: maturities in years with the monthly lambda, which puts the hump in the wrong place.
+
+Routine eight, Hull–White theta of t. Take the class 12 forward curve built with a smooth interpolator, or a fitted Nelson–Siegel or Svensson curve; differentiate it in t; add a times the forward and the convexity term. The trap: a flat-forward curve, whose derivative is spikes.
+
+Routine nine, the Bayesian Nelson–Siegel Gibbs sampler of part seventeen. The trap: drawing the factor path without conditioning on the current covariances.
+
+Part twenty-two. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Main: Nawalkha, Soto and Beliaeva, "Interest Rate Risk Modeling", chapter 3, "Estimation of the Term Structure", and chapter 10, on principal component analysis.
+
+Main: Jarrow, "Modeling Fixed Income Securities and Interest Rate Options", chapter 17, "Parameter Estimation", and chapter 5, "Evolution of the Term Structure".
+
+Theory: Shreve, volume two, section six point five, "Interest Rate Models", and section ten point two, "Affine-Yield Models".
+
+Support: Klebaner, chapter 12, "Bonds, Rates, and Options"; Pelsser, chapter 3, on the Vasicek methodology; Rebonato, chapter 18, on mean reversion in interest-rate models.
+
+Filtering: Øksendal, chapter 6, "The Filtering Problem", the Kalman–Bucy filter.
+
+Bayesian and time series: Greenberg, chapters 7 and 8, on Markov chain Monte Carlo, for the Bayesian Nelson–Siegel, and chapter 10, "Time Series"; Koop, Poirier and Tobias, chapters 17 and 18, on stationary and nonstationary time series.
+
+Paper, not on disk: Diebold and Li, 2006, "Forecasting the term structure of government bond yields", Journal of Econometrics. Book, not on disk: Diebold and Rudebusch, "Yield Curve Modeling and Forecasting".
+
+Model courses: Capriotti's Columbia IEOR E4724; Haugh's IEOR E4706 block three, as named in the deck, and E4703 block eight, as named in the rules file.
+
+Exercises: the sources name no specific textbook exercise numbers.
+
+Part twenty-three. Self-test.
+
+Eleven questions from the deck and the rules file; where both ask the same thing, they are merged. Pause after each and answer before moving on.
+
+Question one. Derive y of tau for Svensson's second hump from its forward-curve term. Pause and answer.
+
+Question two. What happens to the Nelson–Siegel curvature loading as lambda tends to zero and as lambda tends to infinity? Pause and answer.
+
+Question three. Why does fixing lambda turn Nelson–Siegel fitting into ordinary least squares, what is lost, and why is lambda fixed in Diebold–Li? Pause and answer.
+
+Question four. Show that the Kalman update is the conditional mean of a joint Gaussian. Pause and answer.
+
+Question five. Derive the prediction-error decomposition of the Gaussian likelihood, and explain why the Kalman filter computes it in time linear in the number of dates. Pause and answer.
+
+Question six. Show that exact Vasicek maximum likelihood reduces to an AR one regression; write the mapping and invert it for kappa, theta and sigma. Pause and answer.
+
+Question seven. What happens to kappa hat and its standard error as Delta tends to zero with a fixed time span? Pause and answer.
+
+Question eight. Why is the CIR transition a scaled non-central chi-squared? What role does the Feller condition play in estimation? Pause and answer.
+
+Question nine. Which parameters of Vasicek are identified by a time series of overnight rates alone, and which need bond yields? Why is the risk-neutral theta not identified from the time series of r sub t alone? Pause and answer.
+
+Question ten. A Diebold–Li 12-month forecast beats the random walk in root mean squared error by a small margin. What does the Diebold–Mariano test add, and why HAC? Pause and answer.
+
+Question eleven. Why does Hull–White need the derivative of the forward curve with respect to t, and what does a saw-tooth or flat-forward curve do to theta of t? Pause and answer.
+
+Part twenty-four. Glossary.
+
+Exact-fit curve: a curve that reprices every input instrument, built by bootstrapping in class 12.
+
+Smooth curve: a parsimonious parametric curve that summarises the term structure and leaves residuals.
+
+Nelson–Siegel: a yield curve with level, slope and curvature loadings, derived from a forward curve with exponential terms.
+
+Svensson: Nelson–Siegel plus a second curvature term with its own decay rate.
+
+Loading: the function of maturity that multiplies a factor in the yield curve.
+
+Decay rate lambda: the Nelson–Siegel parameter that sets how fast the exponentials decay and where the hump peaks.
+
+GSW curve: the Fed Board's published Svensson curve, after Gürkaynak, Sack and Wright.
+
+ETTJ: ANBIMA's published Svensson term structure for Brazil.
+
+Profiled least squares: solving for the linear coefficients exactly at each value of the nonlinear parameter, then searching over that parameter.
+
+Par yield: the coupon rate at which a bond prices at par; not a zero yield.
+
+Diebold–Li model: dynamic Nelson–Siegel with lambda fixed and autoregressive factors.
+
+Random-walk benchmark: the forecast that tomorrow's yield equals today's.
+
+Diebold–Mariano test: a test of equal forecast accuracy based on the mean loss differential and its long-run variance.
+
+HAC variance: a heteroskedasticity and autocorrelation consistent variance, here Newey–West.
+
+State-space model: a measurement equation linking observations to latent states, and a transition equation for the states.
+
+Kalman filter: the recursion that computes the conditional mean and covariance of the states in a linear Gaussian state-space model.
+
+Innovation: the observation minus its one-step-ahead prediction.
+
+Kalman gain: the matrix that converts the innovation into a correction of the state estimate.
+
+Prediction-error decomposition: writing the likelihood as the product of one-step-ahead predictive densities.
+
+Joseph form: a covariance update that stays symmetric and positive definite under rounding.
+
+Rauch–Tung–Striebel smoother: the backward pass that gives state estimates using all the data.
+
+Vasicek model: a Gaussian mean-reverting short rate, d r equals kappa times theta minus r, d t, plus sigma d W.
+
+CIR model: a square-root mean-reverting short rate whose volatility is sigma times the square root of r.
+
+Feller condition: two kappa theta at least sigma squared, which keeps the CIR rate positive.
+
+Non-central chi-squared: the distribution of a scaled CIR rate one step ahead.
+
+Delta method: standard errors for a smooth function of estimates from the gradient and the estimates' covariance.
+
+Physical measure: the measure under which rates actually evolve, identified by time series.
+
+Risk-neutral measure: the pricing measure, identified by the cross-section of prices.
+
+Market price of risk: the drift shift between the two Brownian motions, lambda in the rules file and lambda sub r in the deck.
+
+Hull–White model: a Vasicek model with a time-dependent drift theta of t chosen to fit today's curve.
+
+Forward-filtering backward-sampling: drawing a whole latent path in a Gibbs sampler by a forward Kalman pass and a backward draw.
+
+Part twenty-five. The whole topic in five lines.
+
+One: Nelson–Siegel is the average of a forward curve with exponential terms, giving level, slope and curvature loadings; fix lambda and the fit is ordinary least squares, and Svensson adds a hump.
+
+Two: Diebold–Li fixes lambda equal to 0.0609 in months, regresses each date on the loadings, runs autoregressions on the factors, and judges forecasts against a random walk with a HAC Diebold–Mariano test.
+
+Three: a linear Gaussian state-space model has an exact likelihood, computed by the Kalman filter through the prediction-error decomposition, and the Kalman update is just the conditioning of a joint Gaussian.
+
+Four: Vasicek maximum likelihood is ordinary least squares on an AR one, inverted for kappa, theta and sigma, with kappa biased up; CIR's exact likelihood is a scaled non-central chi-squared.
+
+Five: time series identify physical parameters and prices identify risk-neutral ones, with theta superscript Q equal to theta superscript P minus lambda sigma over kappa; Hull–White theta of t reproduces today's curve but needs a smooth forward curve, and class 14 puts it to work for pricing.

@@ -1,0 +1,538 @@
+% =============================================================================
+% L15 --- Local volatility, stochastic volatility and jumps: exercise list with full answer key (one source, two PDFs).
+%   List:       pdflatex -interaction=nonstopmode -halt-on-error lista-L15-local-stoch-vol-jumps.tex   (run 2x)
+%   Answer key: pdflatex -interaction=nonstopmode -halt-on-error -jobname=lista-L15-local-stoch-vol-jumps-gabarito "\def\buildkey{}\input{lista-L15-local-stoch-vol-jumps.tex}"   (run 2x)
+% Numbers: python Listas/check/L15-check.py reproduces and asserts every number in the key.
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,breaklines=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{black!30},showstringspaces=false,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{black!55}}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+\newcommand{\listanum}{L15}
+\newcommand{\listatema}{L15 --- Local volatility, stochastic volatility and jumps}
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\espacoresol}{3.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List \listanum\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags, e.g. (6.9.15) or (31.20).
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+% Block header
+\newcommand{\bloco}[3]{\bigskip\noindent
+  {\large\bfseries\color{blue!55!black}Block #1 --- #2}\hfill\textit{(#3)}\par
+  \noindent\rule{\linewidth}{0.3pt}\smallskip}
+
+% Question (automatic numbering; resets the equation counter)
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+% Source line that opens every real exercise
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+% Origin line that opens every original exercise (never a book source line)
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+% What a statement refers to outside itself (equation, example, earlier exercise, theorem)
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+
+% Notation list that opens every solution
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\setlength{\emergencystretch}{2em}
+
+% Solving space in the blank list
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+
+% Solution step (use inside sol)
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step --- #1.}~#2}
+\newcommand{\resposta}[1]{\par\smallskip\noindent\textbf{Answer.}~#1}
+\newcommand{\intuicao}[1]{\par\smallskip\noindent\textit{Intuition.}~#1}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\sloppy\color{black!60}\textbf{Ref:} #1\par}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\dd}{\,\mathrm{d}}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\sloppy\noindent\textbf{Instructions.} Ten exercises on Class~15 (\texttt{rules/15\_local-stoch-vol-jumps.md};
+deck \texttt{Aula/class-15/class-15-local-stoch-vol-jumps.tex}): eight real exercises (Derman, Miller and Park, \emph{The
+Volatility Smile}; Shreve, \emph{Stochastic Calculus for Finance II}) and two original exercises on the Heston model, which
+none of the books on disk drills (variance moments and the variance-swap strike; the characteristic function). Gatheral,
+Bergomi and Rebonato have no end-of-chapter exercises. Each real exercise opens with its source line and reproduces the
+statement verbatim, with what it refers to in a \emph{Referenced material} block. Difficulty: basic Q1, Q2, Q5; hard Q8,
+Q10; the rest medium. Every number is reproduced and asserted by \texttt{Listas/check/L15-check.py} (closed forms, Fourier
+inversion, and Monte Carlo cross-checks with fixed seeds).\par}
+
+% =============================================================================
+\bloco{1}{Jumps}{Poisson counts, compensators, Merton as a Poisson mixture \,\textbullet\, Questions 1--4}
+
+% ---------------------------------------------------------------- Q1
+\questao{How many jumps in a year?}
+\fonte{Derman, Miller and Park, \textit{The Volatility Smile} (Wiley, 2016), Ch.~23, End-of-Chapter Problem 23-1,
+printed p.~394 [PDF p.~410]; answer in the book's ``Answers to End-of-Chapter Problems'', printed p.~491 [PDF p.~507].}
+
+Assume that jumps follow a Poisson process and occur at an average rate of five jumps per year. What is the probability of
+seeing two or more jumps over the course of a year?
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $N(T)$: number of jumps in $[0,T]$, Poisson with mean $\lambda T$; $\lambda=5$, $T=1$.
+\end{notacao}
+\passo{complement}{$\Prob(N\ge2)=1-\Prob(N=0)-\Prob(N=1)=1-e^{-\lambda T}\big(1+\lambda T\big)=1-6e^{-5}=1-0.040428$.}
+\resposta{$0.959572$, i.e.\ $95.96\%$, as in the book.}
+\refbib{DMP Ch.~23; S-II \S11.2; \texttt{rules/15\_local-stoch-vol-jumps.md}, ``Jumps''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{The geometric Poisson process and its compensator.}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~11, Exercise 11.3, printed p.~526
+[PDF p.~546]; solution in the on-disk S-II solution manual [PDF p.~96].}
+
+\textbf{Exercise 11.3 (Geometric Poisson process).} Let $N(t)$ be a Poisson process with intensity $\lambda>0$, and let
+$S(0)>0$ and $\sigma>-1$ be given. Using Theorem 11.2.3 rather than the It\^o-Doeblin formula for jump processes, show that
+\[S(t)=\exp\{N(t)\log(\sigma+1)-\lambda\sigma t\}=(\sigma+1)^{N(t)}e^{-\lambda\sigma t}\]
+is a martingale.
+\begin{refmaterial}
+S-II Theorem 11.2.3: Let $N(t)$ be a Poisson process with intensity $\lambda>0$, and let $0=t_0<t_1<\dots<t_n$ be given.
+Then the increments $N(t_1)-N(t_0),N(t_2)-N(t_1),\dots,N(t_n)-N(t_{n-1})$ are stationary and independent, and
+\[\Prob\{N(t_{j+1})-N(t_j)=k\}=\frac{\lambda^k(t_{j+1}-t_j)^k}{k!}e^{-\lambda(t_{j+1}-t_j)},\qquad k=0,1,\dots\tag{11.2.7}\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\mathcal F(s)$: information generated by $N$ up to $s$; $0\le s<t$.
+\end{notacao}
+\passo{split the exponent}{$S(t)=S(s)\,(\sigma+1)^{N(t)-N(s)}e^{-\lambda\sigma(t-s)}$, with $S(s)$ $\mathcal F(s)$-measurable
+(the statement's $S(t)$ is normalised so that $S(0)=1$; multiplying by a constant $S(0)$ changes nothing).}
+\passo{independence of the increment}{By Theorem 11.2.3, $N(t)-N(s)$ is independent of $\mathcal F(s)$ and Poisson with
+mean $\lambda(t-s)$. Its probability generating function is
+\begin{equation}
+\E\big[x^{N(t)-N(s)}\big]=\sum_{k\ge0}x^k\frac{(\lambda(t-s))^k}{k!}e^{-\lambda(t-s)}=e^{\lambda(t-s)(x-1)} .
+\end{equation}}
+\passo{martingale}{With $x=\sigma+1>0$: $\E[S(t)\mid\mathcal F(s)]=S(s)e^{-\lambda\sigma(t-s)}e^{\lambda(t-s)\sigma}=S(s)$.
+Integrability holds because the expectation above is finite.}
+\resposta{$S$ is a martingale. $-\lambda\sigma t$ is the compensator: a stock that jumps by the factor $1+\sigma$ needs the
+drift correction $-\lambda\sigma$ (Merton's $-\lambda\bar k$) for its discounted price to be a martingale.}
+\refbib{S-II \S11.2--11.3; \texttt{rules/15\_local-stoch-vol-jumps.md}, ``Jumps'' and ``Common pitfalls'' (compensator).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{Merton put with fixed-size jumps.}
+\fonte{Derman, Miller and Park, \textit{The Volatility Smile} (Wiley, 2016), Ch.~24, End-of-Chapter Problem 24-1,
+printed p.~416 [PDF p.~432]; answer in the book's ``Answers to End-of-Chapter Problems'', printed pp.~493--494
+[PDF pp.~509--510].}
+
+Estimate the price of a 24,000 strike put with two weeks to expiration on the Hang Seng Index (HSI). Assume the Hang Seng
+is currently trading at 25,000, but occasionally the level jumps. Imagine that when a jump occurs, the log of the index
+always falls by 10\%, and these jumps happen on average five times per year. In the absence of jumps, the diffusion
+volatility is 20\%. Assume that the riskless rate is 2\% and dividends are zero. Calculate the value of the put option. If
+there were no jumps and the diffusion was still 20\%, what would the BSM value of the put be?
+\begin{refmaterial}
+DMP \S24, Merton's model (p.~395): $\dfrac{dS}{S}=\mu\,dt+\sigma\,dZ+J\,dq$ (24.1), where $dq$ is a Poisson increment
+(intensity $\lambda$) and $J$ the jump size.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\tau=2/52$; $\lambda=5$; log-jump $\mu_J=-0.10$ (fixed, $\delta=0$); $k=e^{\mu_J}-1$: mean proportional jump;
+$\lambda'=\lambda(1+k)$; $P_{BS}(\sigma,r)$: Black--Scholes put with volatility $\sigma$ and rate $r$.
+\end{notacao}
+\passo{risk-neutral dynamics}{Under $\mathbb Q$ the compensated price is
+$S_\tau=S_0\exp\{(r-\lambda k-\frac12\sigma^2)\tau+\sigma W_\tau+N_\tau\mu_J\}$, so that $\E^{\mathbb Q}S_\tau=S_0e^{r\tau}$
+(Question 2 with $1+\sigma\to e^{\mu_J}$).}
+\passo{condition on the number of jumps}{Given $N_\tau=n$, $\ln S_\tau$ is normal with mean
+$\ln S_0+(r-\lambda k-\frac12\sigma^2)\tau+n\mu_J$ and variance $\sigma^2\tau$. That is the BSM law with rate
+$r_n=r-\lambda k+n\ln(1+k)/\tau$; discounting at $r$ instead of $r_n$ leaves the factor $e^{(r_n-r)\tau}=e^{-\lambda k\tau}(1+k)^n$, so
+\begin{equation}
+P=\sum_{n\ge0}e^{-\lambda\tau}\frac{(\lambda\tau)^n}{n!}e^{(r_n-r)\tau}P_{BS}(\sigma,r_n)
+=\sum_{n\ge0}e^{-\lambda'\tau}\frac{(\lambda'\tau)^n}{n!}P_{BS}(\sigma,r_n).
+\end{equation}}
+\passo{numbers}{$k=e^{-0.1}-1=-0.095163$, $\lambda'=4.524187$, $\lambda'\tau=0.174007$.
+\begin{center}\small
+\begin{tabular}{rrrrr}\toprule
+$n$&$w_n$&$r_n$&$P_{BS}(n)$&$w_nP_{BS}(n)$\\\midrule
+0&0.840291&0.4958&26.22&22.03\\
+1&0.146217&$-2.1042$&1102.91&161.26\\
+2&0.012721&$-4.7042$&3760.00&47.83\\
+3&0.000738&$-7.3042$&6784.67&5.01\\
+4&0.000032&$-9.9042$&10127.49&0.33\\\bottomrule
+\end{tabular}
+\end{center}
+Summing all terms: $P=236.47$. Without jumps, $P_{BS}(0.20,0.02)=71.22$.}
+\resposta{$236.47$ with jumps against $71.22$ in BSM, as in the book. One jump ($-10\%$ in log) takes the index from
+25{,}000 to about 22{,}600, deep below the strike; with a 16\% chance of at least one jump in two weeks, the jump term
+dominates this short-dated OTM put: the steep short-dated skew. A Monte Carlo check (script, $2\times10^6$ paths) gives $236.9$.}
+\refbib{DMP Ch.~24; \texttt{rules/15\_local-stoch-vol-jumps.md}, ``Jumps'' (Poisson mixture); deck, ``Merton jump-diffusion''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Merton put with normally distributed log-jumps.}
+\fonte{Derman, Miller and Park, \textit{The Volatility Smile} (Wiley, 2016), Ch.~24, End-of-Chapter Problem 24-2,
+printed p.~416 [PDF p.~432]; answer in the book's ``Answers to End-of-Chapter Problems'', printed pp.~494--495
+[PDF pp.~510--511].}
+
+Repeat the previous problem, only now rather than the jumps having a fixed size, assume that the jumps are normally
+distributed with a mean of $-10\%$ and a standard deviation of $-5\%$.
+\begin{refmaterial}
+The previous problem is DMP 24-1, reproduced in full as Question 3 above (HSI at 25,000; put struck at 24,000; two weeks;
+five jumps per year; diffusion volatility 20\%; riskless rate 2\%; no dividends). The book's answer reads the standard
+deviation as $\sigma_J=5\%$ (a standard deviation cannot be negative).
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item Log-jumps $Y_i\sim N(\mu_J,\delta^2)$, $\mu_J=-0.10$, $\delta=0.05$; $k=e^{\mu_J+\delta^2/2}-1$; $\lambda'=\lambda(1+k)$;
+$\sigma_n^2=\sigma^2+n\delta^2/\tau$; $r_n=r-\lambda k+n\ln(1+k)/\tau$.
+\end{notacao}
+\passo{conditional law}{Given $N_\tau=n$, $\sum_{i\le n}Y_i\sim N(n\mu_J,n\delta^2)$, independent of $W$, so $\ln S_\tau$ is
+normal with mean $\ln S_0+(r-\lambda k-\frac12\sigma^2)\tau+n\mu_J$ and variance $\sigma^2\tau+n\delta^2=\sigma_n^2\tau$.
+Matching the BSM mean $\ln S_0+(r_n-\frac12\sigma_n^2)\tau$ gives $r_n\tau=(r-\lambda k)\tau+n(\mu_J+\delta^2/2)=(r-\lambda k)\tau+n\ln(1+k)$.
+As in Question 3 the discount mismatch $e^{(r_n-r)\tau}=e^{-\lambda k\tau}(1+k)^n$ turns the weights into Poisson$(\lambda'\tau)$:
+\begin{equation}
+P=\sum_{n\ge0}e^{-\lambda'\tau}\frac{(\lambda'\tau)^n}{n!}P_{BS}(\sigma_n,r_n).
+\end{equation}}
+\passo{numbers}{$k=e^{-0.09875}-1=-0.094031$, $\lambda'=4.529845$.
+\begin{center}\small
+\begin{tabular}{rrrrrr}\toprule
+$n$&$w_n$&$\sigma_n$&$r_n$&$P_{BS}(n)$&$w_nP_{BS}(n)$\\\midrule
+0&0.840108&0.2000&0.4902&26.56&22.31\\
+1&0.146368&0.3240&$-2.0773$&1262.87&184.84\\
+2&0.012750&0.4123&$-4.6448$&3733.55&47.60\\
+3&0.000740&0.4848&$-7.2123$&6678.15&4.95\\
+4&0.000032&0.5477&$-9.7798$&9960.69&0.32\\\bottomrule
+\end{tabular}
+\end{center}}
+\resposta{$P=260.04$ (the book: 260.04), above the fixed-jump value $236.47$: random jump sizes fatten the left tail further.
+Monte Carlo (script): $260.1$.}
+\refbib{DMP Ch.~24; \texttt{rules/15\_local-stoch-vol-jumps.md}, ``Jumps''; Gatheral ch.~5.}
+\end{sol}
+
+% =============================================================================
+\bloco{2}{Local volatility and smile dynamics}{sticky delta, calendar arbitrage, Dupire \,\textbullet\, Questions 5--8}
+
+% ---------------------------------------------------------------- Q5
+\questao{Sticky-delta implied volatility.}
+\fonte{Derman, Miller and Park, \textit{The Volatility Smile} (Wiley, 2016), Ch.~18, End-of-Chapter Problem 18-2,
+printed p.~317 [PDF p.~333]; answer in the book's ``Answers to End-of-Chapter Problems'', printed pp.~480--481
+[PDF pp.~496--497].}
+
+Assume that the sticky delta rule is true, and that implied volatility for Russell 2000 (RTY) options can be described by
+the equation
+\[\Sigma(S,K,\tau)=0.18-0.02\frac{\ln\big(\frac KS\big)}{\Sigma(S,K)\sqrt\tau}\]
+If the RTY is currently at 1,000, calculate the implied volatility for options with strikes at 1,000 and at 900, with one
+year and with three months to expiration.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\Sigma$: implied volatility; $m=\ln(K/S)/(\Sigma\sqrt\tau)$: moneyness in standard deviations (the ``delta'' variable).
+\end{notacao}
+\passo{a quadratic}{Multiplying by $\Sigma$: $\Sigma^2-0.18\,\Sigma+0.02\ln(K/S)/\sqrt\tau=0$, so
+\begin{equation}
+\Sigma=\frac{0.18+\sqrt{0.0324-0.08\ln(K/S)/\sqrt\tau}}2
+\end{equation}
+(the other root is negative or near zero for $K<S$, and not a volatility).}
+\passo{numbers}{$K=1000$: $\ln(K/S)=0$, $\Sigma=18\%$ for both maturities. $K=900$: $\ln0.9=-0.105361$.
+One year: $\sqrt{0.0324+0.0084289}=0.202062$, $\Sigma=19.10\%$. Three months:
+$\sqrt{0.0324+0.0168578}=0.221941$, $\Sigma=20.10\%$.}
+\resposta{18\% ATM; at 900: 19.10\% (1 year), 20.10\% (3 months), as in the book. Because $\Sigma$ depends on $K/S$ only,
+the whole smile moves with the index, and a 10\% OTM put is more standard deviations away at short maturity, hence the
+steeper short-dated skew. The delta then picks up $\mathcal V\,\partial\Sigma/\partial S$.}
+\refbib{DMP Ch.~18; \texttt{rules/15\_local-stoch-vol-jumps.md}, ``Smile dynamics''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{No calendar arbitrage at a fixed forward moneyness.}
+\fonte{Derman, Miller and Park, \textit{The Volatility Smile} (Wiley, 2016), Ch.~15, End-of-Chapter Problem 15-4,
+printed p.~287 [PDF p.~303]; answer in the book's ``Answers to End-of-Chapter Problems'', printed p.~476 [PDF p.~492].}
+
+Consider European call options on a stock $S$ that pays no dividends. The annual interest rate $r$ is compounded
+continuously. At time $t$ let the market price of a call on $S$ with strike $K$ and expiration $T$ be denoted by
+$C(S,t,K,T)$, where $S$ is the stock price at time $t$ and $K$ is the strike at time $T$.
+
+Now define the calendar spread that is short a call expiring at $T_1$ with strike $Ke^{r(T_1-t)}$, the strike price carried
+forward to time $T_1$, and long a call expiring at $T_2$ with a strike at the corresponding forward value $Ke^{r(T_2-t)}$,
+where $T_2>T_1$. (After the calendar spread is purchased at time $t$, the stock price $S$ changes with $t$, but the strikes
+and expirations of the options remain unchanged as $t$ changes.) The initial value of the calendar spread is
+\[V(t,T_1,T_2)=C\big(S,t,Ke^{r(T_2-t)},T_2\big)-C\big(S,t,Ke^{r(T_1-t)},T_1\big)\]
+Prove that $V(t,T_1,T_2)\ge0$ purely from the constraint that no riskless arbitrage can occur, independent of any model.
+
+\emph{Note:} The significance of the forward strikes $Ke^{r(T_1-t)}$ and $Ke^{r(T_2-t)}$ for these options is that both
+options have the same forward moneyness when the strike is divided by the stock's forward price.
+
+\emph{Hint:} First consider the case where the first leg of the spread $V$ expires worthless, and then consider the case
+where the first leg expires in-the-money. Use the fact that a call is always worth at least as much as a forward with the
+same strike.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $K_1=Ke^{r(T_1-t)}$, $K_2=Ke^{r(T_2-t)}=K_1e^{r(T_2-T_1)}$; $S_1=S_{T_1}$.
+\end{notacao}
+\passo{value at $T_1$, first leg worthless}{If $S_1\le K_1$, the short call expires worthless and
+$V(T_1)=C(S_1,T_1,K_2,T_2)\ge0$ (a call has a non-negative payoff).}
+\passo{value at $T_1$, first leg in the money}{If $S_1>K_1$, $V(T_1)=C(S_1,T_1,K_2,T_2)-(S_1-K_1)$. A call is worth at least
+the forward with the same strike (on a non-dividend stock, long call minus long forward pays $(K_2-S_{T_2})^+\ge0$):
+\begin{equation}
+C(S_1,T_1,K_2,T_2)\ge S_1-K_2e^{-r(T_2-T_1)}=S_1-K_1 ,
+\end{equation}
+so $V(T_1)\ge0$.}
+\passo{back to $t$}{The spread's value at $T_1$ is non-negative in every state. If $V(t)<0$, buying the spread would pay
+$-V(t)>0$ today and leave a position worth $\ge0$ at $T_1$: a riskless arbitrage. Hence $V(t,T_1,T_2)\ge0$. No model was used.}
+\resposta{$V\ge0$. Writing prices through BSM total implied variance $w=\Sigma^2(T-t)$ at fixed forward moneyness (the
+book's Problem 15-5), this is $\partial w/\partial T\ge0$: the numerator of Dupire's formula in total-variance form is
+non-negative.}
+\refbib{DMP Ch.~15; \texttt{rules/15\_local-stoch-vol-jumps.md}, ``Dupire'' (numerator $\ge0$ $\Leftrightarrow$ no calendar arbitrage).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{Local volatility from a calendar and a butterfly.}
+\fonte{Derman, Miller and Park, \textit{The Volatility Smile} (Wiley, 2016), Ch.~15, End-of-Chapter Problem 15-1,
+printed pp.~286--287 [PDF pp.~302--303]; answer in the book's ``Answers to End-of-Chapter Problems'', printed pp.~472--473
+[PDF pp.~488--489].}
+
+Stock ABC is currently trading at \$1,000 per share. Assume that the riskless rate and dividend yields are both zero, and
+that the BSM implied volatility for ABC options varies only with strike according to
+\[\Sigma(K)=0.10e^{-\left(\frac{K}{1000}-1\right)}\]
+In other words, at-the-money implied volatility is equal to 10\% and increases by approximately 10 basis points for every
+1\% decrease in the strike. Find an approximation for the local volatility, one year from now when the stock price is
+\$1,000, using Dupire's equation by valuing a calendar spread and a butterfly spread. Use $dt=0.01$ and $dK=10.00$.
+\begin{refmaterial}
+DMP Ch.~15, p.~268: Dupire's equation
+\[\frac{\partial C(S,t,K,T)}{\partial T}+rK\frac{\partial C(S,t,K,T)}{\partial K}-\frac{\sigma^2(K,T)}2K^2\frac{\partial^2C(S,t,K,T)}{\partial K^2}=0\tag{15.9}\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $C(K,T)$: BSM call with volatility $\Sigma(K)$, $S=1000$, $r=q=0$; calendar $=C(1000,1.01)-C(1000,1)$;
+butterfly $=C(990,1)-2C(1000,1)+C(1010,1)$.
+\end{notacao}
+\passo{Dupire with $r=0$}{(15.9) gives $\sigma^2(K,T)=\dfrac{2\,\partial C/\partial T}{K^2\,\partial^2C/\partial K^2}$, with
+$\partial C/\partial T\approx\text{calendar}/dt$ and $\partial^2C/\partial K^2\approx\text{butterfly}/dK^2$.}
+\passo{prices}{$\Sigma(990)=10.1005\%$, $\Sigma(1000)=10\%$, $\Sigma(1010)=9.9005\%$;
+$C(990,1)=45.2747$, $C(1000,1)=39.8776$, $C(1010,1)=34.8786$, $C(1000,1.01)=40.0763$. Butterfly $=0.398115$, calendar $=0.198725$.}
+\passo{local variance}{$\partial C/\partial T\approx19.8725$, $\partial^2C/\partial K^2\approx0.00398115$,
+\begin{equation}
+\sigma^2(1000,1)\approx\frac{2(19.8725)}{1000^2(0.00398115)}=0.0099833,\qquad\sigma\approx9.99\%.
+\end{equation}}
+\resposta{About 10\%, as the book finds (the book rounds the butterfly to \$0.40 and the calendar to \$0.20). Exact
+derivatives give $10.000\%$: ATM local volatility equals ATM implied volatility when $\Sigma$ depends on strike only, while, by the usual rule of thumb, the
+local skew is about twice the implied skew.}
+\refbib{DMP Ch.~15; \texttt{rules/15\_local-stoch-vol-jumps.md}, ``Dupire''; deck, ``Dupire's formula: derivation''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{Dupire's equation from the forward Kolmogorov equation.}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II} (Springer, 2004), Ch.~6, Exercise 6.10, printed pp.~293--294
+[PDF pp.~313--314]; solution in the on-disk S-II solution manual [PDF p.~64].}
+
+\textbf{Exercise 6.10 (Implying the volatility surface).} Assume that a stock price evolves according to the stochastic
+differential equation
+\[dS(u)=rS(u)\,dt+\sigma(u,S(u))S(u)\,d\widetilde W(u),\]
+where the interest rate $r$ is constant, the volatility $\sigma(u,x)$ is a function of time and the underlying stock price,
+and $\widetilde W$ is a Brownian motion under the risk-neutral measure $\widetilde\Prob$. This is a special case of the
+stochastic differential equation (6.9.46) with $\beta(u,x)=rx$ and $\gamma(u,x)=\sigma(u,x)x$. Let $\tilde p(t,T,x,y)$ denote the
+transition density.
+
+According to Exercise 6.9, the transition density $\tilde p(t,T,x,y)$ satisfies the Kolmogorov forward equation
+\[\frac{\partial}{\partial T}\tilde p(t,T,x,y)=-\frac{\partial}{\partial y}\big(ry\tilde p(t,T,x,y)\big)+\frac12\frac{\partial^2}{\partial y^2}\big(\sigma^2(T,y)y^2\tilde p(t,T,x,y)\big).\tag{6.9.51}\]
+Let
+\[c(0,T,x,K)=e^{-rT}\int_K^\infty(y-K)\tilde p(0,T,x,y)\,dy\tag{6.9.52}\]
+denote the time-zero price of a call expiring at time $T$, struck at $K$, when the initial stock price is $S(0)=x$. Note that
+\[c_T(0,T,x,K)=-rc(0,T,x,K)+e^{-rT}\int_K^\infty(y-K)\tilde p_T(0,T,x,y)\,dy.\tag{6.9.53}\]
+\begin{enumerate}[label=(\roman*)]
+\item Integrate once by parts to show that
+\[-\int_K^\infty(y-K)\frac{\partial}{\partial y}\big(ry\tilde p(0,T,x,y)\big)dy=\int_K^\infty ry\tilde p(0,T,x,y)\,dy.\tag{6.9.54}\]
+You may assume that
+\[\lim_{y\to\infty}(y-K)ry\tilde p(0,T,x,y)=0.\tag{6.9.55}\]
+\item Integrate by parts and then integrate again to show that
+\[\frac12\int_K^\infty(y-K)\frac{\partial^2}{\partial y^2}\big(\sigma^2(T,y)y^2\tilde p(0,T,x,y)\big)dy=\frac12\sigma^2(T,K)K^2\tilde p(0,T,x,K).\tag{6.9.56}\]
+You may assume that
+\[\lim_{y\to\infty}(y-K)\frac{\partial}{\partial y}\big(\sigma^2(T,y)y^2\tilde p(0,T,x,y)\big)=0,\tag{6.9.57}\]
+\[\lim_{y\to\infty}\sigma^2(T,y)y^2\tilde p(0,T,x,y)=0.\tag{6.9.58}\]
+\item Now use (6.9.53), (6.9.52), (6.9.51), (6.9.54), (6.9.56), and Exercise 5.9 of Chapter 5 in that order to obtain the
+equation
+\begin{align*}
+c_T(0,T,x,K)&=e^{-rT}rK\int_K^\infty\tilde p(0,T,x,y)\,dy+\frac12e^{-rT}\sigma^2(T,K)K^2\tilde p(0,T,x,K)\\
+&=-rKc_K(0,T,x,K)+\frac12\sigma^2(T,K)K^2c_{KK}(0,T,x,K).\tag{6.9.59}
+\end{align*}
+\end{enumerate}
+This is the end of the problem. Note that under the assumption that $c_{KK}(0,T,x,K)\ne0$, (6.9.59) can be solved for the
+volatility term $\sigma^2(T,K)$ in terms of the quantities $c_T(0,T,x,K)$, $c_K(0,T,x,K)$, and $c_{KK}(0,T,x,K)$, which can be
+inferred from market prices.
+\begin{refmaterial}
+S-II (6.9.46): $dX(u)=\beta(u,X(u))\,du+\gamma(u,X(u))\,dW(u)$. Exercise 5.9 (Implying the risk-neutral distribution), pp.~255:
+with $S(0)=x$, $c(0,T,x,K)=\widetilde\E\big[e^{-rT}(S(T)-K)^+\big]=e^{-rT}\int_K^\infty(y-K)\tilde p(0,T,x,y)\,dy$ (5.9.3);
+differentiating twice with respect to $K$,
+$c_K(0,T,x,K)=-e^{-rT}\int_K^\infty\tilde p(0,T,x,y)\,dy=-e^{-rT}\widetilde\Prob\{S(T)>K\}$ and
+$c_{KK}(0,T,x,K)=e^{-rT}\tilde p(0,T,x,K)$, so $\tilde p(0,T,x,K)=e^{rT}c_{KK}(0,T,x,K)$ for all $K>0$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\tilde p(y)=\tilde p(0,T,x,y)$; $g(y)=\sigma^2(T,y)y^2\tilde p(y)$; subscripts $T,K$ are partial derivatives.
+\end{notacao}
+\passo{(i)}{By parts with $u=y-K$, $dv=\partial_y(ry\tilde p)dy$:
+$-\int_K^\infty(y-K)\partial_y(ry\tilde p)dy=-\big[(y-K)ry\tilde p\big]_K^\infty+\int_K^\infty ry\tilde p\,dy$. The bracket is $0$ at
+$y=K$ and at $\infty$ by (6.9.55). This is (6.9.54).}
+\passo{(ii)}{By parts once: $\frac12\int_K^\infty(y-K)g''dy=\frac12\big[(y-K)g'\big]_K^\infty-\frac12\int_K^\infty g'dy$; the bracket
+vanishes by (6.9.57) and at $y=K$. Integrating again, $-\frac12\int_K^\infty g'dy=-\frac12\big[g\big]_K^\infty=\frac12g(K)$ by
+(6.9.58). This is (6.9.56).}
+\passo{(iii)}{Start from (6.9.53), write $-rc$ with (6.9.52), and replace $\tilde p_T$ by (6.9.51):
+\begin{align}
+c_T&=-re^{-rT}\int_K^\infty(y-K)\tilde p\,dy+e^{-rT}\int_K^\infty(y-K)\Big[-\partial_y(ry\tilde p)+\tfrac12\partial^2_yg\Big]dy\notag\\
+&=-re^{-rT}\int_K^\infty(y-K)\tilde p\,dy+e^{-rT}\int_K^\infty ry\tilde p\,dy+\tfrac12e^{-rT}\sigma^2(T,K)K^2\tilde p(K)
+\qquad\text{by (6.9.54), (6.9.56)}\notag\\
+&=e^{-rT}rK\int_K^\infty\tilde p\,dy+\tfrac12e^{-rT}\sigma^2(T,K)K^2\tilde p(K),
+\end{align}
+since $-r(y-K)+ry=rK$. By Exercise 5.9, $e^{-rT}\int_K^\infty\tilde p\,dy=-c_K$ and $e^{-rT}\tilde p(K)=c_{KK}$, which gives (6.9.59).}
+\passo{Dupire}{If $c_{KK}>0$ (no butterfly arbitrage),
+\begin{equation}
+\sigma^2(T,K)=\frac{c_T+rKc_K}{\frac12K^2c_{KK}} ,
+\end{equation}
+DMP's (15.9) and the rules-file formula with $q=0$.}
+\resposta{(6.9.54), (6.9.56), (6.9.59) hold; solving (6.9.59) for $\sigma^2$ gives Dupire's local volatility. The derivation
+matches the solution manual.}
+\refbib{S-II \S6.9 Exercises 5.9, 6.9, 6.10; \texttt{rules/15\_local-stoch-vol-jumps.md}, ``Dupire''; Gatheral ch.~1; Bergomi ch.~2.}
+\end{sol}
+
+% =============================================================================
+\bloco{3}{Heston}{variance moments, variance swaps, the characteristic function \,\textbullet\, Questions 9--10}
+
+% ---------------------------------------------------------------- Q9
+\questao{Heston variance moments and the variance-swap strike.}
+\origem{original exercise on Heston variance moments and variance swaps, built on \texttt{rules/15\_local-stoch-vol-jumps.md},
+``Heston'' and ``Variance swaps'', the deck frame ``Heston: the model'', Gatheral ch.~2 and ch.~11, and Bergomi ch.~5--6.}
+
+In the Heston model $dv_t=\kappa(\theta-v_t)dt+\xi\sqrt{v_t}\,dW^2_t$ and $dS_t/S_t=(r-q)dt+\sqrt{v_t}\,dW^1_t$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that $m(t)=\E v_t$ solves $m'=\kappa(\theta-m)$ and find it.
+\item Show that $V(t)=\mathrm{Var}\,v_t$ solves $V'=-2\kappa V+\xi^2m(t)$, $V(0)=0$, and deduce
+$V(t)=\frac{v_0\xi^2}{\kappa}(e^{-\kappa t}-e^{-2\kappa t})+\frac{\theta\xi^2}{2\kappa}(1-e^{-\kappa t})^2$.
+\item Show that $\E\big[\int_0^Tv_tdt\big]=-2\E[\ln(S_T/F_T)]$, $F_T=S_0e^{(r-q)T}$, and that the fair variance-swap strike is
+$K_{\text{var}}=\theta+(v_0-\theta)\frac{1-e^{-\kappa T}}{\kappa T}$.
+\item With $v_0=0.0225$, $\kappa=1.5$, $\theta=0.04$, $\xi=0.5$, $T=1$: compute $\E v_T$, $\mathrm{sd}(v_T)$, $K_{\text{var}}$ and $\sqrt{K_{\text{var}}}$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $m(t)=\E v_t$, $m_2(t)=\E v_t^2$, $V=m_2-m^2$; $e=e^{-\kappa T}$.
+\end{notacao}
+\passo{(a)}{Integrating the SDE and taking expectations (the It\^o integral has mean zero under the usual integrability):
+$m(t)=v_0+\int_0^t\kappa(\theta-m(s))ds$, so $m'=\kappa(\theta-m)$ and $m(t)=\theta+(v_0-\theta)e^{-\kappa t}$.}
+\passo{(b)}{It\^o: $d(v^2)=2v\,dv+\xi^2v\,dt=\big[(2\kappa\theta+\xi^2)v-2\kappa v^2\big]dt+2\xi v^{3/2}dW^2$, so
+$m_2'=(2\kappa\theta+\xi^2)m-2\kappa m_2$. Then
+$V'=m_2'-2mm'=(2\kappa\theta+\xi^2)m-2\kappa m_2-2m\kappa(\theta-m)=\xi^2m-2\kappa V$. With $V(0)=0$,
+\begin{equation}
+V(t)=\xi^2\int_0^te^{-2\kappa(t-s)}m(s)ds=\xi^2\Big[\theta\frac{1-e^{-2\kappa t}}{2\kappa}+(v_0-\theta)\frac{e^{-\kappa t}-e^{-2\kappa t}}{\kappa}\Big],
+\end{equation}
+and regrouping the $\theta$ terms, $\frac{1-e^{-2\kappa t}}{2\kappa}-\frac{e^{-\kappa t}-e^{-2\kappa t}}{\kappa}=\frac{(1-e^{-\kappa t})^2}{2\kappa}$, gives the stated form.}
+\passo{(c)}{$d\ln S=(r-q-\frac12v)dt+\sqrt v\,dW^1$, so $\ln(S_T/F_T)=-\frac12\int_0^Tv\,dt+\int_0^T\sqrt v\,dW^1$ and
+$\E\ln(S_T/F_T)=-\frac12\E\int_0^Tv\,dt$: the log contract (replicable by a $1/K^2$ strip of OTM options) prices realised
+variance, whatever the dynamics of $v$, as long as $S$ is continuous. Under Heston,
+$K_{\text{var}}=\frac1T\int_0^Tm(t)dt=\theta+(v_0-\theta)\frac{1-e^{-\kappa T}}{\kappa T}$.}
+\passo{(d) numbers}{$e=0.223130$. $\E v_1=0.04-0.0175(0.223130)=0.036095$. $V(1)=0.00375(0.223130-0.049787)+0.0033333(0.776870)^2
+=0.00065004+0.00201176=0.0026618$, $\mathrm{sd}=0.051593$. $K_{\text{var}}=0.04-0.0175\frac{0.776870}{1.5}=0.030937$,
+$\sqrt{K_{\text{var}}}=17.589\%$.}
+\resposta{$\E v_1=0.0361$ (vol $19.0\%$), $\mathrm{sd}(v_1)=0.0516$; variance strike $0.030937$, i.e.\ $17.59$ vol points.
+A full-truncation Euler simulation (script, 400 steps) gives $0.03607$, $0.002647$ and $0.03091$. The standard deviation of
+$v_1$ is larger than its mean: the vol of vol is high and $v$ spends time near zero (Feller fails: $2\kappa\theta=0.12<\xi^2=0.25$).}
+\refbib{\texttt{rules/15\_local-stoch-vol-jumps.md}, ``Heston'' and ``Variance swaps''; Gatheral ch.~2, 11; Bergomi ch.~5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{The Heston characteristic function: Riccati equations and a Fourier price.}
+\origem{original exercise on the Heston characteristic function, built on \texttt{rules/15\_local-stoch-vol-jumps.md},
+``Heston'' and ``Fourier pricing'', the deck frames ``Heston characteristic function and Fourier pricing'' and ``Code: Heston
+call by Fourier inversion'', S-II Exercise 6.7 (Heston PDE), and Gatheral ch.~2.}
+
+Let $x_t=\ln S_t$ in the Heston model of Question 9 with $d\langle W^1,W^2\rangle_t=\rho\,dt$, and
+$\varphi(u;t,x,v)=\E[e^{iux_T}\mid x_t=x,v_t=v]$, $\tau=T-t$.
+\begin{enumerate}[label=(\alph*)]
+\item Write the PDE that $\varphi$ satisfies (Feynman--Kac).
+\item Show that the ansatz $\varphi=\exp\{iux+C(\tau)+D(\tau)v\}$ reduces it to
+$D'=\frac12\xi^2D^2-(\kappa-\rho\xi iu)D-\frac12(u^2+iu)$, $C'=iu(r-q)+\kappa\theta D$, $C(0)=D(0)=0$.
+\item Solve: with $b=\kappa-\rho\xi iu$, $d=\sqrt{b^2+\xi^2(iu+u^2)}$, $g=\frac{b-d}{b+d}$, show
+$D=\frac{b-d}{\xi^2}\frac{1-e^{-d\tau}}{1-ge^{-d\tau}}$ and
+$C=iu(r-q)\tau+\frac{\kappa\theta}{\xi^2}\big[(b-d)\tau-2\ln\frac{1-ge^{-d\tau}}{1-g}\big]$.
+\item Check three properties: $\varphi(0)=1$; $\varphi(-i)=S_te^{(r-q)\tau}$; $-i\,\partial_u\varphi(0)=x+(r-q)\tau-\frac12\int_t^T\E v$.
+\item With $S_0=K=100$, $T=1$, $r=q=0$, $v_0=\theta=0.04$, $\kappa=1.5$, $\xi=0.5$, $\rho=-0.7$, price the call by
+$C=S_0P_1-KP_2$, $P_j=\frac12+\frac1\pi\int_0^\infty\mathrm{Re}\frac{e^{-iuk}\psi_j(u)}{iu}du$ with $k=\ln K$,
+$\psi_2=\varphi(u)$, $\psi_1=\varphi(u-i)/\varphi(-i)$. Compare with BSM at $\sigma=\sqrt\theta=20\%$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\varphi$ is a $\mathbb Q$-martingale in $t$ (a conditional expectation of a fixed payoff); $'$ is $d/d\tau$.
+\end{notacao}
+\passo{(a) PDE}{$dx=(r-q-\frac12v)dt+\sqrt v\,dW^1$, $dv=\kappa(\theta-v)dt+\xi\sqrt v\,dW^2$, $dx\,dv=\rho\xi v\,dt$. Setting
+the drift of $\varphi(t,x_t,v_t)$ to zero:
+\begin{equation}
+\varphi_t+(r-q-\tfrac12v)\varphi_x+\kappa(\theta-v)\varphi_v+\tfrac12v\varphi_{xx}+\rho\xi v\varphi_{xv}+\tfrac12\xi^2v\varphi_{vv}=0,
+\qquad\varphi(T,x,v)=e^{iux}.
+\end{equation}}
+\passo{(b) ansatz}{With $\varphi_t=-(C'+D'v)\varphi$, $\varphi_x=iu\varphi$, $\varphi_v=D\varphi$, $\varphi_{xx}=-u^2\varphi$,
+$\varphi_{xv}=iuD\varphi$, $\varphi_{vv}=D^2\varphi$, dividing by $\varphi$:
+\begin{equation}
+-C'-D'v+iu(r-q)-\tfrac12iuv+\kappa\theta D-\kappa vD-\tfrac12u^2v+\rho\xi iuvD+\tfrac12\xi^2vD^2=0 .
+\end{equation}
+This holds for all $v$ iff the constant and the coefficient of $v$ vanish, which are the two stated ODEs; $\varphi(T)=e^{iux}$
+gives $C(0)=D(0)=0$.}
+\passo{(c) Riccati}{The quadratic $\frac12\xi^2D^2-bD-\frac12(u^2+iu)$ has roots $\alpha_\pm=\frac{b\pm d}{\xi^2}$ (because
+$d^2-b^2=\xi^2(u^2+iu)$), so $D'=\frac12\xi^2(D-\alpha_+)(D-\alpha_-)$. Partial fractions with $\alpha_+-\alpha_-=2d/\xi^2$:
+$\frac{d}{d\tau}\ln\frac{D-\alpha_+}{D-\alpha_-}=d$, so $\frac{D-\alpha_+}{D-\alpha_-}=\frac{\alpha_+}{\alpha_-}e^{d\tau}=\frac{e^{d\tau}}g$.
+Solving for $D$ and using $g\alpha_+=\alpha_-$: $D(1-ge^{-d\tau})=\alpha_-(1-e^{-d\tau})$, the stated $D$. For $C$, differentiate the
+claimed bracket: $\frac{d}{d\tau}\big[(b-d)\tau-2\ln(1-ge^{-d\tau})\big]=\frac{(b-d)(1-ge^{-d\tau})-2gde^{-d\tau}}{1-ge^{-d\tau}}
+=\frac{(b-d)(1-e^{-d\tau})}{1-ge^{-d\tau}}=\xi^2D$, using $g(b+d)=b-d$; so $C'=iu(r-q)+\kappa\theta D$ and $C(0)=0$. This is
+the ``little trap'' branch of the rules file: $|ge^{-d\tau}|<1$ keeps the logarithm off its branch cut.}
+\passo{(d) checks}{$u=0$: $d=b=\kappa$, so $D=0$ and $C=0$: $\varphi=1$. $u=-i$: $iu=1$, $u^2+iu=0$, so $d=b$, $D\equiv0$,
+$C=(r-q)\tau$: $\varphi(-i)=e^{x+(r-q)\tau}=\E S_T$, the martingale property. Differentiating the ODEs at $u=0$
+($D=0$ there): $\partial_uD'=-\kappa\partial_uD-\frac i2$, so $\partial_uD=-\frac i2\frac{1-e^{-\kappa\tau}}\kappa$ and
+$\partial_uC=i(r-q)\tau+\kappa\theta\int_0^\tau\partial_uD$; hence $-i\partial_u\varphi(0)=x+(r-q)\tau-\frac12\big[\theta\tau+(v-\theta)\frac{1-e^{-\kappa\tau}}\kappa\big]$,
+which is $x+(r-q)\tau-\frac12\int_t^T\E v$ by Question 9(a).}
+\passo{(e) numbers}{Numerical integration (script) gives $P_1=0.6393$, $P_2=0.5691$, so $C=100(0.6393-0.5691)=7.0243$,
+against $C_{BS}(20\%)=7.9656$. A full-truncation Euler Monte Carlo (200 steps, $2\times10^5$ paths) gives $7.05$; as $\xi\to0$
+the Fourier price converges to BSM (the script checks it at $K=110$).}
+\resposta{$\varphi=\exp\{iux+C+Dv\}$ with the stated $C,D$; the ATM Heston call is $7.024$, below the BSM $7.966$ at
+$\sqrt\theta$: vol of vol lowers the ATM implied volatility (the ATM price is concave in variance), and $\rho<0$ moves
+probability to the left tail, building the negative skew.}
+\refbib{\texttt{rules/15\_local-stoch-vol-jumps.md}, ``Heston'' and ``Fourier pricing''; S-II Exercise 6.7; Gatheral ch.~2.}
+\end{sol}
+
+\end{document}

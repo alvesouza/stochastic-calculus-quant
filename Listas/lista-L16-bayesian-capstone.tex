@@ -1,0 +1,698 @@
+% =============================================================================
+% L16 --- Bayesian calibration and filtering (capstone): exercise list with full answer key (one source, two PDFs).
+%   List:       pdflatex -interaction=nonstopmode -halt-on-error lista-L16-bayesian-capstone.tex   (run 2x)
+%   Answer key: pdflatex -interaction=nonstopmode -halt-on-error -jobname=lista-L16-bayesian-capstone-gabarito "\def\buildkey{}\input{lista-L16-bayesian-capstone.tex}"   (run 2x)
+% Numbers: python Listas/check/L16-check.py reproduces and asserts every number in the key.
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,breaklines=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{black!30},showstringspaces=false,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{black!55}}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+\newcommand{\listanum}{L16}
+\newcommand{\listatema}{L16 --- Bayesian calibration and filtering (capstone)}
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\espacoresol}{3.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List \listanum\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags, e.g. (6.9.15) or (31.20).
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+% Block header
+\newcommand{\bloco}[3]{\bigskip\noindent
+  {\large\bfseries\color{blue!55!black}Block #1 --- #2}\hfill\textit{(#3)}\par
+  \noindent\rule{\linewidth}{0.3pt}\smallskip}
+
+% Question (automatic numbering; resets the equation counter)
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+% Source line that opens every real exercise
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+% Origin line that opens every original exercise (never a book source line)
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+% What a statement refers to outside itself (equation, example, earlier exercise, theorem)
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+
+% Notation list that opens every solution
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\setlength{\emergencystretch}{2em}
+
+% Solving space in the blank list
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+
+% Solution step (use inside sol)
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step --- #1.}~#2}
+\newcommand{\resposta}[1]{\par\smallskip\noindent\textbf{Answer.}~#1}
+\newcommand{\intuicao}[1]{\par\smallskip\noindent\textit{Intuition.}~#1}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\sloppy\color{black!60}\textbf{Ref:} #1\par}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\dd}{\,\mathrm{d}}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\sloppy\noindent\textbf{Instructions.} Ten exercises on Class~16 (\texttt{rules/16\_bayesian-capstone.md};
+deck \texttt{Aula/class-16/class-16-bayesian-capstone.tex}): six real exercises (Koop, Poirier and Tobias, \emph{Bayesian
+Econometric Methods}; Greenberg, \emph{Introduction to Bayesian Econometrics}) and four original exercises on topics the books
+do not drill in this form (Gibbs for the Vasicek AR(1), bootstrap particle-filter weights for a stochastic-volatility model,
+unbiasedness of the particle likelihood behind PMMH, and the acceptance rate and effective sample size of random-walk
+Metropolis). Each real exercise opens with its source line and reproduces the statement verbatim. Difficulty: basic Q1, Q2,
+Q3; hard Q9, Q10; the rest medium. Programs asked for by the statements are in \texttt{Listas/check/L16/} (Python, fixed
+seeds) and are printed in the solutions; every number, including every simulation output quoted, is reproduced and asserted
+by \texttt{Listas/check/L16-check.py}.\par}
+
+% =============================================================================
+\bloco{1}{Posteriors and the Metropolis--Hastings invariance}{conjugate analysis, M--H, AR(1) \,\textbullet\, Questions 1--4}
+
+% ---------------------------------------------------------------- Q1
+\questao{Conjugate normal analysis with known variance.}
+\fonte{Koop, Poirier and Tobias, \textit{Bayesian Econometric Methods} (Cambridge University Press, 2007), Ch.~2,
+Exercise 2.3, printed p.~14 [PDF p.~38]; solution given in the book right after the exercise (pp.~14--16).}
+
+\textbf{Exercise 2.3 (Conjugate normal analysis with unknown mean and known variance)} Given
+$\theta=[\theta_1\ \theta_2]'\in\mathcal R\times\mathcal R^+$, consider a random sample $Y_t$ $(t=1,2,\dots,T)$ from a
+$N(\theta_1,\theta_2^{-1})$ population. For reasons that will become clear as we proceed, it is convenient to work in terms
+of $\theta_2$, the reciprocal of the variance (called the \emph{precision}). (In later exercises, however, particularly those in
+the computational chapters, we will work directly with the error variance. Both approaches are commonly employed in the
+literature).
+
+Assume $\theta_2$ is known. Suppose prior beliefs for $\theta_1$ are represented by the normal distribution
+\[\theta_1\sim N(\underline\mu,\underline h^{-1}),\tag{2.12}\]
+where $\underline\mu$ and $\underline h>0$ are given. Find the posterior density of $\theta_1$ and marginal likelihood $p(y)$.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\bar y$: sample mean; $\nu=T-1$, $s^2=\nu^{-1}\sum(y_t-\bar y)^2$; $h=T\theta_2$: precision of $\bar y$;
+$\bar h=\underline h+h$; $\bar\mu=\bar h^{-1}(\underline h\underline\mu+h\bar y)$.
+\end{notacao}
+\passo{two identities}{$\sum_t(y_t-\theta_1)^2=\nu s^2+T(\bar y-\theta_1)^2$ (cross term $\sum(y_t-\bar y)=0$), and
+completing the square in $\theta_1$,
+\begin{equation}
+\underline h(\theta_1-\underline\mu)^2+h(\bar y-\theta_1)^2=\bar h(\theta_1-\bar\mu)^2+(\underline h^{-1}+h^{-1})^{-1}(\bar y-\underline\mu)^2 .\label{q1:id}
+\end{equation}}
+\passo{posterior}{Likelihood $\times$ prior, keeping only factors with $\theta_1$:
+\begin{equation}
+p(\theta_1\mid y)\propto\exp\Big\{-\tfrac12\big[h(\bar y-\theta_1)^2+\underline h(\theta_1-\underline\mu)^2\big]\Big\}\propto\exp\Big\{-\tfrac{\bar h}2(\theta_1-\bar\mu)^2\Big\},
+\end{equation}
+so $\theta_1\mid y\sim N(\bar\mu,\bar h^{-1})$: precisions add and the mean is the precision-weighted average.}
+\passo{marginal likelihood}{$p(y)=\int\prod_t\phi(y_t;\theta_1,\theta_2^{-1})\,\phi(\theta_1;\underline\mu,\underline h^{-1})d\theta_1$.
+With the first identity and \eqref{q1:id}, the integrand is
+$(2\pi)^{-T/2}\theta_2^{T/2}e^{-\theta_2\nu s^2/2}\sqrt{\underline h/2\pi}\,e^{-\frac12(\underline h^{-1}+h^{-1})^{-1}(\bar y-\underline\mu)^2}e^{-\frac{\bar h}2(\theta_1-\bar\mu)^2}$,
+and the last factor integrates to $\sqrt{2\pi/\bar h}$:
+\begin{equation}
+p(y)=(2\pi)^{-T/2}\theta_2^{T/2}\Big(\frac{\underline h}{\bar h}\Big)^{1/2}\exp\Big\{-\frac12\Big[\theta_2\nu s^2+(\underline h^{-1}+h^{-1})^{-1}(\bar y-\underline\mu)^2\Big]\Big\}.
+\end{equation}}
+\resposta{$\theta_1\mid y\sim N(\bar\mu,\bar h^{-1})$ with $\bar h=\underline h+T\theta_2$; $p(y)$ as above (equivalently
+$\bar y\sim N(\underline\mu,\underline h^{-1}+h^{-1})$ times the $\nu s^2$ factor). Both agree with the book; the check
+script confirms them by quadrature on a simulated sample.}
+\refbib{KPT \S2; Greenberg ch.~4; \texttt{rules/16\_bayesian-capstone.md}, ``Bayes''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{Why Metropolis--Hastings leaves the target invariant.}
+\fonte{Koop, Poirier and Tobias, \textit{Bayesian Econometric Methods} (Cambridge University Press, 2007), Ch.~11,
+Exercise 11.17, printed pp.~152--153 [PDF pp.~176--177]; solution given in the book (pp.~153--154).}
+
+\textbf{Exercise 11.17 (Metropolis--Hastings algorithm, 1: Gelman, Carlin, Stern, and Louis [1995])} Analogous to the
+results for the Gibbs sampler derived in Exercise 11.6, this exercise provides some suggestive evidence regarding why the
+Metropolis--Hastings (M--H) algorithm works. Specifically, we show that, for the case of a discrete valued random variable,
+the target distribution is an invariant distribution.
+
+Suppose that $\theta$ is a discrete-valued random variable with probability mass function $p(\theta)$, and let $\theta^{t-1}$
+be the current value of the M--H chain, where it is assumed that $\theta^{t-1}\sim p$. Show that $\theta^t\sim p$, when
+$\theta^t$ is obtained according to the M--H algorithm.
+\begin{refmaterial}
+Summary (not a quotation): KPT Exercise 11.6 shows the analogous invariance for the Gibbs sampler (two-block, discrete case): if the current draw
+has the target joint distribution, so does the next. The M--H algorithm (KPT \S11.3; \texttt{rules/16}): from $\theta$, draw
+$\theta'\sim q(\cdot\mid\theta)$ and accept with probability $\min\{1,\frac{p(\theta')q(\theta\mid\theta')}{p(\theta)q(\theta'\mid\theta)}\}$,
+otherwise stay at $\theta$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $K(a\mid b)=\Prob(\theta^t=a\mid\theta^{t-1}=b)$; $\alpha(a\mid b)=\min\{1,r(a\mid b)\}$ with
+$r(a\mid b)=\frac{p(a)q(b\mid a)}{p(b)q(a\mid b)}$.
+\end{notacao}
+\passo{detailed balance}{For $a\ne b$, $K(a\mid b)=q(a\mid b)\alpha(a\mid b)$. Then
+\begin{equation}
+p(b)K(a\mid b)=\min\{p(b)q(a\mid b),\,p(a)q(b\mid a)\}=p(a)K(b\mid a),
+\end{equation}
+because the minimum is symmetric in $(a,b)$. (This is the book's argument: label the points so that $r(a\mid b)\ge1$; then
+$a$ is always accepted from $b$, and $\Prob(\theta^{t-1}=a,\theta^t=b)=q(b\mid a)r(b\mid a)p(a)=q(a\mid b)p(b)=\Prob(\theta^{t-1}=b,\theta^t=a)$.)}
+\passo{invariance}{Sum detailed balance over $b$ (including $b=a$, where it is trivial):
+\begin{equation}
+\Prob(\theta^t=a)=\sum_bp(b)K(a\mid b)=\sum_bp(a)K(b\mid a)=p(a)\sum_bK(b\mid a)=p(a).
+\end{equation}}
+\resposta{$\theta^t\sim p$: the M--H kernel is reversible with respect to $p$, hence $p$ is invariant. The normalising
+constant of $p$ cancels in $r$, which is why M--H needs the posterior only up to $p(y)$. Invariance plus irreducibility and
+aperiodicity gives convergence of ergodic averages.}
+\refbib{KPT \S11.3; Greenberg \S7.2; \texttt{rules/16\_bayesian-capstone.md}, ``Metropolis--Hastings''; deck, ``Metropolis--Hastings''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{The AR(1) model with a flat prior: posterior and predictive.}
+\fonte{Koop, Poirier and Tobias, \textit{Bayesian Econometric Methods} (Cambridge University Press, 2007), Ch.~18,
+Exercise 18.1, printed p.~320 [PDF p.~344]; solution given in the book (pp.~320--321).}
+
+\textbf{Exercise 18.1 (The AR(1) model with a flat prior)} Let $y_t$ for $t=1,\dots,T$ represent $T$ observations on a time
+series variable and set $y_0=0$. Assume $\epsilon_t\overset{\text{iid}}{\sim}N(0,1)$. (The assumption that the variance of
+$\epsilon_t$ is known and equal to unity is merely made for convenience.)
+
+Consider the AR(1) model
+\[y_t=\theta y_{t-1}+\epsilon_t,\tag{18.1}\]
+where $\theta$ is an unknown parameter.
+\begin{enumerate}[label=(\alph*)]
+\item Given a flat prior, find the posterior distribution of $\theta$.
+\item Find the predictive distribution of $y_{T+1}$ using the prior in part (a).
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $S_{11}=\sum_{t=1}^Ty_{t-1}^2$, $S_{01}=\sum_{t=1}^Ty_ty_{t-1}$, $\hat\theta=S_{01}/S_{11}$ (OLS).
+\end{notacao}
+\passo{(a) posterior}{Conditionally on $y_0$, $y_t\mid y_{1:t-1},\theta\sim N(\theta y_{t-1},1)$, so
+$L(\theta)=(2\pi)^{-T/2}\exp\{-\frac12\sum(y_t-\theta y_{t-1})^2\}$. Expanding the square around $\hat\theta$,
+$\sum(y_t-\theta y_{t-1})^2=\sum(y_t-\hat\theta y_{t-1})^2+S_{11}(\theta-\hat\theta)^2$. With a flat prior,
+\begin{equation}
+p(\theta\mid y)\propto\exp\Big\{-\frac{S_{11}}2(\theta-\hat\theta)^2\Big\},\qquad\theta\mid y\sim N\big(\hat\theta,S_{11}^{-1}\big),
+\end{equation}
+whether or not $|\theta|<1$: the conditional likelihood does not care about stationarity.}
+\passo{(b) predictive}{$y_{T+1}=\theta y_T+\epsilon_{T+1}$ with $\theta\mid y$ normal and $\epsilon_{T+1}$ independent
+$N(0,1)$; a linear combination of independent normals given $y$:
+\begin{equation}
+y_{T+1}\mid y\sim N\Big(\hat\theta y_T,\ 1+\frac{y_T^2}{S_{11}}\Big).
+\end{equation}}
+\resposta{$\theta\mid y\sim N(\hat\theta,1/\sum y_{t-1}^2)$; $y_{T+1}\mid y\sim N(\hat\theta y_T,1+y_T^2/\sum y_{t-1}^2)$: the
+predictive variance adds parameter uncertainty to the shock variance. A simulation in the check script reproduces both
+moments. This is the Vasicek AR(1) of Question 4 with $\sigma$ known.}
+\refbib{KPT \S18; Greenberg \S10.1; \texttt{rules/16\_bayesian-capstone.md}, ``Gibbs'' (Vasicek AR(1) form).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Gibbs sampling the exact-discretisation Vasicek model.}
+\origem{original exercise on Gibbs sampling for the Vasicek AR(1), built on \texttt{rules/16\_bayesian-capstone.md}, ``Gibbs''
+(full conditionals and the map back to $(\kappa,\theta,\sigma)$), the deck frame ``Gibbs sampling for a Vasicek AR(1)'', and the
+data of List L13, Question 9.}
+
+Monthly short rates ($\Delta=1/12$) give $n=120$ transitions with $\bar x=0.0400$, $\bar y=0.0399$, $S_{xx}=0.0100$,
+$S_{xy}=0.0095$, $S_{yy}=0.009975$ (as in L13 Q9). Model: $r_t=a+br_{t-1}+e_t$, $e_t\sim N(0,s^2)$; prior
+$p(a,b,s^2)\propto s^{-2}\,\mathbf 1\{0<b<1\}$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that $\mathrm{RSS}(a,b)=S_{yy}-2bS_{xy}+b^2S_{xx}+n(\bar y-a-b\bar x)^2$ and derive the conditionals
+$s^2\mid a,b,y$; $b\mid s^2,y$ (with $a$ integrated out); $a\mid b,s^2,y$.
+\item Give the map to $(\kappa,\theta,\sigma)$. Is a Jacobian needed?
+\item At $(a,b)=(\hat a,\hat b)$, compute $\E[s^2\mid a,b,y]$; at $s^2=\hat s^2=7.9167\times10^{-6}$, compute the sd of
+$b\mid s^2,y$ before truncation and the mass it puts on $b\ge1$.
+\item Run the sampler (20{,}000 draws after 1{,}000 burn-in) and report posterior means and 90\% intervals for $\kappa,\theta,\sigma$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $x_t=r_{t-1}$, $y_t=r_t$; $\hat b=S_{xy}/S_{xx}=0.95$, $\hat a=\bar y-\hat b\bar x=0.0019$; IG$(\alpha,\beta)$: density $\propto(s^2)^{-\alpha-1}e^{-\beta/s^2}$.
+\end{notacao}
+\passo{(a) RSS}{$y_t-a-bx_t=(y_t-\bar y)-b(x_t-\bar x)+(\bar y-a-b\bar x)$; the cross terms with the constant vanish because
+deviations sum to zero, giving the stated $\mathrm{RSS}$.}
+\passo{(a) conditionals}{The posterior is $p\propto(s^2)^{-n/2-1}\exp\{-\mathrm{RSS}(a,b)/(2s^2)\}\mathbf 1\{0<b<1\}$.
+\begin{itemize}[leftmargin=1.2em]
+\item As a function of $s^2$: $s^2\mid a,b,y\sim\mathrm{IG}\big(\frac n2,\frac{\mathrm{RSS}(a,b)}2\big)$.
+\item Integrating $a$ out, $\int e^{-n(\bar y-a-b\bar x)^2/(2s^2)}da=\sqrt{2\pi s^2/n}$ is free of $b$, so
+\[p(b\mid s^2,y)\propto e^{-(S_{yy}-2bS_{xy}+b^2S_{xx})/(2s^2)}\propto e^{-S_{xx}(b-\hat b)^2/(2s^2)}\quad\text{on }(0,1),\]
+i.e.\ $N(\hat b,s^2/S_{xx})$ truncated to $(0,1)$.
+\item $a\mid b,s^2,y\sim N(\bar y-b\bar x,\ s^2/n)$.
+\end{itemize}
+Drawing $b\mid s^2$ then $a\mid b,s^2$ is an exact draw of $(a,b)\mid s^2$: a two-block Gibbs sampler.}
+\passo{(b) map}{$\kappa=-\ln b/\Delta$, $\theta=a/(1-b)$, $\sigma^2=\frac{2\kappa s^2}{1-b^2}$, applied draw by draw. No Jacobian:
+we transform draws, we do not change the density being sampled (a Jacobian is needed only if one samples on the new scale
+with a prior stated on the old one, as in random-walk M--H on $\ln\kappa$).}
+\passo{(c) numbers}{$\mathrm{RSS}(\hat a,\hat b)=0.00095$, so $\E[s^2\mid\cdot]=\frac{0.000475}{60-1}=8.0508\times10^{-6}$.
+$\mathrm{sd}(b\mid\hat s^2)=\sqrt{\hat s^2/S_{xx}}=0.028137$, and $\Prob(b\ge1)=1-\Phi\big(\frac{0.05}{0.028137}\big)=1-\Phi(1.7770)=0.0378$:
+the stationarity truncation is active.}
+\passo{(d) sampler}{Program (\texttt{Listas/check/L16/vasicek\_gibbs.py}):}
+\begin{lstlisting}[language=Python]
+"""Blocked Gibbs sampler for the exact-discretisation Vasicek AR(1) r_t = a + b r_{t-1} + e_t, e_t ~ N(0, s2),
+flat prior on (a, b) restricted to 0 < b < 1 and p(s2) propto 1/s2. Uses only the sufficient statistics."""
+import numpy as np
+from scipy.stats import truncnorm
+
+n, dt = 120, 1 / 12
+xbar, ybar, Sxx, Sxy, Syy = 0.0400, 0.0399, 0.0100, 0.0095, 0.009975
+bhat = Sxy / Sxx
+
+
+def rss(a, b):
+    return Syy - 2 * b * Sxy + b * b * Sxx + n * (ybar - a - b * xbar) ** 2
+
+
+def run(G=20_000, burn=1_000, seed=4):
+    rng = np.random.default_rng(seed)
+    a, b = ybar - bhat * xbar, bhat; out = np.empty((G, 3))
+    for g in range(burn + G):
+        s2 = (rss(a, b) / 2) / rng.gamma(n / 2)                       # s2 | a, b ~ IG(n/2, RSS/2)
+        sd = np.sqrt(s2 / Sxx)                                        # b | s2 ~ N(bhat, s2/Sxx) on (0, 1)
+        b = truncnorm.rvs((0 - bhat) / sd, (1 - bhat) / sd, loc=bhat, scale=sd, random_state=rng)
+        a = ybar - b * xbar + np.sqrt(s2 / n) * rng.standard_normal()  # a | b, s2 ~ N(ybar - b xbar, s2/n)
+        if g >= burn:
+            kap = -np.log(b) / dt
+            out[g - burn] = kap, a / (1 - b), np.sqrt(2 * kap * s2 / (1 - b * b))
+    return out
+
+
+if __name__ == "__main__":
+    o = run()
+    for j, nm in enumerate(("kappa", "theta", "sigma")):
+        q = np.quantile(o[:, j], [0.05, 0.5, 0.95])
+        print(f"{nm:6s} mean {o[:, j].mean():.5f}  median {q[1]:.5f}  90% interval [{q[0]:.5f}, {q[2]:.5f}]")
+\end{lstlisting}
+\noindent Output (seed 4): $\kappa$: mean $0.6517$, 90\% interval $[0.1370,\,1.2302]$; $\theta$: mean $0.03917$, $[0.02138,\,0.04885]$;
+$\sigma$: mean $0.01015$, $[0.00911,\,0.01133]$.
+\resposta{Posterior mean of $\kappa$ $0.65$ with a 90\% interval from $0.14$ to $1.23$ (MLE $0.6155$, asymptotic 95\% interval
+$[-0.08,1.31]$): the prior's $0<b<1$ removes the non-stationary region the Wald interval crossed, but $\kappa$ remains weakly
+identified; $\sigma$ is tight. This width is identification, not Monte Carlo error.}
+\refbib{\texttt{rules/16\_bayesian-capstone.md}, ``Gibbs'' and ``Common pitfalls''; deck, ``Gibbs sampling for a Vasicek AR(1)''; Greenberg ch.~7.}
+\end{sol}
+
+% =============================================================================
+\bloco{2}{Samplers in practice}{Gibbs mixing, M--H tuning, a tailored kernel \,\textbullet\, Questions 5--7}
+
+% ---------------------------------------------------------------- Q5
+\questao{Gibbs sampling from a correlated bivariate normal.}
+\fonte{Koop, Poirier and Tobias, \textit{Bayesian Econometric Methods} (Cambridge University Press, 2007), Ch.~11,
+Exercise 11.7, printed p.~130 [PDF p.~154]; solution given in the book (pp.~131--133, Table 11.6).}
+
+\textbf{Exercise 11.7 (Gibbs sampling from the bivariate normal)} The purpose of this question is to learn about the
+properties of the Gibbs sampler in a very simple case.
+
+Assume that you have a model that yields a bivariate normal posterior,
+\[\begin{pmatrix}\theta_1\\\theta_2\end{pmatrix}\sim N\left(\begin{bmatrix}0\\0\end{bmatrix},\begin{bmatrix}1&\rho\\\rho&1\end{bmatrix}\right),\]
+where $|\rho|<1$ is the (known) posterior correlation between $\theta_1$ and $\theta_2$.
+\begin{enumerate}[label=(\alph*)]
+\item Write a program that uses Monte Carlo integration to calculate the posterior means and standard deviations of
+$\theta_1$ and $\theta_2$.
+\item Write a program that uses Gibbs sampling to calculate the posterior means and standard deviations of $\theta_1$ and $\theta_2$.
+\item Set $\rho=0$ and compare the programs from parts (a) and (b) for a given number of replications (e.g., $R=100$) and
+compare the accuracy of the two algorithms.
+\item Repeat part (c) of this question for $\rho=.5,.9,.99$, and $.999$. Discuss how the degree of correlation between $\theta_1$
+and $\theta_2$ affects the performance of the Gibbs sampler. Make graphs of the Monte Carlo and Gibbs sampler replications of
+$\theta_1$ (i.e., make a graph with $x$ axis being replication number and $y$ axis being $\theta_1$). What can the graphs you
+have made tell you about the properties of Monte Carlo and Gibbs sampling algorithms?
+\item Repeat parts (c) and (d) using more replications (e.g., $R=10{,}000$) and discuss how Gibbs sampling accuracy
+improves with the number of replications.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $s=\sqrt{1-\rho^2}$; $R$: kept draws (100 burn-in draws discarded); IF: inefficiency factor $=1+2\sum_{k\ge1}\mathrm{corr}_k$; NSE: numerical standard error of a posterior mean.
+\end{notacao}
+\passo{(a)--(b) conditionals and program}{By the normal conditioning formula, $\theta_1\mid\theta_2\sim N(\rho\theta_2,1-\rho^2)$
+and $\theta_2\mid\theta_1\sim N(\rho\theta_1,1-\rho^2)$. Program (\texttt{Listas/check/L16/gibbs\_bvn.py}):}
+\begin{lstlisting}[language=Python]
+"""KPT Exercise 11.7: Monte Carlo integration vs Gibbs sampling for a standard bivariate normal with correlation rho."""
+import numpy as np
+
+
+def run(rho, R, seed=0, burn=100):
+    rng = np.random.default_rng(seed)
+    # (a) Monte Carlo integration: direct draws from the joint posterior
+    z1, z2 = rng.standard_normal(R), rng.standard_normal(R)
+    mc1, mc2 = z1, rho * z1 + np.sqrt(1 - rho**2) * z2
+    # (b) Gibbs: theta1 | theta2 ~ N(rho*theta2, 1-rho^2) and theta2 | theta1 ~ N(rho*theta1, 1-rho^2)
+    s = np.sqrt(1 - rho**2); t2 = 0.0; g = np.empty((R, 2))
+    for r in range(burn + R):
+        t1 = rho * t2 + s * rng.standard_normal()
+        t2 = rho * t1 + s * rng.standard_normal()
+        if r >= burn:
+            g[r - burn] = t1, t2
+    return (mc1.mean(), mc1.std(), mc2.mean(), mc2.std()), (g[:, 0].mean(), g[:, 0].std(), g[:, 1].mean(), g[:, 1].std())
+
+
+if __name__ == "__main__":
+    for R in (100, 10_000):
+        for rho in (0.0, 0.5, 0.9, 0.99, 0.999):
+            mc, gb = run(rho, R, seed=116)
+            print(f"R={R:6d} rho={rho:5.3f}  MC mean/sd theta1 {mc[0]: .3f} {mc[1]:.3f}   Gibbs mean/sd theta1 {gb[0]: .3f} {gb[1]:.3f}")
+\end{lstlisting}
+\passo{theory of the Gibbs chain}{$\theta_1^{(r+1)}=\rho\theta_2^{(r)}+s\varepsilon=\rho^2\theta_1^{(r)}+\rho s\varepsilon'+s\varepsilon$:
+the $\theta_1$ chain is an AR(1) with coefficient $\rho^2$ and stationary law $N(0,1)$. Its autocorrelations are $\rho^{2k}$, so
+\begin{equation}
+\mathrm{IF}=\frac{1+\rho^2}{1-\rho^2},\qquad\mathrm{NSE}(\bar\theta_1)=\sqrt{\frac{\mathrm{IF}}{R}}.
+\end{equation}
+For $\rho=0,.5,.9,.99,.999$: IF $=1,\ 1.67,\ 9.53,\ 99.5,\ 999.5$; with $R=100$ the NSE is $0.10,\ 0.13,\ 0.31,\ 1.00,\ 3.16$
+(divide by 10 for $R=10{,}000$). Monte Carlo integration has IF $=1$ for every $\rho$.}
+\passo{(c)--(e) output}{Gibbs estimates of the mean and sd of $\theta_1$ (seed 116; true values 0 and 1); Monte Carlo
+integration gives $(-0.125,\,0.913)$ for $R=100$ and $(-0.026,\,0.999)$ for $R=10{,}000$ at every $\rho$ (its $\theta_1$ draws do not
+depend on $\rho$):
+\begin{center}\small
+\begin{tabular}{lccccc}\toprule
+$\rho$&0&0.5&0.9&0.99&0.999\\\midrule
+$R=100$: mean, sd&0.029, 0.884&0.060, 0.906&0.120, 1.011&0.276, 0.634&0.098, 0.208\\
+$R=10{,}000$: mean, sd&0.001, 1.003&0.004, 1.005&0.012, 1.013&0.042, 0.996&0.136, 1.070\\\bottomrule
+\end{tabular}
+\end{center}
+The trace plot of the Gibbs $\theta_1$ draws for $\rho=0.999$ is a slowly wandering line (AR(1) with coefficient $0.998$):
+100 draws explore only a small part of the posterior, hence the sd $0.21$ instead of $1$. Monte Carlo draws look like white
+noise for every $\rho$.}
+\resposta{Gibbs is as accurate as Monte Carlo when $\rho=0$ and degrades like $(1+\rho^2)/(1-\rho^2)$; with $R=10{,}000$ it is
+fine up to $\rho=0.99$ and still visibly off at $0.999$ (NSE $0.32$). Same qualitative conclusions as the book's Table 11.6
+(its numbers come from other random draws). Remedy: block or reparametrise highly correlated parameters.}
+\refbib{KPT \S11.3; Greenberg \S7.3; \texttt{rules/16\_bayesian-capstone.md}, ``Diagnostics''; deck, ``Convergence diagnostics''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{Independence-chain versus random-walk Metropolis--Hastings for a Laplace posterior.}
+\fonte{Koop, Poirier and Tobias, \textit{Bayesian Econometric Methods} (Cambridge University Press, 2007), Ch.~11,
+Exercise 11.18, printed p.~154 [PDF p.~178]; solution given in the book (pp.~154--157, Table 11.8).}
+
+\textbf{Exercise 11.18 (Metropolis--Hastings algorithm, 2)} The purpose of this question is to investigate the properties
+of two types of M--H algorithms.
+
+Assume you wish to carry out Bayesian inference on a parameter $\theta$ with posterior given by
+\[p(\theta\mid y)\propto\exp\Big(-\frac12|\theta|\Big),\]
+for $-\infty<\theta<\infty$. This is a special case of the Laplace distribution. For the purposes of this question you do not
+have to know the integrating constant. Readers who want to know what it is (or want to know more about the Laplace
+distribution) are referred to Poirier (1995, p.~110). This Laplace distribution has mean 0 and variance 8.
+
+Suppose you cannot find a way of directly drawing from $p(\theta\mid y)$ and hence wish to use an M--H algorithm.
+\begin{enumerate}[label=(\alph*)]
+\item Derive an independence chain M--H algorithm using an $N(0,d^2)$ candidate-generating density and write a program
+that implements this algorithm.
+\item Derive a random walk chain M--H algorithm using a normal increment and write a program that implements this algorithm.
+\item Compare the performances of the algorithms developed in parts (a) and (b).
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\theta^\ast$: candidate; $\theta^{(r-1)}$: current draw; $d$: candidate sd (independence); $c$: increment sd (random walk).
+\end{notacao}
+\passo{(a) independence chain}{$q(\theta^\ast)=\phi(\theta^\ast;0,d^2)$ does not depend on the current state, so
+\begin{equation}
+\alpha=\min\Big\{\frac{p(\theta^\ast\mid y)q(\theta^{(r-1)})}{p(\theta^{(r-1)}\mid y)q(\theta^\ast)},1\Big\}
+=\min\Big\{\exp\Big[\tfrac12\big(|\theta^{(r-1)}|-|\theta^\ast|\big)+\frac{(\theta^\ast)^2-(\theta^{(r-1)})^2}{2d^2}\Big],1\Big\}.
+\end{equation}}
+\passo{(b) random walk}{$\theta^\ast=\theta^{(r-1)}+cz$, $z\sim N(0,1)$; $q$ is symmetric and cancels:
+$\alpha=\min\{\exp[\frac12(|\theta^{(r-1)}|-|\theta^\ast|)],1\}$. Program (\texttt{Listas/check/L16/mh\_laplace.py}):}
+\begin{lstlisting}[language=Python]
+"""KPT Exercise 11.18: independence-chain and random-walk M-H for p(theta|y) propto exp(-|theta|/2)."""
+import numpy as np
+
+logp = lambda th: -0.5 * abs(th)
+
+
+def independence(d, R=10_000, burn=100, seed=0):
+    rng = np.random.default_rng(seed); th = 0.0; out = np.empty(R); acc = 0
+    lq = lambda x: -0.5 * x * x / d**2                    # N(0, d^2) candidate density (kernel)
+    for r in range(burn + R):
+        c = d * rng.standard_normal()
+        if np.log(rng.random()) < logp(c) - logp(th) + lq(th) - lq(c):
+            th = c; acc += r >= burn
+        if r >= burn:
+            out[r - burn] = th
+    return out.mean(), out.var(), acc / R
+
+
+def random_walk(c, R=10_000, burn=100, seed=0):
+    rng = np.random.default_rng(seed); th = 0.0; out = np.empty(R); acc = 0
+    for r in range(burn + R):
+        cand = th + c * rng.standard_normal()
+        if np.log(rng.random()) < logp(cand) - logp(th):    # symmetric increment: q cancels
+            th = cand; acc += r >= burn
+        if r >= burn:
+            out[r - burn] = th
+    return out.mean(), out.var(), acc / R
+
+
+if __name__ == "__main__":
+    for d in (1.0, 2.0, 3.0, 6.0, 20.0, 100.0):
+        print("independence d=%6.1f  mean %6.3f  var %6.3f  acc %5.3f" % ((d,) + independence(d, seed=118)))
+    for c in (1.0, 2.0, 4.0, 6.0, 10.0):
+        print("random walk  c=%6.1f  mean %6.3f  var %6.3f  acc %5.3f" % ((c,) + random_walk(c, seed=118)))
+\end{lstlisting}
+\passo{(c) output}{10{,}000 draws after 100 burn-in (seed 118); target mean 0, variance 8:
+\begin{center}\small
+\begin{tabular}{lccc|lccc}\toprule
+indep.\ $d$&mean&var&acc.&RW $c$&mean&var&acc.\\\midrule
+1&0.386&3.754&0.635&1&0.582&10.849&0.824\\
+3&0.075&7.333&0.791&4&0.049&8.090&0.515\\
+6&0.041&7.278&0.482&10&0.107&7.554&0.281\\
+20&$-0.041$&7.621&0.159&&&&\\
+100&0.078&5.618&0.032&&&&\\\bottomrule
+\end{tabular}
+\end{center}}
+\resposta{Independence chain: $d=1$ is too narrow (tails never visited: variance $3.75$ instead of 8; a high acceptance rate is
+not a success), $d=100$ wastes draws (3\% accepted); $d$ in $3$--$6$, a candidate slightly wider than the target (target sd
+$2.83$), works best. Random walk: small $c$ accepts often but moves little (variance $10.8$ from slow mixing), $c\approx4$ with
+about 50\% acceptance works well, as the book's rule of thumb says. Same conclusions as the book's Table 11.8.}
+\refbib{KPT \S11.3; Greenberg Exercise 7.5 (same target); \texttt{rules/16\_bayesian-capstone.md}, ``Metropolis--Hastings''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{A tailored independence kernel for a non-standard posterior.}
+\fonte{Greenberg, \textit{Introduction to Bayesian Econometrics} (Cambridge University Press, 2007), Ch.~7, Exercise 7.7,
+printed pp.~106--107 [PDF pp.~121--122]; no answer given.}
+
+\textbf{7.7} Consider the model
+\[y_i=\beta x_i+u_i,\quad u_i\sim N(0,1),\quad i=1,\dots,n,\]
+with the gamma prior distribution $\beta\sim G(2,1)$, $\beta>0$. Verify the posterior distribution
+\[\pi(\beta\mid y)\propto\beta\exp[-\beta]\exp\Big[-\frac12\sum_{i=1}^n(y_i-\beta x_i)^2\Big]\,1(\beta>0).\]
+Note that this distribution does not have a standard form. Construct an MH algorithm to sample from this distribution with an
+independence kernel, where the kernel is a Student-$t$ distribution truncated to the region $(0,\infty)$, with five degrees of
+freedom, mean equal to the value of $\beta$ that maximizes the posterior distribution ($\hat\beta$), and scale factor equal to
+the negative inverse of the second derivative of the log posterior distribution evaluated at $\hat\beta$. Verify that
+\[\hat\beta=\frac{\big(\sum x_iy_i-1\big)+\sqrt{\big(\sum x_iy_i-1\big)^2+4\sum x_i^2}}{2\sum x_i^2}\]
+and that the scale factor is $(1/\hat\beta^2+\sum x_i^2)^{-1}$. Generate a data set by choosing $n=50$, $x_i$ from $N(0,1)$, and a
+value of $\beta$ from its prior distribution. Write a program to implement your algorithm and see how well $\beta$ is
+determined. You may try larger values of $n$ to explore the effect of sample size, and, depending on the acceptance rate, you
+may wish to change the scale factor.
+\begin{refmaterial}
+Greenberg's gamma convention: $G(\alpha,\beta)$ has density $\frac{\beta^\alpha}{\Gamma(\alpha)}x^{\alpha-1}e^{-\beta x}$, $x>0$,
+so $G(2,1)\propto\beta e^{-\beta}$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\ell(\beta)=\ln\beta-\beta-\frac12\sum(y_i-\beta x_i)^2$: log posterior up to a constant; $S_{xy}=\sum x_iy_i$, $S_{xx}=\sum x_i^2$; $V$: scale factor.
+\end{notacao}
+\passo{posterior}{Prior $\propto\beta e^{-\beta}\mathbf 1(\beta>0)$ times the likelihood
+$(2\pi)^{-n/2}\exp[-\frac12\sum(y_i-\beta x_i)^2]$ gives the stated kernel.}
+\passo{mode}{$\ell'(\beta)=\frac1\beta-1+S_{xy}-\beta S_{xx}=0$; multiplying by $\beta>0$:
+$S_{xx}\beta^2-(S_{xy}-1)\beta-1=0$. The product of the roots is $-1/S_{xx}<0$, so exactly one is positive, the stated $\hat\beta$.
+Since $\ell''(\beta)=-\frac1{\beta^2}-S_{xx}<0$, $\ell$ is concave on $(0,\infty)$ and $\hat\beta$ is the global maximum.}
+\passo{scale}{$V=-1/\ell''(\hat\beta)=(1/\hat\beta^2+S_{xx})^{-1}$; the kernel is $t_5(\hat\beta,V)$ truncated to $(0,\infty)$.}
+\passo{M--H}{For a candidate $\beta'$ from the kernel $k$, accept with
+$\min\{1,\frac{\pi(\beta'\mid y)k(\beta)}{\pi(\beta\mid y)k(\beta')}\}$; the truncation constant of $k$ cancels. Program
+(\texttt{Listas/check/L16/greenberg77.py}):}
+\begin{lstlisting}[language=Python]
+"""Greenberg Exercise 7.7: y_i = beta x_i + u_i, u_i ~ N(0,1), beta ~ G(2,1); M-H with a tailored truncated Student-t(5) independence kernel."""
+import numpy as np
+from scipy.stats import t as student_t
+
+
+def mode_and_scale(x, y):
+    sxy, sxx = x @ y, x @ x
+    bhat = ((sxy - 1) + np.sqrt((sxy - 1) ** 2 + 4 * sxx)) / (2 * sxx)
+    return bhat, 1.0 / (1.0 / bhat**2 + sxx)            # scale factor = -1 / (d^2 log post / d beta^2) at bhat
+
+
+def log_post(b, x, y):
+    return np.log(b) - b - 0.5 * np.sum((y - b * x) ** 2) if b > 0 else -np.inf
+
+
+def run(n=50, G=10_000, burn=1_000, seed=77):
+    rng = np.random.default_rng(seed)
+    beta_true = rng.gamma(2.0, 1.0)                      # G(2,1): shape 2, rate 1
+    x = rng.standard_normal(n); y = beta_true * x + rng.standard_normal(n)
+    bhat, V = mode_and_scale(x, y); sc = np.sqrt(V)
+    kern = student_t(df=5, loc=bhat, scale=sc)
+    lk = lambda b: kern.logpdf(b)                        # truncation constant cancels in the M-H ratio
+    def draw():
+        while True:
+            b = kern.rvs(random_state=rng)
+            if b > 0:
+                return b
+    b = bhat; out = np.empty(G); acc = 0
+    for g in range(burn + G):
+        c = draw()
+        if np.log(rng.random()) < log_post(c, x, y) - log_post(b, x, y) + lk(b) - lk(c):
+            b = c; acc += g >= burn
+        if g >= burn:
+            out[g - burn] = b
+    return beta_true, bhat, sc, out.mean(), out.std(), acc / G, x, y
+
+
+if __name__ == "__main__":
+    bt, bh, sc, m, s, a, x, y = run()
+    print(f"beta drawn from prior {bt:.4f}; mode {bh:.4f}; kernel scale {sc:.4f}; posterior mean {m:.4f} sd {s:.4f}; acceptance {a:.3f}")
+\end{lstlisting}
+\passo{output (seed 77)}{$\beta$ drawn from the prior: $2.2822$; $S_{xy}=129.4846$, $S_{xx}=55.2972$;
+$\hat\beta=\frac{128.4846+\sqrt{128.4846^2+221.1888}}{110.5944}=2.3313$; $V=0.018024$ ($\sqrt V=0.1343$). Posterior mean $2.3313$,
+posterior sd $0.1347$, acceptance rate $0.926$.}
+\resposta{The posterior is concentrated around the true value ($2.28$ lies within half a posterior sd of the mean $2.33$), and
+because it is almost normal the tailored $t_5$ kernel is accepted 93\% of the time. With larger $n$ the posterior sd shrinks
+like $1/\sqrt{S_{xx}}$ and the prior matters less; no change of scale is needed at this acceptance rate.}
+\refbib{Greenberg \S7.2 (tailored proposals); \texttt{rules/16\_bayesian-capstone.md}, ``Metropolis--Hastings''.}
+\end{sol}
+
+% =============================================================================
+\bloco{3}{Filtering and the efficiency of MCMC}{particle filter, PMMH, acceptance and ESS \,\textbullet\, Questions 8--10}
+
+% ---------------------------------------------------------------- Q8
+\questao{One step of the bootstrap particle filter for a stochastic-volatility model.}
+\origem{original exercise on bootstrap particle-filter weights, built on \texttt{rules/16\_bayesian-capstone.md}, ``Stochastic
+volatility model and the bootstrap particle filter'' (and its \texttt{sv\_bootstrap\_pf}), and the deck frames ``Bootstrap
+particle filter'' and ``Code: bootstrap particle filter (log-likelihood)''.}
+
+$y_t=e^{h_t/2}\varepsilon_t$, $h_t=\mu+\phi(h_{t-1}-\mu)+\sigma_\eta\eta_t$, with $\mu=-1$, $\phi=0.9$, $\sigma_\eta=0.3$. After
+resampling at $t-1$ the $N=4$ particles are $h_{t-1}=(-1.5,-0.5,-1.0,0.0)$; the propagation shocks are
+$\eta_t=(0.4,-1.2,0.8,1.0)$; the observation is $y_t=1.6$.
+\begin{enumerate}[label=(\alph*)]
+\item Propagate the particles and compute the log-weights $\ln w_t^{(i)}=\ln p(y_t\mid h_t^{(i)})$.
+\item Compute the weights stably (subtract the maximum), the log-likelihood increment $\ln\big(\frac1N\sum_iw_t^{(i)}\big)$, the
+normalised weights, the filtered mean of $h_t$ and the effective sample size $1/\sum_i(W^{(i)})^2$.
+\item Resample systematically with $U=0.3$, i.e.\ points $u_i=(0.3+i)/4$, $i=0,\dots,3$. Which particles survive?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $w^{(i)}$: unnormalised weight; $W^{(i)}=w^{(i)}/\sum_jw^{(j)}$; $m=\max_i\ln w^{(i)}$.
+\end{notacao}
+\passo{(a)}{$h_t=-1+0.9(h_{t-1}+1)+0.3\eta_t=(-1.33,\,-0.91,\,-0.76,\,0.20)$. Since $y\mid h\sim N(0,e^h)$,
+$\ln w=-\frac12\big(\ln2\pi+h+y^2e^{-h}\big)=(-5.093674,\,-3.643871,\,-3.275932,\,-2.066914)$. A particle with low
+volatility is penalised heavily by the large observation $|y_t|=1.6$.}
+\passo{(b)}{$m=-2.066914$; $e^{\ln w-m}=(0.048472,\,0.206603,\,0.298490,\,1)$, sum $1.553565$. Increment
+\[m+\ln(1.553565/4)=-3.012656\] (i.e.\ $\frac14\sum w=0.049161$). $W=(0.031201,\,0.132986,\,0.192132,\,0.643681)$; filtered mean
+$\sum W^{(i)}h^{(i)}=-0.1798$, against the unweighted mean of the propagated particles $-0.70$; $\mathrm{ESS}=2.128$ of 4.}
+\passo{(c)}{Cumulative weights $(0.0312,\,0.1642,\,0.3563,\,1)$; points $(0.075,\,0.325,\,0.575,\,0.825)$ fall in intervals
+$2,3,4,4$. The resampled set is $(h^{(2)},h^{(3)},h^{(4)},h^{(4)})=(-0.91,-0.76,0.20,0.20)$; particle 1 dies and particle 4 is
+duplicated.}
+\resposta{Log-likelihood increment $-3.0127$; filtered $\E[h_t\mid y_{1:t}]\approx-0.180$; ESS $2.13$; survivors 2, 3, 4, 4.
+Working in logs avoids underflow when the $y_t^2e^{-h}$ terms are large.}
+\refbib{\texttt{rules/16\_bayesian-capstone.md}, ``Stochastic volatility model and the bootstrap particle filter''; deck, ``Bootstrap particle filter''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{The particle likelihood is unbiased; its logarithm is not.}
+\origem{original exercise on the unbiasedness of the bootstrap-filter likelihood and PMMH, built on
+\texttt{rules/16\_bayesian-capstone.md}, ``Stochastic volatility model and the bootstrap particle filter'' and ``PMMH'', and the
+deck frame ``Particle-marginal Metropolis--Hastings (PMMH)''.}
+
+Use the model of Question 8, multinomial resampling at every step, and $\hat p(y_{1:T})=\prod_t\frac1N\sum_iw_t^{(i)}$.
+\begin{enumerate}[label=(\alph*)]
+\item For $T=1$ ($h_1^{(i)}$ i.i.d.\ from $p(h_1)$), show $\E\hat p(y_1)=p(y_1)$ and $\mathrm{Var}\,\hat p(y_1)=\mathrm{Var}(w)/N$.
+\item For $T=2$, show $\E\hat p(y_{1:2})=p(y_{1:2})$ by conditioning on the first-step particles.
+\item Show $\E\ln\hat p\le\ln p$ and, by the delta method, $\E\ln\hat p\approx\ln p-\frac{\mathrm{cv}^2}{2N}$,
+$\mathrm{Var}\ln\hat p\approx\frac{\mathrm{cv}^2}{N}$ for $T=1$, where $\mathrm{cv}^2=\mathrm{Var}(w)/p^2$.
+\item With $h_1$ from the stationary law $N(\mu,\sigma_\eta^2/(1-\phi^2))$, $y_1=1.6$, $N=100$: compute $p(y_1)$, $\mathrm{cv}^2$, the
+approximate bias and variance of $\ln\hat p$.
+\item Explain why PMMH, which uses $\hat p(y\mid\theta')$ in the M--H ratio and keeps the estimate attached to the current
+state, samples the exact posterior; how should $N$ be chosen?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $g(h)=p(y\mid h)$; $\mathcal F_1$: first-step particles and weights; $W_1^{(j)}=w_1^{(j)}/\sum_kw_1^{(k)}$.
+\end{notacao}
+\passo{(a)}{$\E w=\int p(y_1\mid h)p(h)dh=p(y_1)$, so $\E\frac1N\sum_iw^{(i)}=p(y_1)$; i.i.d.\ terms give $\mathrm{Var}=\mathrm{Var}(w)/N$.}
+\passo{(b)}{Write $\hat p_1=\frac1N\sum_jw_1^{(j)}$. At step 2 each particle picks ancestor $j$ with probability $W_1^{(j)}$ and moves by
+$p(h_2\mid h_1)$, so $\E[w_2^{(i)}\mid\mathcal F_1]=\sum_jW_1^{(j)}\gamma(h_1^{(j)})$ with $\gamma(h_1)=\int p(y_2\mid h_2)p(h_2\mid h_1)dh_2=p(y_2\mid h_1)$. Then, since $\hat p_1W_1^{(j)}=w_1^{(j)}/N$,
+\begin{equation}
+\E[\hat p_1\hat p_2]=\E\Big[\hat p_1\sum_jW_1^{(j)}\gamma(h_1^{(j)})\Big]=\E\Big[\frac1N\sum_jw_1^{(j)}\gamma(h_1^{(j)})\Big]
+=\int p(y_1\mid h_1)p(y_2\mid h_1)p(h_1)dh_1=p(y_{1:2}).
+\end{equation}
+The same conditioning, step by step, gives $\E\hat p(y_{1:T})=p(y_{1:T})$ for all $T$.}
+\passo{(c)}{$\ln$ is concave, so Jensen gives $\E\ln\hat p\le\ln\E\hat p=\ln p$. Expanding $\ln\hat p$ around $p$:
+$\ln\hat p\approx\ln p+\frac{\hat p-p}p-\frac{(\hat p-p)^2}{2p^2}$; taking expectations and variances with (a) gives the two formulas.}
+\passo{(d) numbers}{Stationary variance $0.09/0.19=0.473684$. By quadrature, $p(y_1)=0.036053$ ($\ln p=-3.322772$) and
+$\E w^2=0.0028758$, so $\mathrm{cv}^2=\frac{0.0028758-0.036053^2}{0.036053^2}=1.2125$. With $N=100$: bias $\approx-0.00606$,
+$\mathrm{Var}\ln\hat p\approx0.01212$. Simulation (40{,}000 replications, script): mean of $\hat p$ $0.03607$; mean of $\ln\hat p$
+$-3.3285$; variance $0.01233$.}
+\passo{(e) PMMH}{Let $U$ be all the random numbers of the filter. The pair $(\theta,U)$ with target
+$\bar\pi(\theta,U)\propto p(\theta)\hat p(y\mid\theta,U)q(U)$ has $\theta$-marginal $p(\theta)\E_U\hat p(y\mid\theta,U)=p(\theta)p(y\mid\theta)$:
+the exact posterior, by unbiasedness. Proposing $(\theta',U')$ from $q(\theta'\mid\theta)q(U')$, the M--H ratio for $\bar\pi$ is
+$\frac{p(\theta')\hat p(y\mid\theta',U')q(\theta\mid\theta')}{p(\theta)\hat p(y\mid\theta,U)q(\theta'\mid\theta)}$: the current
+$\hat p$ is the one attached to the current $U$; re-estimating it would change the target. Choose $N$ so that
+$\mathrm{Var}\ln\hat p\approx1$ at a central $\theta$: if the per-step relative variances add, $\mathrm{Var}\ln\hat p\approx\sum_t\mathrm{cv}_t^2/N$,
+so $T=500$ steps with $\mathrm{cv}^2$ near $1.2$ would need $N$ of order 600.}
+\resposta{$\hat p$ is unbiased at every $T$; $\ln\hat p$ is biased down by about $\mathrm{Var}(\ln\hat p)/2$ ($-0.006$ here); PMMH
+needs only the unbiasedness of $\hat p$.}
+\refbib{\texttt{rules/16\_bayesian-capstone.md}, ``PMMH'' and self-check question 3; deck, ``Particle-marginal Metropolis--Hastings (PMMH)''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{Random-walk Metropolis on a normal target: acceptance rate and effective sample size.}
+\origem{original exercise on random-walk M--H tuning and effective sample size, built on \texttt{rules/16\_bayesian-capstone.md},
+``Metropolis--Hastings'' and ``Diagnostics'', and the deck frames ``Metropolis--Hastings'' and ``Convergence diagnostics''.}
+
+The target is $\pi=N(0,1)$ and the proposal is $x'=x+sZ$, $Z\sim N(0,1)$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that, in stationarity, the expected acceptance probability is
+\[A(s)=\E\big[\min\{1,\pi(x')/\pi(x)\}\big]=2\,\Prob\big(\pi(X)>\pi(X')\big),\qquad X'\sim\pi,\ X=X'+sZ,\]
+and deduce $A(s)=\frac2\pi\arctan\frac2s$.
+\item Evaluate $A$ for $s=0.5,\ 1,\ 2.38,\ 5$.
+\item A chain has autocorrelations $\rho^k$ at lag $k$. Show $\mathrm{ESS}=S\frac{1-\rho}{1+\rho}$ for $S$ draws; compute it for
+$S=10{,}000$, $\rho=0.9$, and the MCSE of a posterior mean when the posterior sd is 1.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $q(x'\mid x)=q(x\mid x')$ (symmetric); $\Phi$: standard normal cdf; ESS $=S/(1+2\sum_{k\ge1}\rho_k)$.
+\end{notacao}
+\passo{(a) symmetry}{$A=\iint\min\{\pi(x),\pi(x')\}q(x'\mid x)dx\,dx'$. Split by which density is smaller; renaming $x\leftrightarrow x'$ in the
+region $\pi(x')\ge\pi(x)$ and using symmetry of $q$ shows the two parts are equal, so
+$A=2\iint_{\pi(x')<\pi(x)}\pi(x')q(x\mid x')\,dx\,dx'=2\Prob(\pi(X)>\pi(X'))$ with $X'\sim\pi$ and $X=X'+sZ$.}
+\passo{(a) an orthant probability}{For $N(0,1)$, $\pi(X)>\pi(X')$ iff $(X'+sZ)^2<X'^2$ iff $sZ(2X'+sZ)<0$: $U=sZ$ and $V=2X'+sZ$
+have opposite signs. $(U,V)$ is bivariate normal with mean 0 and correlation $c=\frac{s^2}{s\sqrt{4+s^2}}=\frac{s}{\sqrt{4+s^2}}$, and
+$\Prob(U>0,V>0)=\frac14+\frac{\arcsin c}{2\pi}$, so $\Prob(\text{opposite signs})=\frac12-\frac{\arcsin c}\pi$. Hence
+\begin{equation}
+A(s)=1-\frac2\pi\arcsin\frac{s}{\sqrt{4+s^2}}=1-\frac2\pi\arctan\frac s2=\frac2\pi\arctan\frac2s .
+\end{equation}}
+\passo{(b)}{$A(0.5)=0.8440$, $A(1)=0.7048$, $A(2.38)=0.4449$, $A(5)=0.2422$ (a simulation with $2\times10^6$ pairs in the script
+agrees to within $5\times10^{-4}$). $s=2.38$ is the classical one-dimensional optimal scale, with about 44\% acceptance.}
+\passo{(c)}{$1+2\sum_{k\ge1}\rho^k=1+\frac{2\rho}{1-\rho}=\frac{1+\rho}{1-\rho}$, so $\mathrm{ESS}=S\frac{1-\rho}{1+\rho}$. For $S=10{,}000$ and $\rho=0.9$:
+$\mathrm{ESS}=526.3$ and $\mathrm{MCSE}=1/\sqrt{526.3}=0.0436$. (The Gibbs chain of Question 5 with $\rho=0.9$ has lag-1 autocorrelation
+$\rho^2=0.81$.)}
+\resposta{$A(s)=\frac2\pi\arctan(2/s)$: $0.844,\,0.705,\,0.445,\,0.242$; ESS $526$ out of 10{,}000 draws. High acceptance (small
+$s$) and high autocorrelation go together: tune for mixing (ESS per second), not for acceptance.}
+\refbib{\texttt{rules/16\_bayesian-capstone.md}, ``Metropolis--Hastings'' and ``Diagnostics''; deck, ``Convergence diagnostics''; KPT \S11.3.}
+\end{sol}
+
+\end{document}

@@ -1,0 +1,397 @@
+Class 03. Brownian motion and path construction. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 03 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: the construction of Brownian motion, the proof that its quadratic variation is T, the first-passage and reflection results, the Brownian bridge, the three path builders, the discrete-monitoring correction, the pitfalls and the self-check questions.
+
+The script has twenty parts. Parts one to thirteen follow the deck, from where the class sits to the lab brief. Parts fourteen to twenty are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "W of t" is Brownian motion at time t. "Capital Phi" is the standard normal distribution function. "The minimum of s and t" is how the covariance of Brownian motion is said. "Tau sub m" is the first time the path hits the level m. "Capital M of t" is the running maximum of the path up to time t. After each formula you will hear what it means.
+
+Three scope notes from the source. First, that Brownian paths are nowhere differentiable is stated, not proved; the proof is in Steele chapter 5 and Karatzas and Shreve chapter 2. Second, Karatzas and Shreve is listed as advanced reference only. Third, the deck's sample paths are three fixed pseudo-paths generated once for display; they are pictures, and this script describes what they show rather than their values.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous class, class 02: filtrations, conditional expectation, martingales, change of measure, and implied rates from put–call parity.
+
+This class: Brownian motion, called BM from now on, as the limit of scaled random walks; its Gaussian structure; quadratic variation; the Markov property; first passage and the reflection principle; the Brownian bridge; and three ways to build discrete paths.
+
+Next class, class 04: the Itô integral against d W and the Itô–Doeblin formula. Both rest on today's result that the quadratic variation of W up to T equals T.
+
+The model course: Martin Haugh's Columbia IEOR E4707, topic two, stochastic calculus, and E4706, block five; the NYU Courant Brownian-motion module by Goodman; and Glasserman section three point one for path construction. The rules file also lists NYU FRE-GY 6233, weeks one and two, and Haugh's E4703, block one, generating random variables and processes. The theory spine is Shreve volume two, chapter 3, sections three point one to three point seven, and section four point seven, the Brownian bridge.
+
+Seven learning goals. One: derive BM as the limit of the scaled symmetric random walk. Two: state the definition of BM and its Gaussian-process characterisation, covariance equal to the minimum of s and t. Three: prove that the quadratic variation of W up to T equals T, and explain why paths have infinite first variation. Four: use the Markov property and the exponential martingale. Five: derive the first-passage distribution via the reflection principle. Six: write the Brownian bridge law and fill in a path by bisection. Seven: build discrete paths by increments, which is Cholesky, by bridge, and by principal components, and say why the choice matters for quasi-Monte Carlo.
+
+The rules file adds: explain why nonzero quadratic variation makes Itô calculus differ from ordinary calculus; know which construction concentrates variance in the first coordinates, which feeds unit 9 on quasi-Monte Carlo; and correct barrier and maximum probabilities for discrete monitoring.
+
+Checklist for part one. You should be able to say which result from today the next class rests on, and name the three path builders.
+
+Part two. From coin tosses to Brownian motion, Shreve volume two, section three point two.
+
+Start with fair coin tosses. X sub j equals plus one or minus one, independent and identically distributed, each with probability one half. The symmetric random walk is M sub k, the sum of X sub j for j up to k.
+
+Its properties. Independent increments. The expectation of M sub k is zero and the variance of M sub k is k. It is a martingale. And its quadratic variation up to k, the sum for j up to k of M sub j minus M sub j minus one, squared, equals k, because every step squared is one.
+
+The deck draws one walk from the tosses H T T H H H T H T T H H H T H H. It goes up one, down twice to minus one, then up to two, wanders, and ends at four after sixteen steps.
+
+The scaled walk. W super n of t equals one over the square root of n, times M sub n t, defined when n t is a whole number, and linear in between. In words: take n steps per unit of time, and shrink each step to size one over root n.
+
+Theorem three point two point one: W super n of t converges in distribution to a normal with mean zero and variance t. This is the central limit theorem. The deck's proof uses the moment generating function. The moment generating function of the scaled walk at time t is the hyperbolic cosine of u over root n, raised to the power n t. As n grows, that tends to e to the power u squared t over two, which is the moment generating function of a normal with mean zero and variance t.
+
+A pathwise fact: the quadratic variation of the scaled walk up to t equals t exactly, for every path. Each of the n t steps has squared size one over n.
+
+The rules file adds: the whole process converges in law to W, which is Donsker's theorem.
+
+Checklist for part two. You should be able to state the mean, variance and quadratic variation of M sub k, define the scaled walk, and give the moment-generating-function argument for Theorem three point two point one.
+
+Part three. Definition and three sample paths.
+
+The definition, Shreve volume two, Definition three point three point one. W is a Brownian motion if three things hold. W of zero equals zero. The map from t to W of t is continuous. And for any times zero equals t zero, less than t one, and so on up to t m, the increments W of t sub j plus one minus W of t sub j are independent, and each is normal with mean zero and variance t sub j plus one minus t sub j.
+
+The equivalent characterisation: W is a continuous Gaussian process with mean zero and with the expectation of W of s times W of t equal to the minimum of s and t.
+
+The filtration. W is a BM with respect to a filtration F of t if W of t is F of t measurable, and the future increment W of u minus W of t is independent of F of t, for u greater than t.
+
+Theorem three point three point four: Brownian motion is a martingale.
+
+The deck's picture shows three fixed pseudo-paths on the time interval from zero to one, together with a dashed envelope at plus and minus 1.96 times the square root of t. One path wanders upward, one dips and recovers, one drifts down; all three are rough at every scale.
+
+Checklist for part three. You should be able to state the three defining properties, the covariance characterisation, and the independence condition that makes W a BM for a given filtration.
+
+Part four. Quadratic variation: the quadratic variation of W up to T equals T. Shreve volume two, Theorem three point four point three.
+
+The claim, before the proof: as the partition gets finer, the sum of squared increments of a Brownian path converges to the length of the time interval, T.
+
+Notation. A partition Pi of the interval from zero to T has points zero equals t zero, less than t one, up to t n equals T. Its mesh, the norm of Pi, is the largest step, t sub j plus one minus t sub j. Q sub Pi is the sum over j of W of t sub j plus one minus W of t sub j, squared. Write D sub j for the increment W of t sub j plus one minus W of t sub j, and delta sub j for the step length t sub j plus one minus t sub j.
+
+Step one, the mean. The expectation of D sub j squared is delta sub j, because D sub j is normal with variance delta sub j. Summing, the expectation of Q sub Pi is the sum of the delta sub j, which is T.
+
+Step two, the variance of one term. The fourth moment of a normal with variance delta sub j is three delta sub j squared. So the variance of D sub j squared is three delta sub j squared minus delta sub j squared, which is two delta sub j squared.
+
+Step three, the variance of the sum. The increments are independent, so the variances add: the variance of Q sub Pi is the sum over j of two delta sub j squared. Each delta sub j is at most the mesh, so this is at most two times the mesh times T. As the mesh tends to zero, the variance tends to zero.
+
+Conclusion. Q sub Pi converges to T in mean square, and almost surely along a subsequence. Path by path, Brownian motion accumulates quadratic variation at rate one per unit time.
+
+The rules file adds the numerical reading. On a uniform grid with n steps, the realised quadratic variation has standard deviation T times the square root of two over n. The error falls like one over the square root of n.
+
+The key idea and the shorthand used all course: d W times d W equals d t; d W times d t equals zero; d t times d t equals zero. The first of these is not "small squared is negligible". It is the whole of Itô calculus.
+
+Checklist for part four. You should be able to give the three steps of the proof, mean, single-term variance and summed variance, say where independence is used, and state the multiplication rules.
+
+Part five. Consequences of nonzero quadratic variation.
+
+First, infinite first variation. For a continuous path, Q sub Pi is at most the largest absolute increment, times the sum of absolute increments. Continuity makes the largest absolute increment tend to zero. If the first variation, the sum of absolute increments, stayed bounded, then Q sub Pi would tend to zero. That contradicts the quadratic variation being T, which is positive. So the first variation is infinite.
+
+Second, so the integral of h, d W, from zero to T cannot be defined as a Riemann–Stieltjes integral path by path. That is why Itô's construction is needed, in class 04.
+
+Third, paths are nowhere differentiable. This is a statement only in this course; Steele chapter 5 and Karatzas and Shreve chapter 2 give the proof.
+
+Fourth, volatility from data, Shreve volume two, section three point four point three. For geometric Brownian motion, S of t equals S of zero times e to the power sigma W of t plus the quantity alpha minus sigma squared over two, times t. Then one over T two minus T one, times the sum over j of the squared log-return, the natural log of S of t sub j plus one over S of t sub j, squared, converges to sigma squared. The drift does not matter in the limit. This is the foundation of realised variance.
+
+Checklist for part five. You should be able to give the contradiction argument for infinite first variation, explain why Riemann–Stieltjes fails, and state the realised-variance limit.
+
+Part six. The Markov property and the exponential martingale.
+
+The theorem, Shreve volume two, Theorem three point five point one. For a Borel function f and zero less than or equal to s less than or equal to t, the conditional expectation of f of W of t, given F of s, equals g of W of s. Here g of x equals the expectation of f of x plus W of t minus W of s. Written as an integral, g of x equals the integral over the real line of f of y times p of t minus s, x, y, d y. The transition density p of tau, x, y equals e to the power minus y minus x squared over two tau, divided by the square root of two pi tau. In words: given the present, the future depends only on where the path is now, and the distribution of the move is normal with variance equal to the elapsed time.
+
+The proof. Write W of t as W of s plus the increment W of t minus W of s. The first term is F of s measurable; the second is independent of F of s. Apply the independence lemma from class 02.
+
+The exponential martingale, Shreve volume two, Theorem three point six point one. Z of t equals e to the power sigma W of t minus one half sigma squared t. It is a martingale. The proof: the conditional expectation of Z of t given F of s equals Z of s times the expectation of e to the power sigma times the increment W of t minus W of s, minus sigma squared times t minus s over two. That expectation equals one, because the expectation of e to the sigma times a normal with mean zero and variance tau is e to the sigma squared tau over two. So the conditional expectation equals Z of s.
+
+The rules file collects the three martingales of Brownian motion: W of t; W of t squared minus t; and e to the sigma W of t minus one half sigma squared t.
+
+Checklist for part six. You should be able to state the Markov property with its transition density, prove it with the independence lemma, and prove the exponential martingale property from the normal moment generating function.
+
+Part seven. First passage times, Shreve volume two, section three point six.
+
+The claim: Brownian motion hits every level with probability one, but the expected time to do so is infinite.
+
+Define tau sub m as the first time t at least zero with W of t equal to m, for m positive.
+
+Step one, stop the exponential martingale at the minimum of t and tau sub m. A stopped martingale is a martingale, so one, which is Z of zero, equals the expectation of e to the power sigma W at the minimum of t and tau sub m, minus one half sigma squared times the minimum of t and tau sub m.
+
+Step two, let t tend to infinity. For sigma positive the integrand is bounded by e to the sigma m, because before tau sub m the path is below m. So dominated convergence applies. On the event that tau sub m is finite, the integrand tends to e to the power sigma m minus sigma squared tau sub m over two. On the event that tau sub m is infinite, it tends to zero, because the minus one half sigma squared t term drives it down. So the expectation of the indicator that tau sub m is finite, times e to the minus sigma squared tau sub m over two, equals e to the minus sigma m.
+
+Step three, let sigma decrease to zero. Both exponentials tend to one, so the probability that tau sub m is finite equals one. Brownian motion hits every level.
+
+Step four, set alpha equal to sigma squared over two. Then the Laplace transform is: the expectation of e to the minus alpha tau sub m equals e to the minus m times the square root of two alpha. That is Theorem three point six point two.
+
+Step five, differentiate with respect to alpha and let alpha decrease to zero. The expectation of tau sub m equals the limit of m over the square root of two alpha, times e to the minus m times the square root of two alpha. As alpha goes to zero this blows up. So tau sub m is finite almost surely but has infinite mean.
+
+The rules file gives the density of the first passage time to a level a: f of t equals a over t times the square root of two pi t, times e to the minus a squared over two t.
+
+Checklist for part seven. You should be able to run the five steps: stop, pass to the limit by dominated convergence, let sigma go to zero, read off the Laplace transform, and differentiate to get the infinite mean.
+
+Part eight. The reflection principle, Shreve volume two, section three point seven.
+
+The argument. Take any path that hits the level m before time t and ends at W of t less than or equal to w, where w is at most m. Reflect the path about the level m after the time tau sub m. The reflected path ends at two m minus W of t, which is at least two m minus w. The strong Markov property says the path after tau sub m is a fresh Brownian motion, symmetric about m, so the reflected path has the same probability. Hence: the probability that tau sub m is at most t and W of t is at most w equals the probability that W of t is at least two m minus w.
+
+Set w equal to m. Then the probability that tau sub m is at most t equals two times the probability that W of t is at least m, which is two times the quantity one minus capital Phi of m over the square root of t.
+
+For the running maximum M of t: the maximum is at least m exactly when the path has hit m by time t. So the probability that M of t is at least m equals the probability that tau sub m is at most t.
+
+The deck's picture shows one path crossing the dashed level m at tau sub m, and the reflected copy of its tail mirrored below the level.
+
+The joint density, Theorem three point seven point three. For w at most m and m positive, the joint density of M of t and W of t at m and w equals two times two m minus w, divided by t times the square root of two pi t, times e to the minus two m minus w squared over two t. This is the basis of the barrier-option formulas in Shreve volume two, chapter 7.
+
+Checklist for part eight. You should be able to state the reflection identity, derive the probability that tau sub m is at most t, link it to the running maximum, and say where the strong Markov property enters.
+
+Part nine. The Brownian bridge, Shreve volume two, section four point seven.
+
+Definition. X of t equals W of t minus t over T times W of T, for t between zero and T. It is Gaussian, it is zero at both ends, and its covariance at s and t is the minimum of s and t minus s t over T.
+
+The conditional law, which is what we simulate. For s less than t less than u, conditional on W of s equal to a and W of u equal to b, W of t is normal. Its mean is a plus t minus s over u minus s, times b minus a. Its variance is t minus s times u minus t, divided by u minus s. In words: the mean is the straight-line interpolation between the two known points, and the variance is largest in the middle and zero at the ends. The rules file writes the same mean as u minus t times x plus t minus s times y, all over u minus s.
+
+The proof. W of s, W of t, W of u are jointly Gaussian. Apply the Gaussian conditioning formula: the conditional mean is mu one plus Sigma one two times the inverse of Sigma two two times x two minus mu two; the conditional covariance is Sigma one one minus Sigma one two times the inverse of Sigma two two times Sigma two one. Here the blocks come from the covariance, the minimum of the two times.
+
+A key fact: the bridge is independent of W of T. So W of T can be drawn first, with one normal, and the interior filled in afterwards.
+
+A bonus for barriers, Glasserman section six point four. Given endpoints a and b, both below a level m, over a step of length Delta, the probability that the maximum over the step exceeds m equals e to the power minus two times m minus a times m minus b, divided by Delta. This is the exact correction for discrete monitoring.
+
+Checklist for part nine. You should be able to write the bridge, its covariance, the conditional mean and variance, the conditioning formula used to derive them, and the crossing probability.
+
+Part ten. Bridge construction by bisection.
+
+Take T equal to one and two to the power k steps.
+
+Step one: W of one equals Z one.
+
+Step two: W of one half equals one half W of one plus one half Z two. The variance of the added noise is one quarter: the bridge variance at the midpoint of an interval of length one is one half times one half over one.
+
+Step three: W of one quarter equals one half W of one half, plus the square root of one eighth times Z three. And W of three quarters equals one half of W of one half plus W of one, plus the square root of one eighth times Z four. Each midpoint of an interval of length one half has bridge variance one eighth.
+
+Step four: continue on each sub-interval.
+
+What it means: the first normals fix the coarse shape of the path; later ones add ever smaller detail. The deck's picture shows the full grey path, then level one, a straight line from zero to the endpoint; level two, a kink at the midpoint; level three, kinks at the quarter points; each level hugging the true path more closely.
+
+The rules file states it generally: draw W of T as the square root of T times Z one, then W of T over two from the bridge between zero and W of T, then the quarter points, and so on. Z one alone carries the variance of the terminal value.
+
+Checklist for part ten. You should be able to produce the first four bisection steps with their variances, one quarter and one eighth, and explain why the first normals carry the coarse shape.
+
+Part eleven. Three path builders, one law.
+
+The grid: t sub i equals i times Delta t, for i from one to n. The covariance matrix C has entry i j equal to the minimum of t sub i and t sub j. Every builder is W equals A times Z, with Z a vector of independent standard normals and A times A transposed equal to C. Same distribution, different A.
+
+Compare the three on two dimensions. First, the matrix A. Second, the cost per path.
+
+The incremental builder. A is the Cholesky factor, the square root of Delta t times the lower-triangular matrix of ones. Cost per path: order n, a cumulative sum.
+
+The Brownian bridge. A holds the bisection weights from part ten. Cost per path: order n.
+
+Principal components, PCA. A equals V times Lambda to the one half, from the eigen-decomposition C equals V Lambda V transposed. Cost per path: order n squared, a dense matrix–vector product.
+
+PCA maximises the variance carried by the first k normals. In the continuum limit this is the Karhunen–Loève expansion: W of t equals the sum over k from one upward of the square root of lambda sub k, times e sub k of t, times Z sub k. The functions are e sub k of t equals the square root of two over T, times the sine of k minus one half, times pi t over T. The eigenvalues are lambda sub k equals T squared divided by k minus one half, squared, times pi squared.
+
+The share of the first term. The integral from zero to T of the variance of W of t is T squared over two. The first eigenvalue, with k equal to one, is T squared divided by one quarter pi squared, which is four T squared over pi squared. Its share is lambda one divided by T squared over two, which is eight over pi squared, approximately 0.81.
+
+The rules file gives the discrete closed form, from Glasserman section three point one. The k-th eigenvalue is Delta t over four, divided by the sine squared of two k minus one, times pi, over two times two n plus one. The k-th eigenvector, at grid point i, is two over the square root of two n plus one, times the sine of two k minus one, times i, times pi, over two n plus one, for k from one to n. PCA maximises the variance explained by the first k coordinates, the sum of the first k eigenvalues over the sum of all of them. The bridge comes close, at order n log n cost against order n squared for the PCA matrix–vector product.
+
+Why it matters. All three give the same law. They differ in which normal drives which feature of the path. That is irrelevant for plain Monte Carlo and decisive for quasi-Monte Carlo, class 09, where the early coordinates are better distributed; it also matters for stratification.
+
+Checklist for part eleven. You should be able to say what all builders share, A times A transposed equals C, compare the three on matrix and cost, write the Karhunen–Loève eigenvalues, and derive the share eight over pi squared.
+
+Part twelve. Discretely monitored maxima.
+
+The problem. Simulating on a grid misses excursions between grid points. The discrete maximum is biased low. So a simulated up-and-out option is priced too high.
+
+Two fixes.
+
+Fix one, the bridge crossing probability per step. For a step from W sub j to W sub j plus one, both below the barrier m, p sub j equals e to the power minus two times m minus W sub j, times m minus W sub j plus one, divided by Delta t. Multiply the survival probability by one minus p sub j at every step. This is exact.
+
+Fix two, the continuity correction of Broadie, Glasserman and Kou. A discretely monitored barrier m behaves like a continuous barrier at m times e to the power plus or minus beta sigma times the square root of Delta t. Here beta equals minus zeta of one half, the Riemann zeta function at one half, divided by the square root of two pi, approximately 0.5826. The sign: shift the barrier away from the start.
+
+The rules file gives the version for standard Brownian motion, sigma equal to one. The probability that the maximum over the grid points is at least a is approximately two times the quantity one minus capital Phi of a plus beta times the square root of Delta t, all over the square root of T.
+
+The lab test: the probability that the maximum of W up to T exceeds a, from simulation, against two times one minus capital Phi of a over root T, with and without the correction.
+
+The pitfall on this slide: reporting a "converged" barrier price that is still dominated by monitoring bias. Shrinking the Monte Carlo standard error does nothing for a bias of order the square root of Delta t.
+
+Checklist for part twelve. You should be able to explain the direction of the bias, write the per-step crossing probability, state the continuity correction with beta approximately 0.5826 and its sign rule, and explain why more paths do not cure it.
+
+Part thirteen. Lab brief.
+
+The lab folder is lab-03-brownian-motion-paths, inside the Labs directory. Python first, then C plus plus: implement the three path builders, incremental or Cholesky, Brownian bridge, and PCA, behind one PathGenerator interface, and check them against theory. Data: none. These builders feed straight into the quasi-Monte Carlo unit.
+
+Measurable output, four items. One: the empirical covariance within 1 per cent of the minimum of s and t. Two: the realised quadratic-variation error falling as n to the minus one half. Three: the probability that the maximum of W exceeds a, from simulation, within 3 standard errors of two times one minus capital Phi of a over root T, with a discrete-monitoring correction, Glasserman section six point four. Four: plots of the variance captured by the first k PCA components against the first k bridge components.
+
+Checklist for part thirteen. You should be able to state the four measurable outputs.
+
+Part fourteen. Pitfalls.
+
+The error is scaling increments by Delta t instead of the square root of Delta t. The variance of W of t is t, so its standard deviation is the square root of t. The correction: multiply each normal by the square root of the step. This is the most common bug.
+
+The error is checking the covariance only on the diagonal. The correction: check the minimum of s and t off the diagonal too.
+
+The error is confusing quadratic variation, a pathwise limit, with variance, an expectation. The correction: they coincide for Brownian motion, not for general processes.
+
+The error is using the expected hitting time as a "typical" hitting time. The correction: it is infinite.
+
+The error is reflecting at the wrong time. The correction: the reflection starts at tau sub m, a stopping time, which is what makes it legal, by the strong Markov property.
+
+The error is building the bridge with the wrong conditional variance, forgetting the u minus s denominator, or on a non-dyadic grid with the dyadic formula. The correction: the variance uses the actual sub-interval lengths.
+
+The error is building the bridge in the wrong order, a point conditioned on non-adjacent known points. The correction: always condition on the two nearest known points.
+
+The error is comparing a simulated grid maximum with the continuous reflection formula without the discrete-monitoring correction. The correction: use the bridge crossing probability or the shifted barrier.
+
+The error is assuming bridge or PCA reduce variance for plain Monte Carlo, or comparing builders by plain-Monte-Carlo variance. The correction: with independent normals the estimators are identical in law, so they must agree; the builders matter only for quasi-Monte Carlo and stratification.
+
+Part fifteen. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: the scaled walk. Pause. W super n of t equals one over root n times M sub n t; it converges in law to a normal with mean zero and variance t.
+
+Formula two: the moment generating function limit. Pause. The hyperbolic cosine of u over root n, to the power n t, tends to e to the u squared t over two.
+
+Formula three: the covariance of BM. Pause. The expectation of W of s times W of t equals the minimum of s and t.
+
+Formula four: quadratic variation. Pause. The sum of squared increments has mean T and variance two times the sum of squared step lengths, at most two times the mesh times T; it converges to T.
+
+Formula five: the multiplication rules. Pause. d W d W equals d t; d W d t equals zero; d t d t equals zero.
+
+Formula six: realised quadratic variation error. Pause. On n equal steps, the standard deviation is T times the square root of two over n.
+
+Formula seven: realised variance. Pause. One over T two minus T one times the sum of squared log-returns converges to sigma squared.
+
+Formula eight: the Markov property. Pause. The conditional expectation of f of W of t given F of s is g of W of s, with g of x the integral of f of y against the transition density, e to the minus y minus x squared over two tau, over root two pi tau.
+
+Formula nine: the exponential martingale. Pause. e to the sigma W of t minus one half sigma squared t.
+
+Formula ten: the first-passage identity. Pause. The expectation of the indicator that tau sub m is finite times e to the minus sigma squared tau sub m over two equals e to the minus sigma m.
+
+Formula eleven: the Laplace transform. Pause. The expectation of e to the minus alpha tau sub m equals e to the minus m root two alpha.
+
+Formula twelve: the first-passage density. Pause. a over t root two pi t, times e to the minus a squared over two t.
+
+Formula thirteen: reflection. Pause. The probability that tau sub m is at most t equals two times the probability that W of t is at least m, equals two times one minus capital Phi of m over root t; and that is also the probability that the running maximum is at least m.
+
+Formula fourteen: the joint density of maximum and endpoint. Pause. Two times two m minus w, over t root two pi t, times e to the minus two m minus w squared over two t.
+
+Formula fifteen: the bridge law. Pause. Given W of s equal to a and W of u equal to b, W of t is normal with mean a plus t minus s over u minus s times b minus a, and variance t minus s times u minus t over u minus s.
+
+Formula sixteen: the bridge process. Pause. X of t equals W of t minus t over T times W of T, with covariance the minimum of s and t minus s t over T.
+
+Formula seventeen: the crossing probability. Pause. e to the minus two times m minus a times m minus b over Delta.
+
+Formula eighteen: Karhunen–Loève. Pause. Eigenvalues T squared over k minus one half squared pi squared; eigenfunctions root two over T times sine of k minus one half times pi t over T; first share eight over pi squared, about 0.81.
+
+Formula nineteen: the discrete PCA eigenvalues. Pause. Delta t over four divided by sine squared of two k minus one times pi over two times two n plus one.
+
+Formula twenty: the continuity correction. Pause. Shift the barrier by e to the plus or minus beta sigma root Delta t, away from the start, with beta equal to minus zeta of one half over root two pi, about 0.5826.
+
+Part sixteen. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap. All three Python builders take a matrix of standard normals, one row per path and one column per time step, and return the path values at the grid points.
+
+Routine one, the incremental builder. Multiply every normal by the square root of the step, T over n, and take the cumulative sum along each row. The trap: scaling by the step instead of its square root.
+
+Routine two, the Brownian bridge builder. The number of steps must be a power of two. Allocate the path with one extra column for time zero, which stays zero. Set the terminal value to the square root of T times the first normal of the row. Then set the interval half-width h to n and repeat while h is larger than one: for each interval of length h, compute its midpoint, set the midpoint value to the average of the two endpoint values plus a standard deviation times the next unused normal, and advance the normal counter; then halve h. The standard deviation is the square root of: half of h, times h minus half of h, divided by h, times T over n. The rules file writes the same quantity as the square root of T times h over four n. Drop the time-zero column and return. The trap: the order matters, because every midpoint must be conditioned on its two adjacent, already known, points; and on a non-dyadic grid the variance must use the actual sub-interval lengths.
+
+Routine three, the PCA builder. Build the grid of times, T times one to n over n. Form the covariance matrix of pairwise minima. Compute its eigen-decomposition. Sort the eigenvalues in decreasing order and reorder the eigenvectors to match. Scale each eigenvector by the square root of its eigenvalue to get A. Multiply the normals by A transposed. The trap: the symmetric eigen-solver returns eigenvalues in increasing order; if you forget to sort, the first normal drives the least important component, and the whole point of PCA for quasi-Monte Carlo is lost.
+
+The check for all three: compare the sample covariance of the simulated paths with the matrix of pairwise minima.
+
+Routine four, the C plus plus interface for qlib, from the rules file. One abstract PathGenerator with a single build method that fills W at t one to t n from n normals, using spans for input and output, plus a virtual destructor. The incremental builder stores the square root of Delta t and keeps a running sum, adding the scaled normal at each step and writing the running sum out. The bridge and PCA builders implement the same interface. The trap: every builder must consume the normals in its own defined order, since that order is exactly what quasi-Monte Carlo exploits.
+
+Part seventeen. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Core: Shreve, volume two, chapter 3, "Brownian Motion", sections three point one to three point seven; and section four point seven, "Brownian Bridge".
+
+Core: Arguin, chapter 2, "Gaussian Processes", and chapter 3, "Properties of Brownian Motion".
+
+Simulation: Glasserman, section three point one, "Brownian Motion", covering the random-walk, bridge and PCA constructions; and section six point four for the barrier correction.
+
+Supporting: Klebaner, chapter 3; Steele, chapter 3 and chapter 5, "Richness of Paths"; Baxter and Rennie, chapter 3.
+
+Advanced: Karatzas and Shreve, chapter 2.
+
+Model course: Martin Haugh's IEOR E4707 notes, "Stochastic Calculus", also titled "Introduction to Stochastic Calculus" in the rules file; and Goodman's NYU Courant Stochastic Calculus course, Brownian-motion module.
+
+Exercises: the sources name no specific textbook exercise numbers for this class.
+
+Part eighteen. Self-test.
+
+Ten questions from the deck and the rules file; where both ask the same thing, the questions are merged. Pause after each and answer before moving on.
+
+Question one. Show that the covariance of W of s and W of t equals the minimum of s and t, from the increment definition. Pause and answer.
+
+Question two. Prove that the variance of the sum of squared increments equals two times the sum of squared step lengths. Why does the variance of Q sub Pi tending to zero require independence of increments? Pause and answer.
+
+Question three. Prove that W of t squared minus t is a martingale, and use it to compute the expected exit time from the interval from minus a to b. Pause and answer.
+
+Question four. Derive the probability that the running maximum M of t is at least m, and the density of tau sub m. Where does the strong Markov property enter? Pause and answer.
+
+Question five. Derive the conditional mean and variance of W of t given W of s and W of u, from the bivariate normal. Pause and answer.
+
+Question six. Why is W of T independent of the bridge, W of t minus t over T times W of T? Pause and answer.
+
+Question seven. For n equal to 64, what share of variance do the first 4 PCA factors carry? Compute it from the closed form. Pause and answer.
+
+Question eight. Why does the discretely monitored maximum need a correction of order the square root of Delta t and not of order Delta t? Pause and answer.
+
+Question nine. The three builders give identical plain-Monte-Carlo prices. Why then does the choice matter? Pause and answer.
+
+Question ten. Which construction would you use for an arithmetic Asian option priced by Sobol points, and why? Pause and answer.
+
+Part nineteen. Glossary.
+
+Symmetric random walk: the running sum of independent fair plus-or-minus-one steps.
+
+Scaled random walk: the walk with n steps per unit time, each shrunk by one over root n.
+
+Donsker's theorem: the scaled random walk converges in law, as a process, to Brownian motion.
+
+Brownian motion: a continuous process starting at zero with independent, normal, mean-zero increments whose variance is the elapsed time.
+
+Gaussian process: a process all of whose finite-dimensional distributions are jointly normal.
+
+Quadratic variation: the limit of the sum of squared increments over ever finer partitions.
+
+First variation: the limit of the sum of absolute increments; infinite for Brownian paths.
+
+Mesh: the length of the largest step in a partition.
+
+Realised variance: the sum of squared log-returns over a period, an estimator of sigma squared times the period length.
+
+Markov property: given the present, the future of the process does not depend on the past.
+
+Transition density: the normal density of the move over an elapsed time, used to compute conditional expectations.
+
+Exponential martingale: e to the sigma W of t minus one half sigma squared t.
+
+First passage time: the first time the path reaches a given level.
+
+Strong Markov property: the Markov property restarted at a stopping time.
+
+Reflection principle: the path reflected about a level after it first hits it has the same law.
+
+Running maximum: the largest value of the path up to time t.
+
+Brownian bridge: Brownian motion conditioned on its endpoint, equivalently W of t minus t over T times W of T.
+
+Bisection construction: building a path by drawing the endpoint first and then successive midpoints from the bridge law.
+
+Cholesky factor: the lower-triangular matrix A with A times A transposed equal to the covariance; for BM, root Delta t times the matrix of ones below the diagonal.
+
+Principal component analysis, PCA: building the path from the eigenvectors of the covariance, largest eigenvalue first.
+
+Karhunen–Loève expansion: the continuum version of PCA, a sine series with independent normal coefficients.
+
+Discrete monitoring: checking a barrier only at grid points, which misses crossings between them.
+
+Continuity correction: shifting a discretely monitored barrier by beta sigma root Delta t to mimic a continuous one.
+
+Part twenty. The whole topic in five lines.
+
+One: Brownian motion is the limit of scaled random walks, a Gaussian process with covariance the minimum of s and t, a martingale and a Markov process.
+
+Two: its quadratic variation up to T equals T; that gives infinite first variation, the rule d W d W equals d t, and realised variance as an estimator of sigma squared.
+
+Three: the exponential martingale gives the Laplace transform of the first passage time, and the reflection principle gives the probability that the maximum exceeds m as twice the probability that W of t exceeds m.
+
+Four: the bridge is conditional Gaussian interpolation, and it also gives the exact barrier-crossing probability between grid points.
+
+Five: incremental, bridge and PCA builders share the law but distribute variance differently across the normals; next class, because d W d W equals d t, the chain rule picks up a second-order term, the Itô–Doeblin formula.

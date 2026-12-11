@@ -1,0 +1,987 @@
+% =============================================================================
+% L02 --- Probability, conditional expectation, martingales, state prices; the implied risk-free rate.
+% Exercise list with answer key (one source, two PDFs).
+%
+%   List:        pdflatex -interaction=nonstopmode -halt-on-error lista-L02-probability-martingales-implied-rate.tex   (2x)
+%   Answer key:  pdflatex -interaction=nonstopmode -halt-on-error -jobname=lista-L02-probability-martingales-implied-rate-gabarito
+%                         "\def\buildkey{}\input{lista-L02-probability-martingales-implied-rate.tex}"                    (2x)
+%   Check:       pdffonts <pdf>  (Type 1, uni = yes);  python check/L02-check.py (every number)
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{black!30},showstringspaces=false}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quant Finance and Derivatives}
+\newcommand{\listatema}{L02 --- Probability, conditional expectation, martingales, state prices and the implied risk-free rate}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List L02\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags, e.g. (3.1.5).
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+
+% Course macros
+\newcommand{\E}{\mathbb E}
+\newcommand{\tE}{\widetilde{\mathbb E}}
+\newcommand{\PP}{\mathbb P}
+\newcommand{\tP}{\widetilde{\mathbb P}}
+\newcommand{\F}{\mathcal F}
+\newcommand{\G}{\mathcal G}
+\newcommand{\ind}{\mathbb 1}
+
+% =============================================================================
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Eleven questions on the scope of Class 02
+(\texttt{rules/02\_probability-martingales-implied-rate.md} and the deck
+\texttt{Aula/class-02/class-02-probability-martingales-implied-rate.tex}): ten real exercises and one
+original exercise on the parity regression. Difficulty: basic (Q1, Q8, Q10), medium (Q2--Q6, Q9), hard
+(Q7, Q11). Every question opens with its source line. Statements from Shreve~II and Hull are copied from
+the book PDFs. \emph{Shreve~I (Springer 2004) is not on disk} (the file in \texttt{Livros/} with that
+name is Shreve's 1997 CMU lecture notes, which has no numbered exercises): the Shreve~I statements are
+reproduced from Zeng's on-disk solution manual, which restates them in full, and the book material
+they cite (examples, figures, equations) is given in the form the manual uses it.
+\texttt{Listas/check/L02-check.py} reproduces and asserts every number in the solutions. Show every
+step.\par}
+
+% =============================================================================
+% ---------------------------------------------------------------- Q1
+\questao{Conditional expectation on a four-point space (basic).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II: Continuous-Time Models}, Springer 2004,
+Ch.~2, Exercise~2.6, printed p.~79 [PDF p.~99]; solution in the on-disk S-II solution manual,
+pp.~13--14 [PDF pp.~13--14].}
+
+Consider a probability space $\Omega$ with four elements, which we call $a$, $b$, $c$, and $d$ (i.e.,
+$\Omega=\{a,b,c,d\}$). The $\sigma$-algebra $\F$ is the collection of all subsets of $\Omega$; i.e., the
+sets in $\F$ are
+\[
+\begin{gathered}
+\Omega,\ \{a,b,c\},\ \{a,b,d\},\ \{a,c,d\},\ \{b,c,d\},\\
+\{a,b\},\ \{a,c\},\ \{a,d\},\ \{b,c\},\ \{b,d\},\ \{c,d\},\\
+\{a\},\ \{b\},\ \{c\},\ \{d\},\ \emptyset.
+\end{gathered}
+\]
+We define a probability measure $\PP$ by specifying that
+\[
+\PP\{a\}=\frac16,\quad \PP\{b\}=\frac13,\quad \PP\{c\}=\frac14,\quad \PP\{d\}=\frac14,
+\]
+and, as usual, the probability of every other set in $\F$ is the sum of the probabilities of the
+elements in the set, e.g., $\PP\{a,b,c\}=\PP\{a\}+\PP\{b\}+\PP\{c\}=\frac34$.
+
+We next define two random variables, $X$ and $Y$, by the formulas
+\[
+X(a)=1,\ X(b)=1,\ X(c)=-1,\ X(d)=-1,\qquad Y(a)=1,\ Y(b)=-1,\ Y(c)=1,\ Y(d)=-1.
+\]
+We then define $Z=X+Y$.
+\begin{enumerate}[label=(\roman*)]
+\item List the sets in $\sigma(X)$.
+\item Determine $\E[Y\mid X]$ (i.e., specify the values of this random variable for $a$, $b$, $c$, and
+$d$). Verify that the partial-averaging property is satisfied.
+\item Determine $\E[Z\mid X]$. Again, verify the partial-averaging property.
+\item Compute $\E[Z\mid X]-\E[Y\mid X]$. Citing the appropriate properties of conditional expectation
+from Theorem 2.3.2, explain why you get $X$.
+\end{enumerate}
+\begin{refmaterial}
+S-II Theorem 2.3.2 (properties of conditional expectation, $\G\subseteq\F$, integrable $X,Y$):
+(i) linearity, $\E[c_1X+c_2Y\mid\G]=c_1\E[X\mid\G]+c_2\E[Y\mid\G]$; (ii) taking out what is known,
+$\E[XY\mid\G]=X\,\E[Y\mid\G]$ if $X$ is $\G$-measurable; (iii) iterated conditioning,
+$\E[\E[X\mid\G]\mid\mathcal H]=\E[X\mid\mathcal H]$ for $\mathcal H\subseteq\G$; (iv) independence,
+$\E[X\mid\G]=\E X$ if $X$ is independent of $\G$; (v) conditional Jensen's inequality. The
+partial-averaging property (S-II Definition 2.3.1) is
+$\int_A\E[Y\mid\G]\,d\PP=\int_AY\,d\PP$ for all $A\in\G$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\sigma(X)$: the $\sigma$-algebra generated by $X$, i.e.\ all sets $\{X\in B\}$, $B$ Borel.
+\item $A_{+}=\{X=1\}=\{a,b\}$, $A_{-}=\{X=-1\}=\{c,d\}$: the atoms of $\sigma(X)$.
+\item $\E[V\ind_A]=\sum_{\omega\in A}V(\omega)\PP\{\omega\}$ for any $V$ and $A\subseteq\Omega$.
+\end{notacao}
+
+\passo{1 --- (i) $\sigma(X)$}{$X$ takes two values, so the sets $\{X\in B\}$ are $\{X=1\}=\{a,b\}$,
+$\{X=-1\}=\{c,d\}$, their union $\Omega$ and $\emptyset$:
+$\sigma(X)=\{\emptyset,\Omega,\{a,b\},\{c,d\}\}$.}
+
+\passo{2 --- formula on a finite partition}{A $\sigma(X)$-measurable random variable is constant on each
+atom $A_\pm$. Write $\E[Y\mid X]=y_+\ind_{A_+}+y_-\ind_{A_-}$. Partial averaging on $A=A_\pm$ forces
+$y_\pm\PP(A_\pm)=\E[Y\ind_{A_\pm}]$, so
+\begin{equation}
+\E[Y\mid X]=\sum_{\pm}\frac{\E[Y\ind_{A_\pm}]}{\PP(A_\pm)}\,\ind_{A_\pm}.\label{q1:atom}
+\end{equation}
+Since every $A\in\sigma(X)$ is a union of atoms, partial averaging on the atoms implies it on all of
+$\sigma(X)$.}
+
+\passo{3 --- (ii) $\E[Y\mid X]$}{$\PP(A_+)=\frac16+\frac13=\frac12$,
+$\E[Y\ind_{A_+}]=1\cdot\frac16-1\cdot\frac13=-\frac16$, so $y_+=-\frac13$.
+$\PP(A_-)=\frac14+\frac14=\frac12$, $\E[Y\ind_{A_-}]=\frac14-\frac14=0$, so $y_-=0$. Hence
+\[
+\E[Y\mid X](a)=\E[Y\mid X](b)=-\tfrac13,\qquad \E[Y\mid X](c)=\E[Y\mid X](d)=0 .
+\]
+Check of partial averaging: on $A_+$, $\int_{A_+}\E[Y\mid X]\,d\PP=-\frac13\cdot\frac12=-\frac16=\int_{A_+}Y\,d\PP$;
+on $A_-$ both sides are $0$; on $\Omega$ both are $-\frac16$ (the sum); on $\emptyset$ both are $0$.}
+
+\passo{4 --- (iii) $\E[Z\mid X]$}{$Z(a)=2$, $Z(b)=0$, $Z(c)=0$, $Z(d)=-2$.
+$\E[Z\ind_{A_+}]=2\cdot\frac16+0=\frac13$, so $z_+=\frac{1/3}{1/2}=\frac23$;
+$\E[Z\ind_{A_-}]=0-2\cdot\frac14=-\frac12$, so $z_-=-1$:
+\[
+\E[Z\mid X](a)=\E[Z\mid X](b)=\tfrac23,\qquad \E[Z\mid X](c)=\E[Z\mid X](d)=-1 .
+\]
+Partial averaging: $\int_{A_+}\E[Z\mid X]d\PP=\frac23\cdot\frac12=\frac13=\int_{A_+}Z\,d\PP$ and
+$\int_{A_-}\E[Z\mid X]d\PP=-\frac12=\int_{A_-}Z\,d\PP$; it then holds on $\Omega$ and $\emptyset$ by additivity.}
+
+\passo{5 --- (iv)}{$\E[Z\mid X]-\E[Y\mid X]$ equals $\frac23+\frac13=1$ on $\{a,b\}$ and $-1-0=-1$ on
+$\{c,d\}$, i.e.\ it equals $X$. Reason: by linearity (Theorem 2.3.2(i)),
+$\E[Z\mid X]-\E[Y\mid X]=\E[Z-Y\mid X]=\E[X\mid X]$, and by taking out what is known
+(Theorem 2.3.2(ii) with the $\sigma(X)$-measurable factor $X$ and the constant $1$),
+$\E[X\cdot1\mid X]=X\,\E[1\mid X]=X$.}
+
+\par\textbf{Answer.} $\sigma(X)=\{\emptyset,\Omega,\{a,b\},\{c,d\}\}$;
+$\E[Y\mid X]=-\frac13\ind_{\{a,b\}}$; $\E[Z\mid X]=\frac23\ind_{\{a,b\}}-\ind_{\{c,d\}}$; the difference
+is $X$ by linearity and taking out what is known. Agrees with the S-II manual.
+\refbib{rules/02\_probability-martingales-implied-rate.md, ``Conditional expectation''; deck class-02,
+``Conditional expectation: definition''; S-II \S2.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{Conditional expectation is the minimum-variance estimate (medium).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II}, Springer 2004, Ch.~2, Exercise~2.7, printed
+p.~79 [PDF p.~99]; solution in the on-disk S-II solution manual, p.~14 [PDF p.~14].}
+
+Let $Y$ be an integrable random variable on a probability space $(\Omega,\F,\PP)$ and let $\G$ be a
+sub-$\sigma$-algebra of $\F$. Based on the information in $\G$, we can form the estimate $\E[Y\mid\G]$ of
+$Y$ and define the error of the estimation $\mathrm{Err}=Y-\E[Y\mid\G]$. This is a random variable with
+expectation zero and some variance $\mathrm{Var}(\mathrm{Err})$. Let $X$ be some other $\G$-measurable
+random variable, which we can regard as another estimate of $Y$. Show that
+\[
+\mathrm{Var}(\mathrm{Err})\le\mathrm{Var}(Y-X).
+\]
+In other words, the estimate $\E[Y\mid\G]$ minimizes the variance of the error among all estimates
+based on the information in $\G$. (Hint: Let $\mu=\E(Y-X)$. Compute the variance of $Y-X$ as
+\[
+\E\bigl[(Y-X-\mu)^2\bigr]=\E\Bigl[\bigl((Y-\E[Y\mid\G])+(\E[Y\mid\G]-X-\mu)\bigr)^2\Bigr].
+\]
+Multiply out the right-hand side and use iterated conditioning to show the cross-term is zero.)
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\hat Y=\E[Y\mid\G]$; $\mathrm{Err}=Y-\hat Y$; $\mu=\E[Y-X]$; $\xi=\hat Y-X-\mu$ ($\G$-measurable).
+\end{notacao}
+
+\passo{1 --- integrability}{Variances must be finite for the statement to be about numbers, so
+assume $\E Y^2<\infty$ and $\E X^2<\infty$ (if $\mathrm{Var}(Y-X)=\infty$ the inequality is trivial).
+By conditional Jensen, $\hat Y^2\le\E[Y^2\mid\G]$, so $\E\hat Y^2\le\E Y^2<\infty$; hence $\mathrm{Err}$
+and $\xi$ are in $L^2$ and every expectation below is finite.}
+
+\passo{2 --- $\E[\mathrm{Err}]=0$}{By iterated conditioning with the trivial $\sigma$-algebra,
+$\E\hat Y=\E Y$, so $\E[\mathrm{Err}]=0$ and $\mathrm{Var}(\mathrm{Err})=\E[\mathrm{Err}^2]$.}
+
+\passo{3 --- expand}{Since $Y-X-\mu=\mathrm{Err}+\xi$,
+\begin{equation}
+\mathrm{Var}(Y-X)=\E[(\mathrm{Err}+\xi)^2]=\E[\mathrm{Err}^2]+2\,\E[\mathrm{Err}\,\xi]+\E[\xi^2].\label{q2:exp}
+\end{equation}}
+
+\passo{4 --- the cross-term vanishes}{$\mathrm{Err}\,\xi$ is integrable (Cauchy--Schwarz, both in
+$L^2$). By iterated conditioning and taking out what is known ($\xi$ is $\G$-measurable),
+\[
+\E[\mathrm{Err}\,\xi]=\E\bigl[\E[(Y-\hat Y)\xi\mid\G]\bigr]=\E\bigl[\xi\,(\E[Y\mid\G]-\hat Y)\bigr]=\E[\xi\cdot0]=0 .
+\]
+So \eqref{q2:exp} becomes $\mathrm{Var}(Y-X)=\mathrm{Var}(\mathrm{Err})+\E[\xi^2]\ge\mathrm{Var}(\mathrm{Err})$.}
+
+\passo{5 --- equality case and the geometry}{Equality holds iff $\E\xi^2=0$, i.e.\ $X=\hat Y-\mu$ a.s.:
+the only minimisers are $\E[Y\mid\G]$ shifted by a constant (a constant shift does not change a
+variance). Geometrically, $\mathrm{Err}\perp L^2(\G)$ (Step 4 with any $\xi\in L^2(\G)$), so $\hat Y$ is
+the orthogonal projection of $Y$ onto $L^2(\Omega,\G,\PP)$ and \eqref{q2:exp} is Pythagoras' theorem.}
+
+\par\textbf{Answer.} $\mathrm{Var}(Y-X)=\mathrm{Var}(\mathrm{Err})+\E\bigl[(\E[Y\mid\G]-X-\mu)^2\bigr]\ge
+\mathrm{Var}(\mathrm{Err})$, with equality iff $X=\E[Y\mid\G]+\text{const}$. Same argument as the S-II
+manual (which writes $\xi=\E[Y-X-\mu\mid\G]$).
+\refbib{rules/02\_probability-martingales-implied-rate.md (``$L^2$ projection''); deck class-02,
+``Conditional expectation as an orthogonal projection''; S-II \S2.3; Arguin \S4.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{Independence depends on the measure (medium).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II}, Springer 2004, Ch.~2, Exercise~2.2, printed
+pp.~77--78 [PDF pp.~97--98]; solution in the on-disk S-II solution manual, pp.~10--11 [PDF pp.~10--11].}
+
+Independence of random variables can be affected by changes of measure. To illustrate this point,
+consider the space of two coin tosses $\Omega_2=\{HH,HT,TH,TT\}$, and let stock prices be given by
+\[
+S_0=4,\ S_1(H)=8,\ S_1(T)=2,\qquad S_2(HH)=16,\ S_2(HT)=S_2(TH)=4,\ S_2(TT)=1.
+\]
+Consider two probability measures given by
+\[
+\begin{gathered}
+\tP(HH)=\tfrac14,\ \tP(HT)=\tfrac14,\ \tP(TH)=\tfrac14,\ \tP(TT)=\tfrac14,\\
+\PP(HH)=\tfrac49,\ \PP(HT)=\tfrac29,\ \PP(TH)=\tfrac29,\ \PP(TT)=\tfrac19.
+\end{gathered}
+\]
+Define the random variable
+\[
+X=\begin{cases}1 & \text{if } S_2=4,\\ 0 & \text{if } S_2\ne4.\end{cases}
+\]
+\begin{enumerate}[label=(\roman*)]
+\item List all the sets in $\sigma(X)$.
+\item List all the sets in $\sigma(S_1)$.
+\item Show that $\sigma(X)$ and $\sigma(S_1)$ are independent under the probability measure $\tP$.
+\item Show that $\sigma(X)$ and $\sigma(S_1)$ are not independent under the probability measure $\PP$.
+\item Under $\PP$, we have $\PP\{S_1=8\}=\frac23$ and $\PP\{S_1=2\}=\frac13$. Explain intuitively why,
+if you are told that $X=1$, you would want to revise your estimate of the distribution of $S_1$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $A=\{X=1\}=\{HT,TH\}$, $B=\{S_1=8\}=\{HH,HT\}$; two $\sigma$-algebras $\G,\mathcal H$ are
+independent under $Q$ if $Q(G\cap H)=Q(G)Q(H)$ for all $G\in\G$, $H\in\mathcal H$.
+\item $Z=d\tP/d\PP$: the Radon--Nikod\'ym derivative, $Z(\omega)=\tP(\omega)/\PP(\omega)$.
+\end{notacao}
+
+\passo{1 --- (i), (ii)}{$X=1$ exactly when the two tosses differ:
+$\sigma(X)=\{\emptyset,\Omega_2,\{HT,TH\},\{HH,TT\}\}$. $S_1$ depends on the first toss only:
+$\sigma(S_1)=\{\emptyset,\Omega_2,\{HH,HT\},\{TH,TT\}\}$.}
+
+\passo{2 --- reduction}{Pairs with $\emptyset$ or $\Omega_2$ satisfy the product rule trivially. If
+$Q(A\cap B)=Q(A)Q(B)$, the same holds for $(A^c,B)$, $(A,B^c)$, $(A^c,B^c)$ (e.g.\
+$Q(A^c\cap B)=Q(B)-Q(A\cap B)=Q(B)(1-Q(A))$). So it suffices to test the single pair $(A,B)$.}
+
+\passo{3 --- (iii) under $\tP$}{$\tP(A\cap B)=\tP\{HT\}=\frac14$, $\tP(A)=\frac12$, $\tP(B)=\frac12$, and
+$\frac14=\frac12\cdot\frac12$. By Step 2, $\sigma(X)$ and $\sigma(S_1)$ are independent under $\tP$.}
+
+\passo{4 --- (iv) under $\PP$}{$\PP(A\cap B)=\PP\{HT\}=\frac29$, $\PP(A)=\frac29+\frac29=\frac49$,
+$\PP(B)=\frac49+\frac29=\frac23$, and $\PP(A)\PP(B)=\frac{8}{27}\ne\frac29=\frac{6}{27}$. Not independent.}
+
+\passo{5 --- (v)}{Under $\PP$ the tosses are i.i.d.\ with $p=\frac23$ (indeed $\PP(HH)=p^2$,
+$\PP(HT)=pq$, $\PP(TT)=q^2$ with $q=\frac13$). Then
+\[
+\PP\{S_1=8\mid X=1\}=\frac{\PP\{HT\}}{\PP\{HT,TH\}}=\frac{2/9}{4/9}=\frac12\ne\frac23,\qquad
+\PP\{S_1=8\mid X=0\}=\frac{4/9}{5/9}=\frac45 .
+\]
+Knowing that the tosses differ tells us that exactly one head and one tail occurred, and the two
+orders $HT,TH$ have equal probability $pq$: the bias toward $H$ on the first toss disappears. Under
+$\tP$ ($p=q=\frac12$) the event ``the tosses differ'' has probability $\frac12$ whatever the first toss
+is, which is why independence holds there and only there.}
+
+\passo{6 --- the change of measure behind it}{$Z=\tP/\PP$ equals $\frac9{16},\frac98,\frac98,\frac94$ on
+$HH,HT,TH,TT$, with $\E Z=\frac49\cdot\frac9{16}+2\cdot\frac29\cdot\frac98+\frac19\cdot\frac94=1$. $Z$ is
+not a function of $S_1$ alone or of $X$ alone, so reweighting by $Z$ changes the joint law of
+$(X,S_1)$ and can create or destroy independence.}
+
+\par\textbf{Answer.} (i) $\{\emptyset,\Omega_2,\{HT,TH\},\{HH,TT\}\}$; (ii)
+$\{\emptyset,\Omega_2,\{HH,HT\},\{TH,TT\}\}$; (iii) $\frac14=\frac12\cdot\frac12$; (iv)
+$\frac29\ne\frac49\cdot\frac23=\frac8{27}$; (v) $\PP\{S_1=8\mid X=1\}=\frac12$, not $\frac23$. Agrees with
+the S-II manual.
+\refbib{rules/02\_probability-martingales-implied-rate.md (``Change of measure''); deck class-02,
+``Change of measure (Shreve II, 1.6)''; S-II \S2.2 and \S1.6.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Change of measure for an exponential random variable (medium).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance II}, Springer 2004, Ch.~1, Exercise~1.14, printed
+p.~47 [PDF p.~67]; solution in the on-disk S-II solution manual, pp.~8--9 [PDF pp.~8--9].}
+
+\textbf{Exercise 1.14 (Change of measure for an exponential random variable).} Let $X$ be a
+nonnegative random variable defined on a probability space $(\Omega,\F,\PP)$ with the
+\emph{exponential distribution}, which is
+\[
+\PP\{X\le a\}=1-e^{-\lambda a},\quad a\ge0,
+\]
+where $\lambda$ is a positive constant. Let $\tilde\lambda$ be another positive constant, and define
+\[
+Z=\frac{\tilde\lambda}{\lambda}e^{-(\tilde\lambda-\lambda)X}.
+\]
+Define $\tP$ by
+\[
+\tP(A)=\int_A Z\,d\PP\quad\text{for all }A\in\F .
+\]
+\begin{enumerate}[label=(\roman*)]
+\item Show that $\tP(\Omega)=1$.
+\item Compute the cumulative distribution function $\tP\{X\le a\}$ for $a\ge0$ for the random variable
+$X$ under the probability measure $\tP$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $f(x)=\lambda e^{-\lambda x}\ind_{\{x\ge0\}}$: the $\PP$-density of $X$ (derivative of the CDF).
+\item S-II Theorem 1.5.2: $\E\,g(X)=\int g(x)f(x)\,dx$ for Borel $g$ with $\E|g(X)|<\infty$.
+\end{notacao}
+
+\passo{1 --- $\tP$ is a measure}{$Z>0$, so $\tP(A)\ge0$, and countable additivity follows from monotone
+convergence: $\tP(\cup A_n)=\E[Z\sum\ind_{A_n}]=\sum\E[Z\ind_{A_n}]$ for disjoint $A_n$. What remains
+is $\tP(\Omega)=1$.}
+
+\passo{2 --- (i)}{$Z=g(X)$ with $g(x)=\frac{\tilde\lambda}{\lambda}e^{-(\tilde\lambda-\lambda)x}$, so by
+Theorem 1.5.2
+\[
+\tP(\Omega)=\E Z=\int_0^\infty\frac{\tilde\lambda}{\lambda}e^{-(\tilde\lambda-\lambda)x}\,\lambda e^{-\lambda x}\,dx
+=\int_0^\infty\tilde\lambda e^{-\tilde\lambda x}\,dx=\Bigl[-e^{-\tilde\lambda x}\Bigr]_0^\infty=1 .
+\]
+The integral converges because $\tilde\lambda>0$, even when $\tilde\lambda<\lambda$ (then $Z$ is
+unbounded, but $Ze^{-\lambda x}$ still decays).}
+
+\passo{3 --- (ii)}{With $g_a(x)=g(x)\ind_{\{x\le a\}}$,
+\[
+\tP\{X\le a\}=\E[Z\ind_{\{X\le a\}}]=\int_0^a\tilde\lambda e^{-\tilde\lambda x}\,dx=1-e^{-\tilde\lambda a},\qquad a\ge0 .
+\]
+So under $\tP$, $X$ is exponential with rate $\tilde\lambda$.}
+
+\passo{4 --- reading the result}{$Z=\tilde f(X)/f(X)$ with $\tilde f(x)=\tilde\lambda e^{-\tilde\lambda x}$:
+the Radon--Nikod\'ym derivative is the likelihood ratio of the target density to the original one,
+evaluated at $X$. Because $Z>0$ a.s., $\PP$ and $\tP$ are equivalent (same null sets), as required
+of a risk-neutral measure; e.g.\ $\tP\{X<0\}=0=\PP\{X<0\}$.}
+
+\par\textbf{Answer.} (i) $\tP(\Omega)=\int_0^\infty\tilde\lambda e^{-\tilde\lambda x}dx=1$;
+(ii) $\tP\{X\le a\}=1-e^{-\tilde\lambda a}$, $a\ge0$. Agrees with the S-II manual.
+\refbib{rules/02\_probability-martingales-implied-rate.md (``Change of measure (S-II 1.6)''); deck
+class-02, ``Change of measure (Shreve II, 1.6)''; S-II \S1.6 (Example 1.6.6, normal case).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{State price densities and the Asian option (medium).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance I: The Binomial Asset Pricing Model}, Springer
+2004, Ch.~3, Exercise~3.4. The S-I book is not on disk; the statement is reproduced from Zeng's on-disk
+S-I solution manual, pp.~24--25 [PDF pp.~24--25], which also gives the solution (answers stated in the
+exercise itself for (ii) and (iv)).}
+
+This problem refers to the model of Example 3.1.2, whose Radon--Nikod\'ym process $Z_n$ appears in
+Figure 3.2.1.
+\begin{enumerate}[label=(\roman*)]
+\item Compute the state price densities
+\[
+\begin{gathered}
+\zeta_3(HHH),\quad \zeta_3(HHT)=\zeta_3(HTH)=\zeta_3(THH),\\ \zeta_3(HTT)=\zeta_3(THT)=\zeta_3(TTH),\quad \zeta_3(TTT)
+\end{gathered}
+\]
+explicitly.
+\item Use the numbers computed in (i) in formula (3.1.10) to find the time-zero price of the Asian
+option of Exercise 1.8 of Chapter 1. You should get $v_0(4,4)$ computed in part (ii) of that exercise.
+\item Compute also the state price densities $\zeta_2(HT)=\zeta_2(TH)$.
+\item Use the risk-neutral pricing formula (3.2.6) in the form
+\[
+V_2(HT)=\frac{1}{\zeta_2(HT)}\E_2[\zeta_3V_3](HT),\qquad V_2(TH)=\frac{1}{\zeta_2(TH)}\E_2[\zeta_3V_3](TH)
+\]
+to compute $V_2(HT)$ and $V_2(TH)$. You should get $V_2(HT)=v_2(4,16)$ and $V_2(TH)=v_2(4,10)$, where
+$v_2(s,y)$ was computed in part (ii) of Exercise 1.8 of Chapter 1. Note that $V_2(HT)\ne V_2(TH)$.
+\end{enumerate}
+\begin{refmaterial}
+\emph{Exercise 1.8 of Chapter 1 (S-I), from the manual, p.~7:} ``\textbf{Exercise 1.8. (Asian option).}
+Consider the three-period model of Example 1.3.1, with $S_0=4$, $u=2$, $d=\frac12$, and take the
+interest rate $r=\frac14$, so that $\tilde p=\tilde q=\frac12$. For $n=0,1,2,3$, define
+$Y_n=\sum_{k=0}^nS_k$ to be the sum of the stock prices between times zero and $n$. Consider an
+\emph{Asian call option} that expires at time three and has strike $K=4$ (i.e., whose payoff at time
+three is $\bigl(\frac14Y_3-4\bigr)^+$). This is like a European call, except the payoff of the option is
+based on the average stock price rather than the final stock price. Let $v_n(s,y)$ denote the price of
+this option at time $n$ if $S_n=s$ and $Y_n=y$. In particular, $v_3(s,y)=\bigl(\frac14y-4\bigr)^+$.
+(i) Develop an algorithm for computing $v_n$ recursively. In particular, write a formula for $v_n$ in
+terms of $v_{n+1}$. (ii) Apply the algorithm developed in (i) to compute $v_0(4,4)$, the price of the
+Asian option at time zero.'' (The manual notes that the textbook says ``Example 1.2.1'' by mistake.)
+The tree of $(S_n,Y_n)$ (manual, Exercise 1.8 figure):
+\begin{center}\small
+\begin{tabular}{lcccccccc}
+\toprule
+$\omega$ & $HHH$ & $HHT$ & $HTH$ & $HTT$ & $THH$ & $THT$ & $TTH$ & $TTT$\\
+\midrule
+$S_3$ & 32 & 8 & 8 & 2 & 8 & 2 & 2 & 0.5\\
+$Y_3$ & 60 & 36 & 24 & 18 & 18 & 12 & 9 & 7.5\\
+\bottomrule
+\end{tabular}\\[2pt]
+$S_1(H)=8,\ Y_1(H)=12;\ S_1(T)=2,\ Y_1(T)=6;\ S_2(HH)=16,\ Y_2(HH)=28;\ S_2(HT)=4,\ Y_2(HT)=16;$\\
+$S_2(TH)=4,\ Y_2(TH)=10;\ S_2(TT)=1,\ Y_2(TT)=7$.
+\end{center}
+\emph{Example 3.1.2, Figure 3.2.1 and formulas (3.1.5), (3.1.10), (3.2.6), as the manual uses them (the
+book is not on disk):} the same three-period model ($S_0=4$, $u=2$, $d=\frac12$, $r=\frac14$,
+$\tilde p=\tilde q=\frac12$) with actual probabilities $p=\frac23$, $q=\frac13$; Radon--Nikod\'ym
+derivative $Z(\omega)=\tP(\omega)/\PP(\omega)$ and process $Z_n=\E_n[Z]$ (Figure 3.2.1); (3.1.5): state
+price density $\zeta(\omega)=Z(\omega)/(1+r)^N$; (3.1.10): $V_0=\sum_{\omega\in\Omega}V_N(\omega)\zeta(\omega)\PP(\omega)$;
+$\zeta_n=Z_n/(1+r)^n$; (3.2.6): $V_n=\frac{1}{\zeta_n}\E_n[\zeta_NV_N]$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $h(\omega)$, $t(\omega)$: number of heads, tails in $\omega$; $\PP(\omega)=p^hq^t$,
+$\tP(\omega)=\tilde p^h\tilde q^t$.
+\item $Z_n=\E_n[Z_3]$, $\zeta_n=Z_n/(1+r)^n$; $V_3=(\frac14Y_3-4)^+$; $\E_n$: conditional expectation
+under $\PP$ given the first $n$ tosses.
+\end{notacao}
+
+\passo{1 --- the Radon--Nikod\'ym derivative}{$Z(\omega)=\bigl(\tilde p/p\bigr)^h\bigl(\tilde q/q\bigr)^t
+=(\frac34)^h(\frac32)^t$, so $Z(HHH)=\frac{27}{64}$, $Z(\text{2H})=\frac{27}{32}$,
+$Z(\text{1H})=\frac{27}{16}$, $Z(TTT)=\frac{27}{8}$. Since $Z$ is a product of one factor per toss and
+the tosses are $\PP$-independent with $\E[\tilde p/p\ \text{or}\ \tilde q/q]=p\frac{\tilde p}{p}+q\frac{\tilde q}{q}=1$,
+$Z_n=\E_n[Z]=(\frac34)^{h_n}(\frac32)^{t_n}$ (counts over the first $n$ tosses).}
+
+\passo{2 --- (i) $\zeta_3$}{$(1+r)^3=\frac{125}{64}$, so $\zeta_3=\frac{64}{125}Z$:
+\[
+\begin{gathered}
+\zeta_3(HHH)=\tfrac{27}{125}=0.216,\quad \zeta_3(\text{2H})=\tfrac{54}{125}=0.432,\\
+\zeta_3(\text{1H})=\tfrac{108}{125}=0.864,\quad \zeta_3(TTT)=\tfrac{216}{125}=1.728 .
+\end{gathered}
+\]}
+
+\passo{3 --- why (3.1.10) prices}{Risk-neutral pricing gives
+$V_0=\tE\bigl[V_3/(1+r)^3\bigr]=\sum_\omega\tP(\omega)\frac{V_3(\omega)}{(1+r)^3}
+=\sum_\omega\PP(\omega)Z(\omega)\frac{V_3(\omega)}{(1+r)^3}=\E[\zeta_3V_3]$. Note
+$\zeta_3(\omega)\PP(\omega)=\tP(\omega)/(1+r)^3=\frac18\cdot\frac{64}{125}=0.064$ for every $\omega$:
+the time-0 price of the Arrow security paying 1 in state $\omega$.}
+
+\passo{4 --- (ii) $V_0$}{Payoffs $V_3=(\frac14Y_3-4)^+$: $HHH$: $11$; $HHT$: $5$; $HTH$: $2$;
+$HTT$: $0.5$; $THH$: $0.5$; $THT,TTH,TTT$: $0$. With $\PP=\frac8{27},\frac4{27},\frac2{27}$ for
+3, 2, 1 heads,
+\[
+V_0=0.216\cdot11\cdot\tfrac8{27}+0.432\,(5+2+0.5)\tfrac4{27}+0.864\cdot0.5\cdot\tfrac2{27}
+=\frac{19.008+12.96+0.864}{27}=1.216,
+\]
+and, by Step 3, $V_0=0.064\,(11+5+2+0.5+0.5)=0.064\cdot19=1.216$. Backward induction of Exercise 1.8,
+$v_n(s,y)=\frac25\bigl[v_{n+1}(2s,y+2s)+v_{n+1}(\frac s2,y+\frac s2)\bigr]$, gives $v_2(16,28)=6.4$,
+$v_2(4,16)=1$, $v_2(4,10)=0.2$, $v_2(1,7)=0$, $v_1(8,12)=2.96$, $v_1(2,6)=0.08$ and
+$v_0(4,4)=\frac25(2.96+0.08)=1.216$, as the exercise says.}
+
+\passo{5 --- (iii) $\zeta_2$}{$Z_2(HT)=Z_2(TH)=\frac34\cdot\frac32=\frac98$, $(1+r)^2=\frac{25}{16}$, so
+$\zeta_2(HT)=\zeta_2(TH)=\frac98\cdot\frac{16}{25}=\frac{18}{25}=0.72$. Check via the martingale property
+of $Z$: $\zeta_2(HT)=\frac{(1+r)^3}{(1+r)^2}\E_2[\zeta_3](HT)=1.25\bigl(\frac23\cdot0.432+\frac13\cdot0.864\bigr)=1.25\cdot0.576=0.72$.}
+
+\passo{6 --- why (3.2.6)}{For $\F_3$-measurable $Y$, the change-of-measure formula for conditional
+expectations is $\tE_n[Y]=\frac{1}{Z_n}\E_n[Z_3Y]$ (check partial averaging on each atom $A$ of
+$\F_n$: $\E[\ind_AZ_n\tE_n Y]=\tE[\ind_A\tE_nY]=\tE[\ind_AY]=\E[\ind_AZ_3Y]$). With
+$Y=V_3/(1+r)^{3-n}$:
+\[
+V_n=\tE_n\Bigl[\frac{V_3}{(1+r)^{3-n}}\Bigr]=\frac{(1+r)^n}{Z_n}\E_n\Bigl[\frac{Z_3V_3}{(1+r)^3}\Bigr]=\frac{1}{\zeta_n}\E_n[\zeta_3V_3].
+\]}
+
+\passo{7 --- (iv) $V_2$}{Under $\PP$ the third toss is $H$ with probability $\frac23$:
+\[
+V_2(HT)=\frac{1}{0.72}\Bigl[\tfrac23\cdot0.432\cdot2+\tfrac13\cdot0.864\cdot0.5\Bigr]=\frac{0.576+0.144}{0.72}=1,\]\[
+V_2(TH)=\frac{1}{0.72}\Bigl[\tfrac23\cdot0.432\cdot0.5+\tfrac13\cdot0.864\cdot0\Bigr]=\frac{0.144}{0.72}=0.2 .
+\]
+These equal $v_2(4,16)=1$ and $v_2(4,10)=0.2$. $S_2(HT)=S_2(TH)=4$ but $Y_2$ differs (16 vs 10): the
+Asian payoff is path dependent, so $V_2(HT)\ne V_2(TH)$.}
+
+\par\textbf{Answer.} $\zeta_3=0.216,\ 0.432,\ 0.864,\ 1.728$ (3, 2, 1, 0 heads); $V_0=1.216=v_0(4,4)$;
+$\zeta_2(HT)=\zeta_2(TH)=0.72$; $V_2(HT)=1$, $V_2(TH)=0.2$. Agrees with the S-I manual.
+\refbib{rules/02\_probability-martingales-implied-rate.md (``State prices (S-I ch.~3)''); deck class-02,
+``Radon--Nikodym process and state prices'' and ``Worked example: state prices on the two-period tree'';
+S-I \S3.1--3.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{The symmetric random walk: martingales and a discrete It\^o integral (medium).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance I}, Springer 2004, Ch.~2, Exercises~2.4 and 2.5.
+The S-I book is not on disk; statements reproduced from Zeng's on-disk S-I solution manual,
+pp.~12--13 [PDF pp.~12--13], which also gives the solutions; no answer in the statements.}
+
+\textbf{Exercise 2.4.} Toss a coin repeatedly. Assume the probability of head on each toss is $\frac12$,
+as is the probability of tail. Let $X_j=1$ if the $j$th toss results in a head and $X_j=-1$ if the
+$j$th toss results in a tail. Consider the stochastic process $M_0,M_1,M_2,\dots$ defined by $M_0=0$ and
+\[
+M_n=\sum_{j=1}^nX_j,\quad n\ge1.
+\]
+This is called a \emph{symmetric random walk}; with each head, it steps up one, and with each tail, it
+steps down one.
+\begin{enumerate}[label=(\roman*)]
+\item Using the properties of Theorem 2.3.2, show that $M_0,M_1,M_2,\dots$ is a martingale.
+\item Let $\sigma$ be a positive constant and, for $n\ge0$, define
+\[
+S_n=e^{\sigma M_n}\Bigl(\frac{2}{e^\sigma+e^{-\sigma}}\Bigr)^n .
+\]
+Show that $S_0,S_1,S_2,\dots$ is a martingale. Note that even though the symmetric random walk $M_n$
+has no tendency to grow, the ``geometric symmetric random walk'' $e^{\sigma M_n}$ does have a tendency
+to grow. This is the result of putting a martingale into the (convex) exponential function (see
+Exercise 2.3). In order to again have a martingale, we must ``discount'' the geometric symmetric random
+walk, using the term $\frac{2}{e^\sigma+e^{-\sigma}}$ as the discount rate. This term is strictly less
+than one unless $\sigma=0$.
+\end{enumerate}
+\textbf{Exercise 2.5.} Let $M_0,M_1,M_2,\dots$ be the symmetric random walk of Exercise 2.4, and define
+$I_0=0$ and
+\[
+I_n=\sum_{j=0}^{n-1}M_j(M_{j+1}-M_j),\quad n=1,2,\dots .
+\]
+\begin{enumerate}[label=(\roman*)]
+\item Show that
+\[
+I_n=\frac12M_n^2-\frac n2 .
+\]
+\item Let $n$ be an arbitrary nonnegative integer, and let $f(i)$ be an arbitrary function of a
+variable $i$. In terms of $n$ and $f$, define another function $g(i)$ satisfying
+\[
+\E_n[f(I_{n+1})]=g(I_n).
+\]
+Note that although the function $g(I_n)$ on the right-hand side of this equation may depend on $n$,
+the only random variable that may appear in its argument is $I_n$; the random variable $M_n$ may not
+appear. You will need to use the formula in part (i). The conclusion of part (ii) is that the process
+$I_0,I_1,I_2,\dots$ is a Markov process.
+\end{enumerate}
+\begin{refmaterial}
+\emph{Exercise 2.3 (manual, p.~12):} ``Show that a convex function of a martingale is a submartingale.
+In other words, let $M_0,M_1,\dots,M_N$ be a martingale and let $\varphi$ be a convex function. Show that
+$\varphi(M_0),\varphi(M_1),\dots,\varphi(M_N)$ is a submartingale.'' \emph{S-I Theorem 2.3.2} lists the
+properties of $\E_n$: linearity, taking out what is known, iterated conditioning, independence
+($\E_n[X]=\E X$ if $X$ depends only on tosses $n+1,\dots,N$), conditional Jensen (same list as in Q1).
+$\E_n$ denotes conditional expectation given the first $n$ tosses.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\F_n$: information of the first $n$ tosses; $\E_n=\E[\,\cdot\mid\F_n]$; $X_{n+1}$ is independent of
+$\F_n$ with $\PP(X_{n+1}=\pm1)=\frac12$.
+\item $c(\sigma)=\frac{e^\sigma+e^{-\sigma}}{2}=\cosh\sigma=\E e^{\sigma X_{n+1}}$.
+\end{notacao}
+
+\passo{1 --- 2.4(i)}{$M_n$ is $\F_n$-measurable and $|M_n|\le n$ (integrable). By linearity, taking out
+what is known and independence,
+$\E_n[M_{n+1}]=\E_n[M_n]+\E_n[X_{n+1}]=M_n+\E X_{n+1}=M_n+\frac12-\frac12=M_n$.}
+
+\passo{2 --- 2.4(ii)}{$S_n$ is $\F_n$-measurable and bounded by $e^{\sigma n}$. Write
+$S_{n+1}=S_n\,e^{\sigma X_{n+1}}/c(\sigma)$. Then
+\[
+\E_n[S_{n+1}]=\frac{S_n}{c(\sigma)}\E_n\bigl[e^{\sigma X_{n+1}}\bigr]=\frac{S_n}{c(\sigma)}\cdot\frac{e^\sigma+e^{-\sigma}}{2}=S_n .
+\]
+The discount factor $1/c(\sigma)<1$ for $\sigma\ne0$: by AM--GM, $\frac{e^\sigma+e^{-\sigma}}2>\sqrt{e^\sigma e^{-\sigma}}=1$
+(equivalently, Jensen: $\E e^{\sigma X}>e^{\sigma\E X}=1$, the submartingale effect of Exercise 2.3,
+since $\E_n e^{\sigma M_{n+1}}=c(\sigma)e^{\sigma M_n}>e^{\sigma M_n}$).}
+
+\passo{3 --- 2.5(i), algebra}{For any reals $x,y$: $x(y-x)=\frac12(y^2-x^2)-\frac12(y-x)^2$. With
+$x=M_j$, $y=M_{j+1}$ and $(M_{j+1}-M_j)^2=X_{j+1}^2=1$:
+\[
+I_n=\sum_{j=0}^{n-1}\Bigl[\tfrac12(M_{j+1}^2-M_j^2)-\tfrac12\Bigr]=\tfrac12(M_n^2-M_0^2)-\tfrac n2=\tfrac12M_n^2-\tfrac n2 .
+\]
+This is the discrete form of $\int_0^TW\,dW=\frac12W_T^2-\frac12T$: the $-\frac n2$ is half the quadratic
+variation $\sum(\Delta M)^2=n$.}
+
+\passo{4 --- $I$ is a martingale}{$\E_n[I_{n+1}-I_n]=\E_n[M_nX_{n+1}]=M_n\E X_{n+1}=0$ (a martingale
+transform). Consistently, $\E_n[M_{n+1}^2-(n+1)]=M_n^2+2M_n\E X_{n+1}+1-(n+1)=M_n^2-n$.}
+
+\passo{5 --- 2.5(ii), Markov}{$I_{n+1}=I_n+M_nX_{n+1}$, and $X_{n+1}$ is independent of $\F_n$, so by the
+independence lemma
+$\E_n[f(I_{n+1})]=\frac12f(I_n+M_n)+\frac12f(I_n-M_n)$. This expression is symmetric in $\pm M_n$, so it
+depends on $M_n$ only through $|M_n|$, and by (i) $|M_n|=\sqrt{2I_n+n}$. Hence
+\[
+g(x)=\tfrac12\Bigl[f\bigl(x+\sqrt{2x+n}\bigr)+f\bigl(x-\sqrt{2x+n}\bigr)\Bigr]
+\]
+satisfies $\E_n[f(I_{n+1})]=g(I_n)$, so $I$ is Markov (with time-dependent transition). Note that $I_n$
+does not determine $M_n$ (only $|M_n|$); the symmetry of the step makes the sign irrelevant.}
+
+\par\textbf{Answer.} $M$ and $S_n=e^{\sigma M_n}(\cosh\sigma)^{-n}$ are martingales;
+$I_n=\frac12M_n^2-\frac n2$; $g(x)=\frac12[f(x+\sqrt{2x+n})+f(x-\sqrt{2x+n})]$. Agrees with the S-I
+manual (the check script verifies (i) on all $2^{10}$ paths of length 10 and (ii) for a test $f$).
+\refbib{rules/02\_probability-martingales-implied-rate.md (``Martingales''); deck class-02,
+``Martingales''; S-I \S2.4--2.5; rules/04\_ito-calculus.md (canonical example) for the continuous analogue.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{First passage time of a random walk with upward drift (hard).}
+\fonte{Shreve, \textit{Stochastic Calculus for Finance I}, Springer 2004, Ch.~5, Exercise~5.2. The S-I
+book is not on disk; statement reproduced from Zeng's on-disk S-I solution manual, pp.~38--39
+[PDF pp.~38--39], which also gives the solution; no answer in the statement.}
+
+\textbf{Exercise 5.2 (First passage time for random walk with upward drift).} Consider the asymmetric
+random walk with probability $p$ for an up step and probability $q=1-p$ for a down step, where
+$\frac12<p<1$ so that $0<q<\frac12$. In the notation of (5.2.1), let $\tau_1$ be the first time the
+random walk starting from level 0 reaches level 1. If the random walk never reaches this level, then
+$\tau_1=\infty$.
+\begin{enumerate}[label=(\roman*)]
+\item Define $f(\sigma)=pe^\sigma+qe^{-\sigma}$. Show that $f(\sigma)>1$ for all $\sigma>0$.
+\item Show that, when $\sigma>0$, the process
+\[
+S_n=e^{\sigma M_n}\Bigl(\frac{1}{f(\sigma)}\Bigr)^n
+\]
+is a martingale.
+\item Show that, for $\sigma>0$,
+\[
+e^{-\sigma}=\E\Bigl[\ind_{\{\tau_1<\infty\}}\Bigl(\frac{1}{f(\sigma)}\Bigr)^{\tau_1}\Bigr].
+\]
+Conclude that $\PP(\tau_1<\infty)=1$.
+\item Compute $\E\alpha^{\tau_1}$ for $\alpha\in(0,1)$.
+\item Compute $\E\tau_1$.
+\end{enumerate}
+\begin{refmaterial}
+(5.2.1) is the random-walk notation of S-I \S5.2: $M_0=0$, $M_n=\sum_{j=1}^nX_j$, with $X_j=1$ if the
+$j$th toss is a head and $X_j=-1$ if it is a tail (as in Exercise 2.4, Q6 above), here with
+$\PP(X_j=1)=p$, $\PP(X_j=-1)=q$. S-I Theorem 4.3.2 (optional sampling, used in the manual's solution):
+a martingale stopped at a stopping time, $M_{n\wedge\tau}$, is a martingale.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\F_n$: first $n$ tosses; $\tau_1=\min\{n:M_n=1\}$ ($\min\emptyset=\infty$), a stopping time.
+\item $f(\sigma)=\E e^{\sigma X_1}$ (moment generating function of one step); $\alpha=1/f(\sigma)$.
+\end{notacao}
+
+\passo{1 --- (i)}{$f(0)=p+q=1$ and $f'(\sigma)=pe^\sigma-qe^{-\sigma}>p-q>0$ for $\sigma>0$ (since
+$e^\sigma>1>e^{-\sigma}$ and $p>q$). So $f$ is strictly increasing on $[0,\infty)$ and $f(\sigma)>1$.}
+
+\passo{2 --- (ii)}{$S_{n+1}=S_n\,e^{\sigma X_{n+1}}/f(\sigma)$ with $X_{n+1}$ independent of $\F_n$, so
+$\E_n[S_{n+1}]=\frac{S_n}{f(\sigma)}(pe^\sigma+qe^{-\sigma})=S_n$; $S_n\le e^{\sigma n}$ is integrable.}
+
+\passo{3 --- (iii), stopped martingale}{By optional sampling, $S_{n\wedge\tau_1}$ is a martingale, so
+$\E S_{n\wedge\tau_1}=S_0=1$ for all $n$. Before $\tau_1$ the walk is $\le0$ and at $\tau_1$ it equals 1,
+so $M_{n\wedge\tau_1}\le1$ and, as $f(\sigma)>1$,
+\[
+0<S_{n\wedge\tau_1}=e^{\sigma M_{n\wedge\tau_1}}f(\sigma)^{-(n\wedge\tau_1)}\le e^\sigma .
+\]}
+
+\passo{4 --- (iii), the limit}{On $\{\tau_1<\infty\}$: $S_{n\wedge\tau_1}\to S_{\tau_1}=e^\sigma f(\sigma)^{-\tau_1}$.
+On $\{\tau_1=\infty\}$: $S_{n\wedge\tau_1}=S_n\le e^\sigma f(\sigma)^{-n}\to0$. By bounded convergence
+(dominating constant $e^\sigma$),
+\[
+1=\lim_n\E S_{n\wedge\tau_1}=\E\bigl[\ind_{\{\tau_1<\infty\}}e^\sigma f(\sigma)^{-\tau_1}\bigr]
+\ \Longrightarrow\ e^{-\sigma}=\E\bigl[\ind_{\{\tau_1<\infty\}}f(\sigma)^{-\tau_1}\bigr].
+\]
+Now let $\sigma\downarrow0$: $f(\sigma)\downarrow1$, so $\ind_{\{\tau_1<\infty\}}f(\sigma)^{-\tau_1}\uparrow\ind_{\{\tau_1<\infty\}}$
+(bounded by 1). Bounded convergence gives $1=e^{0}=\PP(\tau_1<\infty)$.}
+
+\passo{5 --- (iv), invert $\alpha=1/f(\sigma)$}{As $\sigma$ runs over $(0,\infty)$, $f(\sigma)$ runs
+continuously and increasingly over $(1,\infty)$, so $\alpha=1/f(\sigma)$ covers $(0,1)$. With
+$x=e^\sigma$: $\alpha(px+q/x)=1\iff p\alpha x^2-x+q\alpha=0\iff x=\frac{1\pm\sqrt{1-4pq\alpha^2}}{2p\alpha}$
+($1-4pq\alpha^2>0$ since $4pq\le1$ and $\alpha<1$). The two roots have product $q/p<1$, so at most one
+exceeds 1; the $\sigma>0$ we need ($x>1$) is the larger root, $e^\sigma=\frac{1+\sqrt{1-4pq\alpha^2}}{2p\alpha}$.
+Since $\PP(\tau_1<\infty)=1$, (iii) reads $\E\alpha^{\tau_1}=e^{-\sigma}$:
+\begin{equation}
+\E\alpha^{\tau_1}=\frac{2p\alpha}{1+\sqrt{1-4pq\alpha^2}}=\frac{1-\sqrt{1-4pq\alpha^2}}{2q\alpha},\qquad 0<\alpha<1,\label{q7:gf}
+\end{equation}
+the second form by multiplying numerator and denominator by $1-\sqrt{1-4pq\alpha^2}$.}
+
+\passo{6 --- (v), differentiate at $\alpha=1$}{For $\alpha\in(0,1)$, $\frac{d}{d\alpha}\E\alpha^{\tau_1}=\E[\tau_1\alpha^{\tau_1-1}]$
+(power series with nonnegative coefficients), and $\tau_1\alpha^{\tau_1-1}\uparrow\tau_1$ as
+$\alpha\uparrow1$, so by monotone convergence $\E\tau_1=\lim_{\alpha\uparrow1}\varphi'(\alpha)$ with
+$\varphi$ the right side of \eqref{q7:gf}. Put $s(\alpha)=\sqrt{1-4pq\alpha^2}$, $s'=-4pq\alpha/s$:
+\[
+\varphi'(\alpha)=\frac{-s'(\alpha)\,\alpha-(1-s(\alpha))}{2q\alpha^2}=\frac{\dfrac{4pq\alpha^2}{s(\alpha)}-1+s(\alpha)}{2q\alpha^2}.
+\]
+At $\alpha=1$, $s(1)=\sqrt{1-4pq}=\sqrt{(p+q)^2-4pq}=p-q$, so
+\[
+\E\tau_1=\frac{\frac{4pq}{p-q}-1+p-q}{2q}=\frac{\frac{4pq}{p-q}-2q}{2q}=\frac{2p}{p-q}-1=\frac{p+q}{p-q}=\frac{1}{2p-1}.
+\]}
+
+\passo{7 --- cross-check by Wald}{$M_n-(p-q)n$ is a martingale, so by optional sampling
+$\E M_{n\wedge\tau_1}=(p-q)\E[n\wedge\tau_1]$. Since $M_{n\wedge\tau_1}\le1$, $(p-q)\E[n\wedge\tau_1]\le1$
+and monotone convergence gives $\E\tau_1\le1/(p-q)<\infty$. Then $|M_{n\wedge\tau_1}|\le\tau_1$ (one unit
+per step) is an integrable bound, and dominated convergence gives $\E M_{n\wedge\tau_1}\to\E M_{\tau_1}=1$,
+so $(p-q)\E\tau_1=1$. Also, $\PP(\tau_1=2k+1)=C_kp^{k+1}q^k$ ($C_k$ the Catalan numbers); summing this
+series numerically reproduces \eqref{q7:gf} and $1/(2p-1)$ (check script, e.g.\ $p=0.6$: $\E\tau_1=5$).}
+
+\par\textbf{Answer.} (i) $f$ increases from $f(0)=1$; (ii) one-step computation; (iii)
+$\PP(\tau_1<\infty)=1$; (iv) $\E\alpha^{\tau_1}=\frac{1-\sqrt{1-4pq\alpha^2}}{2q\alpha}$; (v)
+$\E\tau_1=\frac1{2p-1}$. Agrees with the S-I manual.
+\refbib{rules/02\_probability-martingales-implied-rate.md (``random walk, first-passage times''); deck
+class-02, ``Martingales''; S-I \S5.2 (symmetric case) and \S4.3 (optional sampling); continuous analogue
+$\E e^{-\lambda\tau_a}=e^{-a\sqrt{2\lambda}}$ in rules/03\_brownian-motion-paths.md.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{The implied risk-free rate from put--call parity (basic).}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson 2018,
+Ch.~11, Further Question 11.23, printed p.~275 [PDF p.~308]; solution in the on-disk Student Solutions
+Manual (Pearson 2014), Problem 11.23, PDF p.~117.}
+
+The prices of European call and put options on a non-dividend-paying stock with an expiration date in
+12 months and a strike price of \$120 are \$20 and \$5, respectively. The current stock price is
+\$130. What is the implied risk-free rate?
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $c,p$: European call and put prices; $S_0$: stock price; $K$: strike; $T$: maturity in years;
+$r$: continuously compounded risk-free rate.
+\end{notacao}
+
+\passo{1 --- parity by static replication}{Portfolio A: one call plus a zero-coupon bond paying $K$ at
+$T$ (cost $c+Ke^{-rT}$). Portfolio C: one put plus one share (cost $p+S_0$). At $T$ both are worth
+$\max(S_T,K)$ in every state: if $S_T\ge K$, A pays $(S_T-K)+K$ and C pays $0+S_T$; if $S_T<K$, A pays
+$0+K$ and C pays $(K-S_T)+S_T$. Two European portfolios with identical payoffs and no intermediate
+cash flows must cost the same (otherwise buy the cheap one, sell the dear one), so
+\begin{equation}
+c+Ke^{-rT}=p+S_0 .\label{q8:pcp}
+\end{equation}}
+
+\passo{2 --- solve for $r$}{From \eqref{q8:pcp}, $e^{-rT}=\dfrac{p+S_0-c}{K}$, so
+$r=-\dfrac1T\ln\dfrac{p+S_0-c}{K}$. With $c=20$, $p=5$, $S_0=130$, $K=120$, $T=1$:
+\[
+e^{-r}=\frac{5+130-20}{120}=\frac{115}{120}=\frac{23}{24},\qquad r=-\ln\frac{23}{24}=0.04256 .
+\]}
+
+\passo{3 --- reading}{$p+S_0-c$ is the price of a synthetic zero-coupon bond paying $K$ at $T$ (long
+stock, long put, short call); the rate is read off that synthetic bond. Only European options make
+this exact (American early exercise breaks Step 1).}
+
+\par\textbf{Answer.} $r=-\ln(115/120)=4.26\%$ per annum, continuously compounded. Agrees with the SSM.
+\refbib{rules/02\_probability-martingales-implied-rate.md (``Put--call parity''); deck class-02,
+``Put--call parity: a model-free no-arbitrage relation''; Hull \S11.4, eq.~(11.6), printed pp.~263--266.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{Parity with discrete dividends and the arbitrage when it fails (medium).}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson 2018,
+Ch.~11, Practice Questions 11.14 and 11.15, printed p.~274 [PDF p.~307]; solutions in the on-disk
+Student Solutions Manual, Problems 11.14--11.15, PDF p.~114.}
+
+\textbf{11.14.} The price of a European call that expires in 6 months and has a strike price of \$30 is
+\$2. The underlying stock price is \$29, and a dividend of \$0.50 is expected in 2 months and again in
+5 months. Interest rates (all maturities) are 10\%. What is the price of a European put option that
+expires in 6 months and has a strike price of \$30?
+
+\textbf{11.15.} Explain the arbitrage opportunities in Problem 11.14 if the European put price is \$3.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $D$: present value of the dividends paid during the option's life; $r=0.10$ continuously
+compounded; $T=0.5$.
+\end{notacao}
+
+\passo{1 --- parity with known dividends}{Portfolio A: one call, a zero-coupon bond paying $K$ at $T$,
+and cash $D$ invested at $r$ (cost $c+Ke^{-rT}+D$). Portfolio C: one put and one share, with the
+dividends reinvested at $r$ as they arrive (cost $p+S_0$). At $T$ the reinvested dividends are worth
+$De^{rT}$ in C, the same as the cash leg of A, and the option-plus-$K$/share legs give $\max(S_T,K)$ in
+both, as in Q8. Hence
+\begin{equation}
+c+D+Ke^{-rT}=p+S_0\quad\Longrightarrow\quad p=c+D+Ke^{-rT}-S_0 .\label{q9:pcp}
+\end{equation}}
+
+\passo{2 --- the numbers}{$D=0.5e^{-0.1\cdot2/12}+0.5e^{-0.1\cdot5/12}=0.4917+0.4796=0.9713$ and
+$Ke^{-rT}=30e^{-0.05}=28.5369$. By \eqref{q9:pcp},
+\[
+p=2+0.9713+28.5369-29=2.5082\approx2.51 .
+\]}
+
+\passo{3 --- 11.15: which side is rich}{At $p=3>2.51$ the put is expensive relative to the call
+(equivalently portfolio C is dear). Sell C, buy A: \emph{sell the put, short the stock, buy the call}.
+Cash at time 0: $3+29-2=30$, invested at 10\%. Locked-in present value: $3-2.5082=0.4918\approx0.49$.}
+
+\passo{4 --- the hedge works in every state}{The short stock owes the dividends, PV $0.9713$. At $T$:
+if $S_T>30$, exercise the call, buy the share at 30 and close the short; if $S_T<30$, the put is
+exercised against us, we buy the share at 30 and close the short; if $S_T=30$, buy at 30. In every
+state the outlay is 30 at $T$ (PV $28.5369$) plus the dividends (PV $0.9713$), so the PV of the profit is
+$30-28.5369-0.9713=0.4918$, the same as Step 3. In future-value terms: $30$ grows to cover both
+dividends and the 30 at $T$ with $0.4918e^{0.05}=0.517$ left over.}
+
+\par\textbf{Answer.} 11.14: $p=\$2.51$. 11.15: buy the call, short the put and the stock; PV profit
+$\$0.49$ whatever $S_T$. Agrees with the SSM.
+\refbib{rules/02\_probability-martingales-implied-rate.md (``Put--call parity''); deck class-02,
+``Put--call parity''; Hull \S11.4 and ``Effect of dividends'', eq.~(11.10), printed p.~272 [PDF p.~305].}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{A box spread is two forwards (basic).}
+\fonte{Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson 2018,
+Ch.~12, Practice Question 12.16, printed p.~294 [PDF p.~327]; solution in the on-disk Student Solutions
+Manual, Problem 12.16, PDF p.~125.}
+
+``A box spread comprises four options. Two can be combined to create a long forward position and two
+can be combined to create a short forward position.'' Explain this statement.
+\begin{refmaterial}
+Hull \S12.3 ``Box Spreads'', printed p.~284 [PDF p.~317]: ``A box spread is a combination of a bull call
+spread with strike prices $K_1$ and $K_2$ and a bear put spread with the same two strike prices. As shown
+in Table 12.3, the payoff from a box spread is always $K_2-K_1$. The value of a box spread is therefore
+always the present value of this payoff or $(K_2-K_1)e^{-rT}$.''
+\begin{center}\small
+\textit{Table 12.3 Payoff from a box spread.}\\[2pt]
+\begin{tabular}{lccc}
+\toprule
+Stock price range & Payoff from bull call spread & Payoff from bear put spread & Total payoff\\
+\midrule
+$S_T\le K_1$ & $0$ & $K_2-K_1$ & $K_2-K_1$\\
+$K_1<S_T<K_2$ & $S_T-K_1$ & $K_2-S_T$ & $K_2-K_1$\\
+$S_T\ge K_2$ & $K_2-K_1$ & $0$ & $K_2-K_1$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $c(K),p(K)$: European call/put prices with strike $K$ and common expiry $T$; $K_1<K_2$;
+$x^+=\max(x,0)$; $D(T)=e^{-rT}$; $F$: forward price of the underlying for delivery at $T$.
+\end{notacao}
+
+\passo{1 --- the four legs}{Bull call spread: long $c(K_1)$, short $c(K_2)$. Bear put spread: long
+$p(K_2)$, short $p(K_1)$.}
+
+\passo{2 --- pairing into forwards}{Use the identity $x^+-(-x)^+=x$. Long call $K_1$ plus short put
+$K_1$ pays $(S_T-K_1)^+-(K_1-S_T)^+=S_T-K_1$: a long forward with delivery price $K_1$. Short call $K_2$
+plus long put $K_2$ pays $-(S_T-K_2)^++(K_2-S_T)^+=K_2-S_T$: a short forward with delivery price $K_2$.
+Sum: $(S_T-K_1)+(K_2-S_T)=K_2-K_1$, a constant, which reproduces every row of Table 12.3 at once.}
+
+\passo{3 --- value and the implied rate}{A forward with delivery price $K$ entered today is worth
+$D(T)(F-K)$, so the box is worth
+\[
+B=D(T)(F-K_1)-D(T)(F-K_2)=D(T)(K_2-K_1),\qquad r_{\text{box}}=-\frac1T\ln\frac{B}{K_2-K_1}.
+\]
+The forward price (and so dividends, borrow costs, the spot) cancels: a box is a synthetic zero-coupon
+bond, and its price is a pure discount factor. Equivalently it is the difference of the parity
+relations $c(K_i)-p(K_i)=D(T)(F-K_i)$ at the two strikes. Example (Hull's Business Snapshot 12.1):
+$K_1=55$, $K_2=60$, $r=8\%$, $T=2/12$ gives $B=5e^{-0.08\cdot2/12}=\$4.93$.}
+
+\passo{4 --- caveat}{The argument uses European options: with American options the short legs can be
+exercised early, the payoff is no longer constant and the identity fails (Business Snapshot 12.1).}
+
+\par\textbf{Answer.} Long $c(K_1)$ + short $p(K_1)$ = long forward at $K_1$; short $c(K_2)$ + long
+$p(K_2)$ = short forward at $K_2$; together they pay $K_2-K_1$ for sure and are worth
+$(K_2-K_1)e^{-rT}$. Agrees with the SSM.
+\refbib{rules/02\_probability-martingales-implied-rate.md (``Box spread''); deck class-02, ``Box spreads'';
+Hull \S12.3 and Business Snapshot 12.1, printed pp.~284--285.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q11
+\questao{The parity regression, its standard error and the box rate (hard).}
+\origem{original exercise on the implied risk-free rate from a full option chain, built on
+rules/02\_probability-martingales-implied-rate.md (``Put--call parity'', ``Box spread'') and the class-02
+deck frames ``Reading $D(T)$ and $F$ off the chain: parity regression'', ``Box spreads'' and ``Comparing
+implied rates with Treasury bills and SOFR''. The quotes are synthetic (generated from a Black model and
+rounded to the tick), not market data.}
+
+European index options expire in 91 days; use $T=91/365$ (ACT/365). The index pays dividends of
+unknown size. Mid quotes and the bid--ask width $h_i$ of the synthetic forward $C_i-P_i$ are:
+\begin{center}\small
+\begin{tabular}{rrrrr}
+\toprule
+$K_i$ & $C_i$ (mid) & $P_i$ (mid) & $y_i=C_i-P_i$ & $h_i$\\
+\midrule
+4800 & 273.50 & 63.15 & 210.35 & 1.4\\
+4900 & 208.70 & 97.50 & 111.20 & 1.0\\
+5000 & 154.00 & 142.25 & 11.75 & 0.8\\
+5100 & 109.75 & 196.50 & $-86.75$ & 1.0\\
+5200 & 75.75 & 261.20 & $-185.45$ & 1.4\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{enumerate}[label=(\alph*)]
+\item Show that put--call parity implies $y_i=a-bK_i$ with $b=D(T)$ and $a=D(T)F$, where $F$ is the
+forward price of the index for delivery at $T$. Why do the dividends not need to be modelled?
+\item Model $y_i=a-bK_i+\varepsilon_i$ and estimate $(a,b)$ by weighted least squares with
+$w_i=1/h_i^2$. Derive the estimator from the normal equations, in the centred form
+$\hat b=-\sum_iw_i(K_i-\bar K_w)(y_i-\bar y_w)/\sum_iw_i(K_i-\bar K_w)^2$, $\hat a=\bar y_w+\hat b\bar K_w$
+(weighted means). Compute $\hat a$, $\hat b$, $\hat F=\hat a/\hat b$ and $\hat r=-\ln\hat b/T$.
+\item Assume the $\varepsilon_i$ are independent with $\mathrm{Var}\,\varepsilon_i=\sigma^2/w_i$. Show
+that $\mathrm{Var}(\hat b)=\sigma^2/\sum_iw_i(K_i-\bar K_w)^2$, estimate $\sigma^2$ by
+$\hat\sigma^2=\sum_iw_ie_i^2/(n-2)$ ($e_i$ the residuals), and compute $\mathrm{se}(\hat b)$. Use the
+delta method to derive and compute $\mathrm{se}(\hat r)$, and give a 95\% interval for $r$ with the
+$t_{n-2}$ quantile.
+\item Form the box spread on $K_1=4900$, $K_2=5100$ from the same quotes. Show that its price is
+$B=y(K_1)-y(K_2)$; compute $B$, the box discount factor and the continuously compounded box rate.
+\item A 91-day Treasury bill is quoted at a bank discount yield of 4.40\% (price per unit face
+$1-d\cdot\frac{91}{360}$), and 3-month compounded SOFR over the same 91 days is 4.35\% (simple,
+ACT/360). Convert both to continuously compounded ACT/365 rates and report the spreads, in basis
+points, of $\hat r$ and $r_{\text{box}}$ over each. Are the spreads significant?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $D(T)=e^{-rT}$: discount factor; $F$: forward price; $n=5$ strikes; $w_i=1/h_i^2$;
+$\bar K_w=\sum w_iK_i/\sum w_i$, $\bar y_w$ likewise; $S_{KK}=\sum w_i(K_i-\bar K_w)^2$,
+$S_{Ky}=\sum w_i(K_i-\bar K_w)(y_i-\bar y_w)$.
+\item $e_i=y_i-(\hat a-\hat bK_i)$: residuals; $\mathrm{se}$: standard error.
+\end{notacao}
+
+\passo{1 --- (a) parity as a line}{Long call, short put with strike $K$ pays $S_T-K$ (Q10, Step 2): a
+forward with delivery price $K$, worth $D(T)(F-K)$, where $F$ is the forward price (the delivery price
+that makes a forward worth zero). So $C(K)-P(K)=D(T)F-D(T)K=a-bK$. Dividends affect only $F$
+($F=(S_0-\mathrm{PV}(\text{div}))/D(T)$ for discrete dividends); the regression estimates $a=D(T)F$
+freely, so no dividend forecast enters $\hat b$. Only European exercise is required.}
+
+\passo{2 --- (b) the normal equations}{Minimise $Q(a,b)=\sum w_i(y_i-a+bK_i)^2$.
+$\partial Q/\partial a=0$ gives $\sum w_i(y_i-a+bK_i)=0$, i.e.\ $a=\bar y_w+b\bar K_w$. Substitute,
+$y_i-a+bK_i=(y_i-\bar y_w)+b(K_i-\bar K_w)$, and set $\partial Q/\partial b=0$:
+$\sum w_iK_i[(y_i-\bar y_w)+b(K_i-\bar K_w)]=0$. Since $\sum w_i(K_i-\bar K_w)=0$, $K_i$ can be replaced by
+$K_i-\bar K_w$, which gives $S_{Ky}+bS_{KK}=0$, i.e.\ $\hat b=-S_{Ky}/S_{KK}$ and $\hat a=\bar y_w+\hat b\bar K_w$.}
+
+\passo{3 --- (b) the numbers}{$w=(0.5102,\,1,\,1.5625,\,1,\,0.5102)$, $\sum w_i=4.5829$. The weights are
+symmetric about 5000, so $\bar K_w=5000$. $\sum w_iy_i=55.5135$, so $\bar y_w=12.1132$.
+$S_{KK}=2(0.5102)(200^2)+2(1)(100^2)=60816.33$;
+$S_{Ky}=\sum w_i(K_i-5000)y_i=-102.0408(210.35)-100(111.20)+100(-86.75)+102.0408(-185.45)=-60182.76$.
+Hence
+\[
+\hat b=\frac{60182.76}{60816.33}=0.989582,\quad \hat a=12.1132+0.989582\cdot5000=4960.02,\quad
+\hat F=\frac{\hat a}{\hat b}=5012.24,
+\]
+\[
+\hat r=-\frac{\ln0.989582}{91/365}=\frac{0.010472}{0.249315}=0.042005=4.20\% .
+\]}
+
+\passo{4 --- (c) variance of $\hat b$}{$\hat b=-\sum_i c_iy_i$ with $c_i=w_i(K_i-\bar K_w)/S_{KK}$
+(the $\bar y_w$ term drops because $\sum c_i=0$). With independent errors,
+$\mathrm{Var}(\hat b)=\sum c_i^2\,\sigma^2/w_i=\frac{\sigma^2}{S_{KK}^2}\sum w_i(K_i-\bar K_w)^2=\frac{\sigma^2}{S_{KK}}$.
+Residuals: $e=(0.3204,\,0.1286,\,-0.3632,\,0.0951,\,0.3533)$, $\sum w_ie_i^2=0.3477$,
+$\hat\sigma^2=0.3477/3=0.1159$, so $\mathrm{se}(\hat b)=\sqrt{0.1159/60816.33}=0.001380$.}
+
+\passo{5 --- (c) delta method}{$\hat r=g(\hat b)$ with $g(b)=-\ln b/T$, $g'(b)=-1/(bT)$. A first-order
+expansion $g(\hat b)\approx g(b)+g'(b)(\hat b-b)$ gives
+\[
+\mathrm{se}(\hat r)\approx\frac{\mathrm{se}(\hat b)}{\hat bT}=\frac{0.001380}{0.989582\cdot0.249315}=0.00560=0.56\% .
+\]
+With $t_{3,0.975}=3.182$: $r\in4.20\%\pm3.182\cdot0.56\%=[2.42\%,\,5.98\%]$. The rate is poorly pinned
+down: the error in $D$ is divided by $T\approx0.25$, which magnifies it fourfold in the rate. Longer
+expiries and more strikes shrink it.}
+
+\passo{6 --- (d) the box}{From Q10, $B=[C(K_1)-C(K_2)]-[P(K_1)-P(K_2)]=[C(K_1)-P(K_1)]-[C(K_2)-P(K_2)]=y(K_1)-y(K_2)$.
+$B=111.20-(-86.75)=197.95$, $D_{\text{box}}=197.95/200=0.98975$,
+$r_{\text{box}}=-\ln(0.98975)/0.249315=4.13\%$. This is the two-point slope of the parity line: the
+box is the regression with only two strikes and the noise of both quotes. Its quote width is
+$h_2+h_4=2.0$ points on $B$, i.e.\ $\pm1.0/200=0.005$ in $D$, about $\pm2\%$ in rate: wider than the
+regression's standard error.}
+
+\passo{7 --- (e) conventions}{T-bill: price $1-0.044\cdot\frac{91}{360}=0.988878$, so
+\[r_{\text{T-bill}}=-\ln(0.988878)/0.249315=4.49\%.\] SOFR: $D=1/(1+0.0435\cdot\frac{91}{360})$, so
+$r_{\text{SOFR}}=\ln(1.0109958)/0.249315=4.39\%$. Spreads: $\hat r-r_{\text{T-bill}}=-29$\,bp,
+$\hat r-r_{\text{SOFR}}=-19$\,bp; $r_{\text{box}}-r_{\text{T-bill}}=-35$\,bp,
+$r_{\text{box}}-r_{\text{SOFR}}=-25$\,bp. All are well inside one standard error of $\hat r$ (56\,bp),
+so none is significant: with this chain the option-implied rate is statistically indistinguishable from
+both benchmarks. (On real SPX chains, with many strikes and longer $T$, box rates are typically
+measured to a few bp and sit a little above T-bills.)}
+
+\par\textbf{Answer.} $\hat b=\hat D=0.989582$, $\hat a=4960.02$, $\hat F=5012.24$,
+$\hat r=4.20\%$, $\mathrm{se}(\hat b)=0.001380$, $\mathrm{se}(\hat r)=0.56\%$, 95\% CI
+$[2.42\%,5.98\%]$; box: $B=197.95$, $D=0.98975$, $r_{\text{box}}=4.13\%$; T-bill $4.49\%$, SOFR $4.39\%$
+(cont.\ comp.); spreads $-29/-19$\,bp ($\hat r$) and $-35/-25$\,bp (box), not significant.
+\refbib{rules/02\_probability-martingales-implied-rate.md (``Put--call parity'', ``Box spread'', code
+pattern \texttt{parity\_fit}); deck class-02, parity-regression, box and rate-comparison frames; Hull
+\S11.4 and \S12.3.}
+\end{sol}
+
+\end{document}

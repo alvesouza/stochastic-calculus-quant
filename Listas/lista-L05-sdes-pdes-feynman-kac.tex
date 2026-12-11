@@ -1,0 +1,779 @@
+% L05 exercise list + answer key (one source). List: pdflatex lista-L05-sdes-pdes-feynman-kac.tex ; key: pdflatex -jobname=lista-L05-sdes-pdes-feynman-kac-gabarito "\def\buildkey{}\input{lista-L05-sdes-pdes-feynman-kac.tex}"
+% Numbers: python check/L05-check.py
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,frame=single,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{black!55},showstringspaces=false}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List \listanum\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags, e.g. (6.9.43).
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\bloco}[3]{\bigskip\noindent
+  {\large\bfseries\color{blue!55!black}Block #1 --- #2}\hfill\textit{(#3)}\par
+  \noindent\rule{\linewidth}{0.3pt}\smallskip}
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\tE}{\widetilde{\mathbb{E}}}
+\newcommand{\tP}{\widetilde{\mathbb{P}}}
+\newcommand{\tW}{\widetilde{W}}
+\newcommand{\listanum}{L05}
+\newcommand{\listatema}{L05 --- SDEs, Feynman--Kac, Kolmogorov equations, discretisation and the American put}
+
+% =============================================================================
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Class 05 (\texttt{rules/05\_sdes-pdes-feynman-kac.md}, deck
+\texttt{Aula/class-05}). Ten questions: seven are book exercises (Øksendal, Shreve II, Hull), reproduced
+verbatim, each opening with its source line; whatever a statement refers to (an equation, a formula,
+a section) follows it in a \emph{Referenced material} block. Three are original exercises (strong and weak
+error of Euler and Milstein, a Feynman--Kac bond price, stability of the $\theta$-scheme), marked
+\emph{Origin}. Difficulty: Questions 1, 2, 4 basic; 3, 6, 7, 8, 10 medium; 5 and 9 hard. Every number in
+the solutions is reproduced by \texttt{Listas/check/L05-check.py}. Show every step.\par}
+
+% =============================================================================
+\bloco{1}{Solving SDEs}{Øksendal ch.~5, Shreve II \S6.2 \,\textbullet\, Questions 1--2}
+
+% ---------------------------------------------------------------- Q1
+\questao{The mean-reverting Ornstein--Uhlenbeck process.}
+\fonte{B. Øksendal, \textit{Stochastic Differential Equations}, 6th ed.\ (Springer, 2013), ch.~5, Exercise 5.7,
+printed p.~78 [PDF p.~108]; answer in the book's ``Solutions and Additional Hints to Some of the Exercises'',
+printed p.~339 [PDF p.~365].}
+
+5.7.* The \emph{mean-reverting Ornstein--Uhlenbeck process} is the solution $X_t$ of the stochastic
+differential equation
+\[
+dX_t=(m-X_t)dt+\sigma dB_t
+\]
+where $m,\sigma$ are real constants, $B_t\in\mathbf R$.
+\begin{enumerate}[label=\alph*)]
+\item Solve this equation by proceeding as in Exercise 5.5 a).
+\item Find $E[X_t]$ and $\mathrm{Var}[X_t]:=E[(X_t-E[X_t])^2]$.
+\end{enumerate}
+
+\begin{refmaterial}
+Exercise 5.5 a) (printed pp.~77--78): ``Solve the Ornstein-Uhlenbeck equation (or Langevin equation)
+$dX_t=\mu X_tdt+\sigma dB_t$ where $\mu,\sigma$ are real constants, $B_t\in\mathbf R$. The solution is called
+the \emph{Ornstein-Uhlenbeck process}. (Hint: See Exercise 5.4 (ii).)'' Exercise 5.4 (ii) (printed p.~77):
+``$dX_t=X_tdt+dB_t$ (Hint: Multiply both sides with `the integrating factor' $e^{-t}$ and compare with
+$d(e^{-t}X_t)$)''.
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $X_t$: the process; $m$: long-run level; $\sigma$: noise intensity; $B_t$: Brownian motion; $X_0$: the (deterministic) initial value.
+\item The mean-reversion speed is 1 in this exercise (coefficient of $-X_t$).
+\end{notacao}
+
+\passo{1 (integrating factor)}{By Itô's product rule, since $e^{t}$ has finite variation,
+\begin{equation}
+d(e^{t}X_t)=e^{t}X_t\,dt+e^{t}dX_t=e^{t}X_t\,dt+e^{t}(m-X_t)dt+\sigma e^{t}dB_t=m e^{t}dt+\sigma e^{t}dB_t .
+\end{equation}
+The $X_t$ terms cancel: that is why $e^{t}$ is the right factor.}
+
+\passo{2 (integrate)}{From 0 to $t$: $e^{t}X_t-X_0=m(e^{t}-1)+\sigma\int_0^te^{s}dB_s$, so
+\begin{equation}
+\boxed{X_t=m+(X_0-m)e^{-t}+\sigma\int_0^te^{s-t}\,dB_s .}
+\end{equation}}
+
+\passo{3 (mean)}{The integrand $e^{s-t}$ is deterministic and square integrable, so the Itô integral has mean 0:
+$E[X_t]=m+(X_0-m)e^{-t}$.}
+
+\passo{4 (variance)}{By the Itô isometry,
+\begin{equation}
+\mathrm{Var}[X_t]=\sigma^2\int_0^te^{2(s-t)}ds=\frac{\sigma^2}{2}\bigl(1-e^{-2t}\bigr).
+\end{equation}
+The Itô integral of a deterministic function is Gaussian, so $X_t\sim N\bigl(m+(X_0-m)e^{-t},\tfrac{\sigma^2}{2}(1-e^{-2t})\bigr)$,
+and as $t\to\infty$ the law tends to the stationary $N(m,\sigma^2/2)$.}
+
+\passo{5 (numerical illustration)}{For $m=1$, $\sigma=0.5$, $X_0=3$, $t=2$: $E[X_2]=1+2e^{-2}=1.270671$ and
+$\mathrm{Var}[X_2]=0.125(1-e^{-4})=0.122711$. A simulation with the exact Gaussian transition (200\,000 paths, seed 5)
+gives $1.27159$ and $0.12324$, inside Monte Carlo error.}
+
+\par\smallskip\noindent\textbf{Answer.} $X_t=m+(X_0-m)e^{-t}+\sigma\int_0^te^{s-t}dB_s$; $E[X_t]=m+(X_0-m)e^{-t}$;
+$\mathrm{Var}[X_t]=\frac{\sigma^2}{2}(1-e^{-2t})$. This agrees with the book's answer on printed p.~339.
+\refbib{rules/05 ``Closed forms'' (OU with $\kappa=1$, $\theta=m$); Øksendal \S5.1; Arguin \S7.1.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{The general linear SDE.}
+\fonte{S.\,E. Shreve, \textit{Stochastic Calculus for Finance II: Continuous-Time Models} (Springer, 2004),
+ch.~6, Exercise 6.1, printed p.~282 [PDF p.~302]; a solution is in the on-disk S-II solution manual
+(not reproduced; used only to check).}
+
+\textbf{Exercise 6.1.} Consider the stochastic differential equation
+\[
+dX(u)=\bigl(a(u)+b(u)X(u)\bigr)du+\bigl(\gamma(u)+\sigma(u)X(u)\bigr)dW(u),\tag{6.2.4}
+\]
+where $W(u)$ is a Brownian motion relative to a filtration $\mathcal F(u)$, $u\ge0$, and we allow $a(u)$,
+$b(u)$, $\gamma(u)$, and $\sigma(u)$ to be processes adapted to this filtration. Fix an initial time $t\ge0$
+and an initial position $x\in\mathbb R$. Define
+\begin{gather*}
+Z(u)=\exp\Bigl\{\int_t^u\sigma(v)\,dW(v)+\int_t^u\Bigl(b(v)-\frac12\sigma^2(v)\Bigr)dv\Bigr\},\\
+Y(u)=x+\int_t^u\frac{a(v)-\sigma(v)\gamma(v)}{Z(v)}\,dv+\int_t^u\frac{\gamma(v)}{Z(v)}\,dW(v).
+\end{gather*}
+\begin{enumerate}[label=(\roman*)]
+\item Show that $Z(t)=1$ and
+\[dZ(u)=b(u)Z(u)\,du+\sigma(u)Z(u)\,dW(u),\quad u\ge t.\]
+\item By its very definition, $Y(u)$ satisfies $Y(t)=x$ and
+\[dY(u)=\frac{a(u)-\sigma(u)\gamma(u)}{Z(u)}\,du+\frac{\gamma(u)}{Z(u)}\,dW(u),\quad u\ge t.\]
+Show that $X(u)=Y(u)Z(u)$ solves the stochastic differential equation (6.2.4) and satisfies the initial
+condition $X(t)=x$.
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $U(u)=\int_t^u\sigma\,dW+\int_t^u(b-\frac12\sigma^2)dv$, so $Z=e^{U}$; $a,b,\gamma,\sigma$: adapted coefficients (arguments $u$ dropped).
+\end{notacao}
+
+\passo{1 ($Z(t)=1$)}{Both integrals in $U(t)$ run over $[t,t]$, so $U(t)=0$ and $Z(t)=e^0=1$.}
+
+\passo{2 ($dZ$)}{$dU=\sigma\,dW+(b-\tfrac12\sigma^2)du$ and $dU\,dU=\sigma^2du$. Itô's formula for $f(U)=e^{U}$:
+\begin{equation}
+dZ=e^{U}dU+\tfrac12e^{U}dU\,dU=Z\bigl[\sigma\,dW+(b-\tfrac12\sigma^2)du+\tfrac12\sigma^2du\bigr]=bZ\,du+\sigma Z\,dW .
+\end{equation}}
+
+\passo{3 (product rule)}{$d(YZ)=Y\,dZ+Z\,dY+dY\,dZ$, with
+\begin{align}
+Y\,dZ&=bYZ\,du+\sigma YZ\,dW,\\
+Z\,dY&=(a-\sigma\gamma)\,du+\gamma\,dW,\\
+dY\,dZ&=\frac{\gamma}{Z}\,\sigma Z\,du=\sigma\gamma\,du .
+\end{align}
+Adding, the $\mp\sigma\gamma\,du$ terms cancel and, with $X=YZ$,
+\begin{equation}
+dX=(a+bX)\,du+(\gamma+\sigma X)\,dW,
+\end{equation}
+which is (6.2.4). At $u=t$: $X(t)=Y(t)Z(t)=x\cdot1=x$.}
+
+\par\smallskip\noindent\textbf{Answer.} $X(u)=Z(u)\Bigl[x+\int_t^u\frac{a-\sigma\gamma}{Z}dv+\int_t^u\frac{\gamma}{Z}dW\Bigr]$ solves (6.2.4)
+with $X(t)=x$. Special cases: $a=\gamma=0$ gives the generalised GBM $X=xZ$; $b=-\kappa$, $a=\kappa\theta$, $\sigma=0$
+gives the OU/Vasicek solution of Question 1 ($Z=e^{-\kappa(u-t)}$). Agrees with the S-II solution manual.
+\refbib{S-II \S6.2 (linear SDEs, (6.2.4)); rules/05 ``Existence and uniqueness''.}
+\end{sol}
+
+% =============================================================================
+\bloco{2}{Feynman--Kac and the Kolmogorov equations}{Shreve II \S6.4--6.6, 6.9 \,\textbullet\, Questions 3--5}
+
+% ---------------------------------------------------------------- Q3
+\questao{Two-dimensional Feynman--Kac, independent and correlated drivers.}
+\fonte{Shreve II, ch.~6, Exercise 6.5, printed p.~286 [PDF p.~306]; solution in the on-disk S-II solution manual
+(used only to check).}
+
+\textbf{Exercise 6.5 (Two-dimensional Feynman-Kac).}
+\begin{enumerate}[label=(\roman*)]
+\item With $g(t,x_1,x_2)$ and $f(t,x_1,x_2)$ defined by (6.6.1) and (6.6.2), show that $g(t,X_1(t),X_2(t))$
+and $e^{-rt}f(t,X_1(t),X_2(t))$ are martingales.
+\item Assuming that $W_1$ and $W_2$ are independent Brownian motions, use the Itô-Doeblin formula to compute
+the differentials of $g(t,X_1(t),X_2(t))$ and $e^{-rt}f(t,X_1(t),X_2(t))$, set the $dt$ term to zero, and thereby
+obtain the partial differential equations (6.6.3) and (6.6.4).
+\item Now consider the case that $dW_1(t)\,dW_2(t)=\rho\,dt$, where $\rho$ is a constant. Compute the differentials
+of $g(t,X_1(t),X_2(t))$ and $e^{-rt}f(t,X_1(t),X_2(t))$, set the $dt$ term to zero, and obtain the partial
+differential equations
+\begin{multline*}
+g_t+\beta_1g_{x_1}+\beta_2g_{x_2}+\Bigl(\tfrac12\gamma_{11}^2+\rho\gamma_{11}\gamma_{12}+\tfrac12\gamma_{12}^2\Bigr)g_{x_1x_1}
++(\gamma_{11}\gamma_{21}+\rho\gamma_{11}\gamma_{22}+\rho\gamma_{12}\gamma_{21}+\gamma_{12}\gamma_{22})g_{x_1x_2}\\
++\Bigl(\tfrac12\gamma_{21}^2+\rho\gamma_{21}\gamma_{22}+\tfrac12\gamma_{22}^2\Bigr)g_{x_2x_2}=0,\qquad(6.9.13)
+\end{multline*}
+\begin{multline*}
+f_t+\beta_1f_{x_1}+\beta_2f_{x_2}+\Bigl(\tfrac12\gamma_{11}^2+\rho\gamma_{11}\gamma_{12}+\tfrac12\gamma_{12}^2\Bigr)f_{x_1x_1}
++(\gamma_{11}\gamma_{21}+\rho\gamma_{11}\gamma_{22}+\rho\gamma_{12}\gamma_{21}+\gamma_{12}\gamma_{22})f_{x_1x_2}\\
++\Bigl(\tfrac12\gamma_{21}^2+\rho\gamma_{21}\gamma_{22}+\tfrac12\gamma_{22}^2\Bigr)f_{x_2x_2}=rf.\qquad(6.9.14)
+\end{multline*}
+\end{enumerate}
+
+\begin{refmaterial}
+S-II \S6.6, printed pp.~277--278 [PDF pp.~297--298]. Let $W(t)=(W_1(t),W_2(t))$ be a two-dimensional Brownian
+motion (i.e., a vector of two independent, one-dimensional Brownian motions). Consider two stochastic differential equations
+\begin{align*}
+dX_1(u)&=\beta_1(u,X_1(u),X_2(u))\,du+\gamma_{11}(u,X_1(u),X_2(u))\,dW_1(u)+\gamma_{12}(u,X_1(u),X_2(u))\,dW_2(u),\\
+dX_2(u)&=\beta_2(u,X_1(u),X_2(u))\,du+\gamma_{21}(u,X_1(u),X_2(u))\,dW_1(u)+\gamma_{22}(u,X_1(u),X_2(u))\,dW_2(u).
+\end{align*}
+The solution to this pair of stochastic differential equations, starting at $X_1(t)=x_1$ and $X_2(t)=x_2$, depends
+on the specified initial time $t$ and the initial positions $x_1$ and $x_2$. Regardless of the initial condition, the
+solution is a Markov process. Let a Borel-measurable function $h(y_1,y_2)$ be given. Corresponding to the initial
+condition $t,x_1,x_2$, where $0\le t\le T$, we define
+\[
+g(t,x_1,x_2)=\E^{t,x_1,x_2}h(X_1(T),X_2(T)),\tag{6.6.1}
+\]
+\[
+f(t,x_1,x_2)=\E^{t,x_1,x_2}\Bigl[e^{-r(T-t)}h(X_1(T),X_2(T))\Bigr].\tag{6.6.2}
+\]
+Then
+\[
+g_t+\beta_1g_{x_1}+\beta_2g_{x_2}+\tfrac12(\gamma_{11}^2+\gamma_{12}^2)g_{x_1x_1}+(\gamma_{11}\gamma_{21}+\gamma_{12}\gamma_{22})g_{x_1x_2}+\tfrac12(\gamma_{21}^2+\gamma_{22}^2)g_{x_2x_2}=0,\tag{6.6.3}
+\]
+\[
+f_t+\beta_1f_{x_1}+\beta_2f_{x_2}+\tfrac12(\gamma_{11}^2+\gamma_{12}^2)f_{x_1x_1}+(\gamma_{11}\gamma_{21}+\gamma_{12}\gamma_{22})f_{x_1x_2}+\tfrac12(\gamma_{21}^2+\gamma_{22}^2)f_{x_2x_2}=rf.\tag{6.6.4}
+\]
+Of course, these functions also satisfy the terminal conditions $g(T,x_1,x_2)=f(T,x_1,x_2)=h(x_1,x_2)$ for all $x_1$ and $x_2$.
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $X(t)=(X_1(t),X_2(t))$; $\mathcal F(t)$: the filtration of $W$; $\beta_i,\gamma_{ij}$ evaluated at $(t,X_1(t),X_2(t))$; subscripts on $g,f$ are partial derivatives.
+\end{notacao}
+
+\passo{1 (martingales)}{By the Markov property, $g(t,X_1(t),X_2(t))=\E[h(X_1(T),X_2(T))\mid\mathcal F(t)]$. For $s\le t$, the
+tower property gives $\E[g(t,X(t))\mid\mathcal F(s)]=\E[\E[h(X(T))\mid\mathcal F(t)]\mid\mathcal F(s)]=\E[h(X(T))\mid\mathcal F(s)]=g(s,X(s))$: a martingale.
+Likewise $e^{-rt}f(t,X(t))=\E[e^{-rT}h(X(T))\mid\mathcal F(t)]$ (the factor $e^{-rt}$ cancels the $e^{rt}$ inside $e^{-r(T-t)}$), a martingale by the same argument.}
+
+\passo{2 (quadratic covariations)}{With $dW_1dW_2=\rho\,dt$ (and $\rho=0$ for part (ii)),
+\begin{align}
+dX_1\,dX_1&=(\gamma_{11}^2+2\rho\gamma_{11}\gamma_{12}+\gamma_{12}^2)\,dt,\\
+dX_1\,dX_2&=(\gamma_{11}\gamma_{21}+\rho\gamma_{11}\gamma_{22}+\rho\gamma_{12}\gamma_{21}+\gamma_{12}\gamma_{22})\,dt,\\
+dX_2\,dX_2&=(\gamma_{21}^2+2\rho\gamma_{21}\gamma_{22}+\gamma_{22}^2)\,dt .
+\end{align}}
+
+\passo{3 (Itô--Doeblin for $g$)}{
+\begin{equation}
+dg=g_t\,dt+g_{x_1}dX_1+g_{x_2}dX_2+\tfrac12g_{x_1x_1}dX_1dX_1+g_{x_1x_2}dX_1dX_2+\tfrac12g_{x_2x_2}dX_2dX_2 .
+\end{equation}
+The $dt$ part is $g_t+\beta_1g_{x_1}+\beta_2g_{x_2}+\tfrac12(\ldots)g_{x_1x_1}+(\ldots)g_{x_1x_2}+\tfrac12(\ldots)g_{x_2x_2}$ with the brackets of Step 2;
+the rest is $(\gamma_{11}g_{x_1}+\gamma_{21}g_{x_2})dW_1+(\gamma_{12}g_{x_1}+\gamma_{22}g_{x_2})dW_2$. A continuous martingale that is an Itô process has
+zero $dt$ term, so the $dt$ part vanishes along the path; since $(t,X(t))$ can reach any point, it vanishes identically. With $\rho=0$ this is (6.6.3);
+with general $\rho$, halving the first and last brackets gives exactly the coefficients of (6.9.13).}
+
+\passo{4 (discounted $f$)}{$d(e^{-rt}f)=e^{-rt}(-rf\,dt+df)$, and $df$ has the same form as $dg$. Setting the $dt$ term to zero gives
+$f_t+\beta_1f_{x_1}+\beta_2f_{x_2}+(\text{second-order terms})-rf=0$: (6.6.4) for $\rho=0$ and (6.9.14) for general $\rho$.}
+
+\par\smallskip\noindent\textbf{Answer.} The generator is $\mathcal A=\sum_i\beta_i\partial_i+\tfrac12\sum_{i,j}(\gamma C\gamma^\top)_{ij}\partial_{ij}$ with
+$C=\begin{pmatrix}1&\rho\\\rho&1\end{pmatrix}$; $g_t+\mathcal Ag=0$ and $f_t+\mathcal Af=rf$. The cross term carries $\rho$ twice, once per
+mixed product $\gamma_{11}\gamma_{22}$ and $\gamma_{12}\gamma_{21}$. Agrees with the S-II solution manual.
+\refbib{S-II \S6.4 (Feynman--Kac, Theorems 6.4.1 and 6.4.3) and \S6.6; rules/05 ``Feynman--Kac''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Kolmogorov backward equation.}
+\fonte{Shreve II, ch.~6, Exercise 6.8, printed p.~291 [PDF p.~311]; solution in the on-disk S-II solution manual
+(used only to check).}
+
+\textbf{Exercise 6.8 (Kolmogorov backward equation).} Consider the stochastic differential equation
+\[dX(u)=\beta(u,X(u))\,du+\gamma(u,X(u))\,dW(u).\]
+We assume that, just as with a geometric Brownian motion, if we begin a process at an arbitrary initial positive value
+$X(t)=x$ at an arbitrary initial time $t$ and evolve it forward using this equation, its value at each time $T>t$ could be
+any positive number but cannot be less than or equal to zero. For $0\le t<T$, let $p(t,T,x,y)$ be the transition density for
+the solution to this equation (i.e., if we solve the equation with the initial condition $X(t)=x$, then the random variable
+$X(T)$ has density $p(t,T,x,y)$ in the $y$ variable). We are assuming that $p(t,T,x,y)=0$ for $0\le t<T$ and $y\le0$.
+
+Show that $p(t,T;x,y)$ satisfies the \emph{Kolmogorov backward equation}
+\[
+-p_t(t,T,x,y)=\beta(t,x)p_x(t,T,x,y)+\frac12\gamma^2(t,x)p_{xx}(t,T,x,y).\tag{6.9.43}
+\]
+(Hint: We know from the Feynman-Kac Theorem, Theorem 6.4.1, that, for any function $h(y)$, the function
+\[
+g(t,x)=\E^{t,x}h(X(T))=\int_0^\infty h(y)p(t,T,x,y)dy\tag{6.9.44}
+\]
+satisfies the partial differential equation
+\[
+g_t(t,x)+\beta(t,x)g_x(t,x)+\frac12\gamma^2(t,x)g_{xx}(t,x)=0.\tag{6.9.45}
+\]
+Use (6.9.44) to compute $g_t$, $g_x$, and $g_{xx}$, and then argue that the only way (6.9.45) can hold regardless of the
+choice of the function $h(y)$ is for $p(t,T,x,y)$ to satisfy the Kolmogorov backward equation.)
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $p=p(t,T,x,y)$; backward variables $(t,x)$, forward variables $(T,y)$ held fixed; $q(y):=p_t+\beta(t,x)p_x+\frac12\gamma^2(t,x)p_{xx}$ at fixed $(t,T,x)$.
+\end{notacao}
+
+\passo{1 (differentiate under the integral)}{Take $h$ continuous with compact support in $(0,\infty)$; then differentiation under
+$\int dy$ is legitimate (the integration range is compact and $p$ is assumed smooth):
+\begin{equation}
+g_t=\int_0^\infty h(y)p_t\,dy,\qquad g_x=\int_0^\infty h(y)p_x\,dy,\qquad g_{xx}=\int_0^\infty h(y)p_{xx}\,dy .
+\end{equation}}
+
+\passo{2 (substitute)}{(6.9.45) becomes
+\begin{equation}
+\int_0^\infty h(y)\Bigl[p_t+\beta(t,x)p_x+\tfrac12\gamma^2(t,x)p_{xx}\Bigr]dy=\int_0^\infty h(y)\,q(y)\,dy=0\quad\text{for every such }h .
+\end{equation}}
+
+\passo{3 (fundamental lemma)}{Suppose $q(y_0)>0$ for some $y_0>0$. By continuity $q>0$ on an interval $(y_0-\delta,y_0+\delta)\subset(0,\infty)$.
+Choose $h\ge0$ continuous, supported in that interval, with $h(y_0)>0$ (a tent function). Then $\int hq\,dy>0$, a contradiction. The case
+$q(y_0)<0$ is symmetric. Hence $q\equiv0$ on $(0,\infty)$; for $y\le0$, $p\equiv0$ and the equation holds trivially.}
+
+\par\smallskip\noindent\textbf{Answer.} $q\equiv0$, i.e.\ $-p_t=\beta(t,x)p_x+\frac12\gamma^2(t,x)p_{xx}$ in the backward variables $(t,x)$: the transition
+density is itself a solution of the Feynman--Kac PDE, with the Dirac mass $\delta(x-y)$ as terminal condition at $t=T$.
+Example: for Brownian motion ($\beta=0,\gamma=1$), $p=\frac{1}{\sqrt{2\pi(T-t)}}e^{-(y-x)^2/(2(T-t))}$ gives
+$-p_t=\frac12p_{xx}$, as one checks by differentiating. Agrees with the S-II solution manual.
+\refbib{S-II \S6.3--6.4; rules/05 ``Markov property and generator'' and self-check question 2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{Kolmogorov forward (Fokker--Planck) equation.}
+\fonte{Shreve II, ch.~6, Exercise 6.9, printed pp.~291--293 [PDF pp.~311--313]; solution in the on-disk S-II
+solution manual (used only to check).}
+
+\textbf{Exercise 6.9 (Kolmogorov forward equation).} (Also called the \emph{Fokker-Planck equation}). We begin with the same stochastic
+differential equation,
+\[dX(u)=\beta(u,X(u))\,du+\gamma(u,X(u))\,dW(u),\tag{6.9.46}\]
+as in Exercise 6.8, use the same notation $p(t,T,x,y)$ for the transition density, and again assume that $p(t,T,x,y)=0$ for
+$0\le t<T$ and $y\le0$. In this problem, we show that $p(t,T,x,y)$ satisfies the \emph{Kolmogorov forward equation}
+\[
+\frac{\partial}{\partial T}p(t,T,x,y)=-\frac{\partial}{\partial y}\bigl(\beta(t,y)p(t,T,x,y)\bigr)+\frac12\frac{\partial^2}{\partial y^2}\bigl(\gamma^2(T,y)p(t,T,x,y)\bigr).\tag{6.9.47}
+\]
+In contrast to the Kolmogorov backward equation, in which $T$ and $y$ were held constant and the variables were $t$ and $x$, here
+$t$ and $x$ are held constant and the variables are $y$ and $T$. The variables $t$ and $x$ are sometimes called the \emph{backward variables},
+and $T$ and $y$ are called the \emph{forward variables}.
+\begin{enumerate}[label=(\roman*)]
+\item Let $b$ be a positive constant and let $h_b(y)$ be a function with continuous first and second derivatives such that $h_b(x)=0$
+for all $x\le0$, $h_b'(x)=0$ for all $x\ge b$, and $h_b(b)=h_b'(b)=0$. Let $X(u)$ be the solution to the stochastic differential
+equation with initial condition $X(t)=x\in(0,b)$, and use Itô's formula to compute $dh_b(X(u))$.
+\item Let $0\le t<T$ be given, and integrate the equation you obtained in (i) from $t$ to $T$. Take expectations and use the fact that
+$X(u)$ has density $p(t,u,x,y)$ in the $y$-variable to obtain
+\begin{multline*}
+\int_0^bh_b(y)p(t,T,x,y)dy=h_b(x)+\int_t^T\!\!\int_0^b\beta(u,y)p(t,u,x,y)h_b'(y)\,dy\,du\\
++\frac12\int_t^T\!\!\int_0^b\gamma^2(u,y)p(t,u,x,y)h_b''(y)\,dy.\qquad(6.9.48)
+\end{multline*}
+\item Integrate the integrals $\int_0^b\cdots dy$ on the right-hand side of (6.9.48) by parts to obtain
+\begin{multline*}
+\int_0^bh_b(y)p(t,T,x,y)dy=h_b(x)-\int_t^T\!\!\int_0^b\frac{\partial}{\partial y}\bigl[\beta(u,y)p(t,u,x,y)\bigr]h_b(y)\,dy\,du\\
++\frac12\int_t^T\!\!\int_0^b\frac{\partial^2}{\partial y^2}\bigl[\gamma^2(u,y)p(t,u,x,y)\bigr]h_b(y)\,dy\,du.\qquad(6.9.49)
+\end{multline*}
+\item Differentiate (6.9.49) with respect to $T$ to obtain
+\begin{multline*}
+\int_0^bh_b(y)\Bigl[\frac{\partial}{\partial T}p(t,T,x,y)+\frac{\partial}{\partial y}\bigl(\beta(T,y)p(t,T,x,y)\bigr)\\
+-\frac12\frac{\partial^2}{\partial y^2}\bigl(\gamma^2(T,y)p(t,T,x,y)\bigr)\Bigr]dy=0.\qquad(6.9.50)
+\end{multline*}
+\item Use (6.9.50) to show that there cannot be numbers $0<y_1<y_2$ such that
+\[
+\frac{\partial}{\partial T}p(t,T,x,y)+\frac{\partial}{\partial y}\bigl(\beta(T,y)p(t,T,x,y)\bigr)-\frac12\frac{\partial^2}{\partial y^2}\bigl(\gamma^2(T,y)p(t,T,x,y)\bigr)>0\text{ for all }y\in(y_1,y_2).
+\]
+Similarly, there cannot be numbers $0<y_1<y_2$ such that
+\[
+\frac{\partial}{\partial T}p(t,T,x,y)+\frac{\partial}{\partial y}\bigl(\beta(T,y)p(t,T,x,y)\bigr)-\frac12\frac{\partial^2}{\partial y^2}\bigl(\gamma^2(T,y)p(t,T,x,y)\bigr)<0\text{ for all }y\in[y_1,y_2].
+\]
+This is as much as you need to do for this problem. It is now obvious that if
+\[
+\frac{\partial}{\partial T}p(t,T,x,y)+\frac{\partial}{\partial y}\bigl(\beta(T,y)p(t,T,x,y)\bigr)-\frac12\frac{\partial}{\partial y^2}\bigl(\gamma^2(T,y)p(t,T,x,y)\bigr)
+\]
+is a continuous function of $y$, then this expression must be zero for every $y>0$, and hence $p(t,T,x,y)$ satisfies the Kolmogorov
+forward equation stated at the beginning of this problem.
+\end{enumerate}
+{\footnotesize(Typography as printed: in (6.9.47) the drift is printed $\beta(t,y)$, in (6.9.48) the last integral lacks its $du$, and in the
+last display the second derivative is printed $\frac{\partial}{\partial y^2}$; the intended objects are $\beta(T,y)$, $dy\,du$ and $\frac{\partial^2}{\partial y^2}$, as
+(6.9.50) shows.)}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $p(u,y):=p(t,u,x,y)$ with $(t,x)$ fixed; $F(T,y):=p_T+\partial_y(\beta p)-\frac12\partial_{yy}(\gamma^2p)$ evaluated at $u=T$.
+\item $h_b\in C^2$ with $h_b=0$ on $(-\infty,0]$ and, since $h_b'=0$ on $[b,\infty)$ and $h_b(b)=0$, also $h_b=0$ on $[b,\infty)$. Hence $h_b(0)=h_b'(0)=h_b(b)=h_b'(b)=0$.
+\end{notacao}
+
+\passo{1 (Itô)}{With $dX\,dX=\gamma^2du$,
+\begin{equation}
+dh_b(X(u))=\Bigl[\beta(u,X(u))h_b'(X(u))+\tfrac12\gamma^2(u,X(u))h_b''(X(u))\Bigr]du+\gamma(u,X(u))h_b'(X(u))\,dW(u).
+\end{equation}}
+
+\passo{2 (integrate and take expectations)}{$h_b(X(T))=h_b(x)+\int_t^T[\beta h_b'+\frac12\gamma^2h_b'']du+\int_t^T\gamma h_b'\,dW$. The Itô integral has
+mean zero ($h_b'$ is bounded with support in $[0,b]$; assume $\E\int\gamma^2(u,X)\mathbb 1_{\{X\le b\}}du<\infty$). Fubini and the density of $X(u)$ give
+$\E\,\phi(X(u))=\int_0^\infty\phi(y)p(u,y)dy$, and every integrand vanishes for $y\ge b$, so the integrals run over $(0,b)$: this is (6.9.48).}
+
+\passo{3 (parts, first-order term)}{$\int_0^b\beta p\,h_b'\,dy=\bigl[\beta p\,h_b\bigr]_0^b-\int_0^b\partial_y(\beta p)h_b\,dy=-\int_0^b\partial_y(\beta p)h_b\,dy$, because $h_b(0)=h_b(b)=0$.}
+
+\passo{4 (parts twice, second-order term)}{
+\begin{equation}
+\int_0^b\gamma^2p\,h_b''dy=\bigl[\gamma^2p\,h_b'\bigr]_0^b-\int_0^b\partial_y(\gamma^2p)h_b'dy
+=-\bigl[\partial_y(\gamma^2p)h_b\bigr]_0^b+\int_0^b\partial_{yy}(\gamma^2p)h_b\,dy=\int_0^b\partial_{yy}(\gamma^2p)h_b\,dy,
+\end{equation}
+using $h_b'(0)=h_b'(b)=0$ and $h_b(0)=h_b(b)=0$. Substituting in (6.9.48) gives (6.9.49).}
+
+\passo{5 (differentiate in $T$)}{The left side gives $\int_0^bh_bp_T\,dy$; each right-hand term $\int_t^T\Phi(u)du$ gives $\Phi(T)$; $h_b(x)$ does not depend on $T$.
+Moving everything to the left yields $\int_0^bh_b(y)F(T,y)\,dy=0$, which is (6.9.50).}
+
+\passo{6 (localisation)}{If $F>0$ on $(y_1,y_2)$, take $b>y_2$ and
+\begin{equation}
+h_b(y)=(y-y_1)^3(y_2-y)^3\ \text{for }y\in[y_1,y_2],\qquad h_b(y)=0\ \text{otherwise}.
+\end{equation}
+It is $C^2$ (the cubes make $h_b,h_b',h_b''$ vanish at $y_1,y_2$), vanishes on $(-\infty,0]$ and on $[b,\infty)$, and is $>0$ on $(y_1,y_2)$. Then
+$\int_0^bh_bF\,dy>0$, contradicting (6.9.50). The case $F<0$ on $[y_1,y_2]$ is identical with the sign reversed. If $F$ is continuous in $y$ and
+$F(y_0)\ne0$, it keeps its sign on an interval around $y_0$, which was just ruled out; hence $F\equiv0$ for $y>0$.}
+
+\par\smallskip\noindent\textbf{Answer.} $p_T=-\partial_y\bigl(\beta(T,y)p\bigr)+\frac12\partial_{yy}\bigl(\gamma^2(T,y)p\bigr)$: the forward equation is the formal adjoint of the
+generator acting on the density, while the backward equation (Question 4) is the generator itself acting on $(t,x)$. Exercise 6.10 of S-II applies
+this to $\beta=ry$, $\gamma=\sigma(T,y)y$ to obtain Dupire's local-volatility formula. Agrees with the S-II solution manual.
+\refbib{S-II \S6.3, Exercises 6.8--6.10; Arguin \S8.3 ``Kolmogorov's Equations''.}
+\end{sol}
+
+% =============================================================================
+\bloco{3}{The American put: free boundary and finite differences}{Shreve II \S8.3, Hull \S21.8 \,\textbullet\, Questions 6--7}
+
+% ---------------------------------------------------------------- Q6
+\questao{Linear complementarity for two perpetual puts.}
+\fonte{Shreve II, ch.~8, Exercise 8.2, printed p.~370 [PDF p.~390]; solution in the on-disk S-II solution manual
+(used only to check).}
+
+\textbf{Exercise 8.2.} Consider two perpetual American puts on the geometric Brownian motion (8.3.1). Suppose the puts have different strike prices,
+$K_1$ and $K_2$, where $0<K_1<K_2$. Let $v_1(x)$ and $v_2(x)$ denote their respective prices, as determined in Section 8.3.2. Show that $v_2(x)$
+satisfies the first two linear complementarity conditions,
+\begin{align*}
+v_2(x)&\ge(K_1-x)^+\text{ for all }x\ge0,\tag{8.8.1}\\
+rv_2(x)-rxv_2'(x)-\tfrac12\sigma^2x^2v_2''(x)&\ge0\text{ for all }x\ge0,\tag{8.8.2}
+\end{align*}
+for the perpetual American put price with strike $K_1$ but that $v_2(x)$ does not satisfy the third linear complementarity condition:
+\[
+\text{for each }x\ge0,\text{ equality holds in either (8.8.1) or (8.8.2) or both.}\tag{8.8.3}
+\]
+
+\begin{refmaterial}
+S-II \S8.3, printed pp.~345 and 351 [PDF pp.~365, 371]. The stock follows
+$dS(t)=rS(t)\,dt+\sigma S(t)\,d\tW(t)$ (8.3.1), with $r>0$ and $\tW$ a Brownian motion under the risk-neutral measure $\tP$.
+The price of the perpetual American put with strike $K$ (Section 8.3.2, used in 8.3.3) is
+\[
+L_*=\frac{2r}{2r+\sigma^2}K,\tag{8.3.12}
+\]
+\[
+v_{L_*}(x)=\begin{cases}K-x,&0\le x\le L_*,\\[2pt](K-L_*)\Bigl(\dfrac{x}{L_*}\Bigr)^{-\frac{2r}{\sigma^2}},&x\ge L_*.\end{cases}\tag{8.3.13}
+\]
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $p=2r/\sigma^2>0$; $L_i=\frac{2r}{2r+\sigma^2}K_i$, so $0<L_1<L_2<K_2$; $v_i=v_{L_i}$ from (8.3.13) with $K=K_i$.
+\item $\mathcal Lv:=rv-rxv'-\frac12\sigma^2x^2v''$.
+\end{notacao}
+
+\passo{1 ($v_2\ge(K_2-x)^+$)}{For $x\le L_2$, $v_2=K_2-x\ge0$. For $x\ge L_2$, $v_2=Cx^{-p}$ with $C=(K_2-L_2)L_2^{p}>0$, which is positive, convex and
+decreasing; let $\phi(x)=v_2(x)-(K_2-x)$. Then $\phi(L_2)=0$ and $\phi'(x)=v_2'(x)+1$. Smooth pasting at $L_2$ (S-II p.~351) gives $v_2'(L_2+)=-1$, and
+$v_2''>0$ makes $v_2'$ increase, so $\phi'\ge0$ and $\phi\ge0$ on $[L_2,\infty)$. Hence $v_2\ge\max(K_2-x,0)=(K_2-x)^+$.}
+
+\passo{2 ((8.8.1))}{$K_2>K_1$ gives $(K_2-x)^+\ge(K_1-x)^+$, so $v_2(x)\ge(K_1-x)^+$ for all $x\ge0$.}
+
+\passo{3 ((8.8.2))}{On $[0,L_2)$: $v_2=K_2-x$, $v_2'=-1$, $v_2''=0$, so
+\begin{equation}
+\mathcal Lv_2=r(K_2-x)+rx=rK_2>0 .
+\end{equation}
+On $(L_2,\infty)$: $v_2=Cx^{-p}$, $xv_2'=-pCx^{-p}$, $x^2v_2''=p(p+1)Cx^{-p}$, so
+\begin{equation}
+\mathcal Lv_2=Cx^{-p}\Bigl[r+rp-\tfrac12\sigma^2p(p+1)\Bigr]=Cx^{-p}\bigl[r+rp-r(p+1)\bigr]=0,
+\end{equation}
+using $\frac12\sigma^2p=r$. Both are $\ge0$. (At the single point $x=L_2$, $v_2$ is $C^1$ but $v_2''$ jumps; the one-sided values are $rK_2$ and $0$.)}
+
+\passo{4 ((8.8.3) fails)}{Take any $x\in[0,L_2)$. Then (8.8.2) is strict ($\mathcal Lv_2=rK_2>0$) and (8.8.1) is strict too:
+$v_2(x)=K_2-x>K_1-x$ and $v_2(x)=K_2-x>0$, so $v_2(x)>(K_1-x)^+$. Neither condition holds with equality, so (8.8.3) fails on the whole interval $[0,L_2)$, which is non-empty since $L_2>0$.}
+
+\par\smallskip\noindent\textbf{Answer.} $v_2$ satisfies (8.8.1)--(8.8.2) for strike $K_1$ but violates (8.8.3) on $[0,L_2)$, where it is strictly above the $K_1$-payoff and
+strictly ``super-harmonic''. The three conditions together pin down $v_1$ (Exercise 8.3); the first two alone only describe super-solutions, of which
+$v_2$ is one. This is the continuous analogue of the discrete LCP $Au\ge b$, $u\ge g$, $(Au-b)^\top(u-g)=0$ solved by PSOR/Brennan--Schwartz. Agrees with the S-II solution manual.
+\refbib{S-II \S8.3.2--8.3.3; rules/05 ``American put as an LCP''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{American put by the explicit finite difference method.}
+\fonte{J.\,C. Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed., Global Edition (Pearson, 2018), ch.~21, Problem 21.18 (Practice
+Question), printed p.~513 [PDF p.~513]; answer in the Student Solutions Manual, Problem 21.18.}
+
+21.18. An American put option on a non-dividend-paying stock has 4 months to maturity. The exercise price is \$21, the stock price is \$20, the risk-free
+rate of interest is 10\% per annum, and the volatility is 30\% per annum. Use the explicit version of the finite difference approach to value the option.
+Use stock price intervals of \$4 and time intervals of 1 month.
+
+\begin{refmaterial}
+The explicit method of Hull \S21.8, printed pp.~504--505 (not cited by number in the problem, reproduced for completeness). With $f_{i,j}$ the value at
+time $i\,\Delta t$ and stock price $j\,\Delta S$, the derivatives at $(i,j)$ are taken at $(i+1,j)$:
+\[
+\frac{f_{i+1,j}-f_{i,j}}{\Delta t}+(r-q)j\,\Delta S\,\frac{f_{i+1,j+1}-f_{i+1,j-1}}{2\Delta S}
++\tfrac12\sigma^2j^2\Delta S^2\,\frac{f_{i+1,j+1}+f_{i+1,j-1}-2f_{i+1,j}}{\Delta S^2}=rf_{i,j}
+\]
+or
+\[
+f_{i,j}=a_j^*f_{i+1,j-1}+b_j^*f_{i+1,j}+c_j^*f_{i+1,j+1}\tag{21.34}
+\]
+where
+\[
+a_j^*=\frac{1}{1+r\Delta t}\bigl(-\tfrac12(r-q)j\Delta t+\tfrac12\sigma^2j^2\Delta t\bigr),\
+b_j^*=\frac{1}{1+r\Delta t}\bigl(1-\sigma^2j^2\Delta t\bigr),\
+c_j^*=\frac{1}{1+r\Delta t}\bigl(\tfrac12(r-q)j\Delta t+\tfrac12\sigma^2j^2\Delta t\bigr).
+\]
+For an American put, each $f_{i,j}$ is compared with $K-j\Delta S$ and replaced by it when smaller.
+\end{refmaterial}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $K=21$, $S_0=20$, $r=0.10$, $q=0$, $\sigma=0.30$, $T=4/12$; $\Delta S=4$, $\Delta t=1/12$, $N=4$ time steps.
+\item Grid $S_j=4j$, $j=0,\dots,M=10$ ($S_{\max}=40\approx2K$); boundary values $f_{i,0}=K=21$ (immediate exercise at $S=0$) and $f_{i,10}=0$.
+\end{notacao}
+
+\passo{1 (coefficients and stability)}{$a_j^*,b_j^*,c_j^*$ from (21.34) with $j=1,\dots,9$. They sum to $1/(1+r\Delta t)$. Positivity of $b_j^*$ requires
+$\sigma^2j^2\Delta t<1$; the worst case is $j=9$: $0.09\cdot81/12=0.6075$, so $b_9^*=0.3925/1.008333=0.389256>0$. All weights are positive: the scheme
+is a discounted trinomial expectation, hence stable and monotone (no new extrema).}
+
+\passo{2 (terminal column)}{$f_{4,j}=\max(21-4j,0)$: $21,17,13,9,5,1,0,\dots,0$ for $S=0,4,\dots,40$.}
+
+\passo{3 (roll back with exercise check)}{At each earlier column, compute (21.34) for $j=1,\dots,9$, set the two boundary values, then replace $f_{i,j}$ by
+$\max(f_{i,j},K-S_j)$. The grid (values rounded to cents; the check script prints it):
+\begin{center}\small
+\begin{tabular}{rrrrrr}
+\toprule
+$S$ & 4 months & 3 & 2 & 1 & 0\\
+\midrule
+40--36 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00\\
+32 & 0.01 & 0.00 & 0.00 & 0.00 & 0.00\\
+28 & 0.07 & 0.04 & 0.02 & 0.00 & 0.00\\
+24 & 0.38 & 0.30 & 0.21 & 0.11 & 0.00\\
+20 & \textbf{1.56} & 1.44 & 1.31 & 1.17 & 1.00\\
+16 & 5.00 & 5.00 & 5.00 & 5.00 & 5.00\\
+12--0 & $21-S$ & $21-S$ & $21-S$ & $21-S$ & $21-S$\\
+\bottomrule
+\end{tabular}
+\end{center}
+At $S=16$ and below, continuation is worth less than $21-S$ in every column: these nodes are in the exercise region.}
+
+\passo{4 (cross-check)}{The same grid without the exercise check gives a European put of $1.4999$, against the Black--Scholes value $1.5523$
+($d_1=-0.00264$, $d_2=-0.17584$). The control-variate estimate in the spirit of Hull's Example 21.10 is $1.5589+(1.5523-1.4999)=1.6114$: the coarse
+grid ($\Delta S=4$, four steps) is the main error, and the early-exercise premium is about $0.06$.}
+
+\par\smallskip\noindent\textbf{Answer.} The explicit grid gives an American put value of \$1.56 (unrounded $1.55894$), matching the Student Solutions Manual (\$1.56).
+\refbib{Hull \S21.8 (explicit finite differences); rules/05 ``Crank--Nicolson'' and pitfall ``Explicit FD with $\Delta\tau>\Delta x^2/\sigma^2$''; Question 10.}
+\end{sol}
+
+% =============================================================================
+\bloco{4}{Original exercises: bond PDE, discretisation errors, stability}{Questions 8--10}
+
+% ---------------------------------------------------------------- Q8
+\questao{Feynman--Kac with a state-dependent discount: the Vasicek bond.}
+\origem{original exercise on Feynman--Kac with stochastic discounting (rules/05 ``Feynman--Kac'', self-check question 3), built on
+S-II \S6.4--6.5 (Theorem 6.4.3; Example 6.5.1), printed pp.~268--277 [PDF pp.~288--297].}
+
+Under the risk-neutral measure the short rate follows the Vasicek SDE $dR_t=\kappa(\theta-R_t)\,dt+\sigma\,d\tW_t$, with constants
+$\kappa,\theta,\sigma>0$. Let $f(t,r)=\tE\bigl[e^{-\int_t^TR_u\,du}\mid R_t=r\bigr]$ be the price of the zero-coupon bond paying 1 at $T$.
+\begin{enumerate}[label=(\alph*)]
+\item State the PDE and terminal condition that Feynman--Kac gives for $f$.
+\item Try $f(t,r)=\exp\{A(\tau)-B(\tau)r\}$ with $\tau=T-t$ and derive ODEs for $A$ and $B$ with their initial conditions; solve them in closed form.
+\item Verify the answer independently: show that $I=\int_t^TR_u\,du$ is Gaussian given $R_t=r$, compute its mean and variance, and recover $f=\exp(-\E I+\frac12\mathrm{Var}\,I)$.
+\item Evaluate $B$, $A$, $P(0,5)$ and the 5-year continuously compounded yield for $\kappa=0.5$, $\theta=0.04$, $\sigma=0.01$, $R_0=0.03$, $T=5$.
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $\tau=T-t$; $A,B$: functions of $\tau$, $A'=dA/d\tau$, so $\partial_t=-\partial_\tau$; $D(t)=e^{-\int_0^tR_udu}$.
+\end{notacao}
+
+\passo{1 (PDE)}{$D(t)f(t,R_t)=\tE[D(T)\mid\mathcal F(t)]$ is a martingale. Its differential is $D[-Rf+f_t+\kappa(\theta-R)f_r+\frac12\sigma^2f_{rr}]dt+D\sigma f_r\,d\tW$; the $dt$ term must vanish:
+\begin{equation}
+f_t+\kappa(\theta-r)f_r+\tfrac12\sigma^2f_{rr}-rf=0,\qquad f(T,r)=1 .
+\end{equation}}
+
+\passo{2 (affine ansatz)}{With $f=e^{A-Br}$: $f_t=(-A'+B'r)f$, $f_r=-Bf$, $f_{rr}=B^2f$. Dividing by $f$:
+\begin{equation}
+-A'+B'r-\kappa(\theta-r)B+\tfrac12\sigma^2B^2-r=0\quad\text{for all }r .
+\end{equation}
+The coefficient of $r$ and the constant must vanish separately:
+\begin{equation}
+B'=1-\kappa B,\quad B(0)=0;\qquad A'=-\kappa\theta B+\tfrac12\sigma^2B^2,\quad A(0)=0,
+\end{equation}
+the initial conditions coming from $f(T,r)=1$ for all $r$.}
+
+\passo{3 (solve)}{$B(\tau)=\dfrac{1-e^{-\kappa\tau}}{\kappa}$. Then $\int_0^\tau B=\dfrac{\tau-B}{\kappa}$ and, using $1-e^{-2\kappa\tau}=\kappa B(2-\kappa B)$,
+\begin{equation}
+\int_0^\tau B^2=\frac{1}{\kappa^2}\Bigl[\tau-2B+\frac{1-e^{-2\kappa\tau}}{2\kappa}\Bigr]=\frac{\tau-B-\frac{\kappa}{2}B^2}{\kappa^2}.
+\end{equation}
+Hence
+\begin{equation}
+\boxed{A(\tau)=-\theta(\tau-B)+\frac{\sigma^2}{2\kappa^2}\Bigl(\tau-B-\frac{\kappa}{2}B^2\Bigr)=\Bigl(\theta-\frac{\sigma^2}{2\kappa^2}\Bigr)(B-\tau)-\frac{\sigma^2B^2}{4\kappa}.}
+\end{equation}}
+
+\passo{4 (Gaussian check)}{From Question 1 (with general $\kappa$), $R_u=\theta+(r-\theta)e^{-\kappa(u-t)}+\sigma\int_t^ue^{-\kappa(u-s)}d\tW_s$. By stochastic Fubini,
+\begin{equation}
+I=\theta\tau+(r-\theta)B(\tau)+\sigma\int_t^T B(T-s)\,d\tW_s ,
+\end{equation}
+since $\int_s^Te^{-\kappa(u-s)}du=B(T-s)$. So $I$ is Gaussian with $\E I=\theta\tau+(r-\theta)B$ and, by the Itô isometry, $\mathrm{Var}\,I=\sigma^2\int_0^\tau B^2$.
+Then $\tE e^{-I}=e^{-\E I+\frac12\mathrm{Var}I}=\exp\{-\theta(\tau-B)-rB+\frac{\sigma^2}{2}\int_0^\tau B^2\}=e^{A-Br}$, the same $A$ and $B$.}
+
+\passo{5 (numbers)}{$\kappa\tau=2.5$, $e^{-2.5}=0.082085$: $B=1.835830$, $A=-0.126102$,
+\begin{equation}
+P(0,5)=e^{A-0.03B}=e^{-0.181177}=0.834287,\qquad y=-\tfrac15\ln P(0,5)=3.6235\%.
+\end{equation}
+The check script also evaluates the Gaussian formula of Step 4 and obtains the same price to $10^{-12}$.}
+
+\par\smallskip\noindent\textbf{Answer.} $P(t,T)=\exp\{A(\tau)-B(\tau)R_t\}$ with $B=(1-e^{-\kappa\tau})/\kappa$ and $A$ as boxed; $P(0,5)=0.834287$, yield $3.6235\%$
+(between $R_0=3\%$ and $\theta=4\%$; the convexity terms in $A$ lower the yield slightly).
+\refbib{S-II Theorem 6.4.3 and Example 6.5.1 (Hull--White, of which Vasicek is the constant-coefficient case); rules/05 ``Feynman--Kac''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{Strong and weak errors of Euler and Milstein for GBM, in closed form.}
+\origem{original exercise on Euler/Milstein strong and weak order (rules/05 ``Euler and Milstein'', self-check questions 4--5), built on
+Glasserman \S6.1--6.2, printed pp.~339--356, and the deck \texttt{Aula/class-05}.}
+
+Let $dX_t=\mu X_t\,dt+\sigma X_t\,dW_t$, $X_0>0$, on $[0,T]$ with $N$ steps of size $h=T/N$ and increments $\Delta W_k\sim N(0,h)$ i.i.d.
+\begin{enumerate}[label=(\alph*)]
+\item Derive the Milstein correction for a general $dX=\beta(X)dt+\gamma(X)dW$ from Itô's formula applied to $\gamma(X_s)$ on one step, and specialise it to GBM.
+\item Euler: $\hat X_{k+1}=\hat X_k(1+\mu h+\sigma\Delta W_k)$. Compute $\E\hat X_N$ and the weak error $\E X_T-\E\hat X_N$ exactly; give its leading term in $h$.
+\item Using the same increments for the exact solution $X_T=X_0e^{(\mu-\sigma^2/2)T+\sigma\sum_k\Delta W_k}$, compute $\E[(X_T-\hat X_N)^2]$ exactly and show it equals
+$X_0^2e^{(2\mu+\sigma^2)T}\,\frac{\sigma^4T}{2}\,h+O(h^2)$, so the strong order is $\frac12$.
+\item Repeat (c) for Milstein and show that the $O(h)$ term cancels (strong order 1).
+\item Evaluate the root-mean-square errors for $\mu=0.05$, $\sigma=0.5$, $X_0=1$, $T=1$, $N=4,16,64$, and the observed slopes.
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $\Delta W=\Delta W_k\sim N(0,h)$; $\varepsilon^{E}_N,\varepsilon^{M}_N$: root-mean-square (RMS) strong errors $\sqrt{\E(X_T-\hat X_N)^2}$ of Euler and Milstein.
+\item Gaussian moments (Stein's identity $\E[\Delta W\,g(\Delta W)]=h\,\E g'(\Delta W)$): $\E e^{\sigma\Delta W}=e^{\sigma^2h/2}$, $\E[\Delta W e^{\sigma\Delta W}]=\sigma h\,e^{\sigma^2h/2}$, $\E[\Delta W^2e^{\sigma\Delta W}]=(h+\sigma^2h^2)e^{\sigma^2h/2}$.
+\end{notacao}
+
+\passo{1 (Milstein term)}{On $[t_k,t_{k+1}]$, $X_{t_{k+1}}=X_{t_k}+\int\beta(X_s)ds+\int\gamma(X_s)dW_s$. Itô on $\gamma$: $\gamma(X_s)=\gamma(X_{t_k})+\int_{t_k}^s\gamma\gamma'(X_u)dW_u+O(ds)$.
+Freezing $\gamma\gamma'$ at $X_{t_k}$:
+\begin{equation}
+\int_{t_k}^{t_{k+1}}\!\!\int_{t_k}^sdW_u\,dW_s=\int_{t_k}^{t_{k+1}}(W_s-W_{t_k})dW_s=\tfrac12(\Delta W^2-h),
+\end{equation}
+so Milstein adds $\frac12\gamma\gamma'(\hat X_k)(\Delta W^2-h)$. For GBM $\gamma\gamma'=\sigma^2x$: $\hat X_{k+1}=\hat X_k\bigl(1+\mu h+\sigma\Delta W+\frac12\sigma^2(\Delta W^2-h)\bigr)$.}
+
+\passo{2 (Euler weak error)}{The factors are independent with mean $1+\mu h$: $\E\hat X_N=X_0(1+\mu h)^N$. Since $N\ln(1+\mu h)=\mu T-\frac12\mu^2Th+O(h^2)$,
+\begin{equation}
+\E X_T-\E\hat X_N=X_0\bigl(e^{\mu T}-(1+\mu h)^N\bigr)=X_0e^{\mu T}\frac{\mu^2T}{2}h+O(h^2):\ \text{weak order }1 .
+\end{equation}}
+
+\passo{3 (three moments, Euler)}{Per step, independent across steps:
+\begin{align}
+\E(1+\mu h+\sigma\Delta W)^2&=(1+\mu h)^2+\sigma^2h=:m_E,\\
+\E\bigl[e^{(\mu-\sigma^2/2)h+\sigma\Delta W}(1+\mu h+\sigma\Delta W)\bigr]&=e^{\mu h}(1+\mu h+\sigma^2h)=:c_E .
+\end{align}
+With $\E X_T^2=X_0^2e^{(2\mu+\sigma^2)T}$,
+\begin{equation}
+\E(X_T-\hat X_N)^2=X_0^2\bigl[e^{(2\mu+\sigma^2)T}-2c_E^N+m_E^N\bigr]\quad(\text{exact}).
+\end{equation}}
+
+\passo{4 (expansion, Euler)}{$N\ln m_E=(2\mu+\sigma^2)T+Th\bigl[\mu^2-\frac12(2\mu+\sigma^2)^2\bigr]+O(h^2)$ and $N\ln c_E=(2\mu+\sigma^2)T-\frac12Th(\mu+\sigma^2)^2+O(h^2)$. Factoring
+$X_0^2e^{(2\mu+\sigma^2)T}$, the bracket is $1-2(1-\frac12Th(\mu+\sigma^2)^2)+1+Th[\mu^2-\frac12(2\mu+\sigma^2)^2]+O(h^2)$, and
+\begin{equation}
+(\mu+\sigma^2)^2+\mu^2-\tfrac12(2\mu+\sigma^2)^2=\tfrac12\sigma^4 ,
+\end{equation}
+so $\E(X_T-\hat X_N)^2=X_0^2e^{(2\mu+\sigma^2)T}\frac{\sigma^4T}{2}h+O(h^2)$ and $\varepsilon^E_N\approx\sigma^2X_0e^{(\mu+\sigma^2/2)T}\sqrt{Th/2}$: strong order $\frac12$.}
+
+\passo{5 (Milstein)}{With the extra term, $\E(\Delta W^2-h)^2=2h^2$ and $\E[\Delta W(\Delta W^2-h)]=0$ give
+\begin{equation}
+m_M=(1+\mu h)^2+\sigma^2h+\tfrac12\sigma^4h^2,\qquad c_M=e^{\mu h}\bigl(1+\mu h+\sigma^2h+\tfrac12\sigma^4h^2\bigr).
+\end{equation}
+Now $N\ln m_M=(2\mu+\sigma^2)T+Th[\mu^2+\frac12\sigma^4-\frac12(2\mu+\sigma^2)^2]$ and $N\ln c_M=(2\mu+\sigma^2)T+Th[\frac12\sigma^4-\frac12(\mu+\sigma^2)^2]$ up to $O(h^2)$; the
+$O(h)$ coefficient of the bracket is
+\begin{equation}
+\mu^2+\tfrac12\sigma^4-\tfrac12(2\mu+\sigma^2)^2-\sigma^4+(\mu+\sigma^2)^2=0 .
+\end{equation}
+So $\E(X_T-\hat X_N)^2=O(h^2)$: strong order 1.}
+
+\passo{6 (numbers)}{From the exact formulas (check script):
+\begin{center}\small
+\begin{tabular}{rcccc}
+\toprule
+$N$ & Euler RMS & leading term $\sigma^2X_0e^{(\mu+\sigma^2/2)T}\sqrt{Th/2}$ & Milstein RMS & Euler weak error\\
+\midrule
+4 & 0.10328 & 0.10529 & 0.016875 & $3.258\times10^{-4}$\\
+16 & 0.05239 & 0.05265 & 0.004319 & $8.196\times10^{-5}$\\
+64 & 0.02629 & 0.02632 & 0.001086 & $2.052\times10^{-5}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Slopes in $\log h$ between $N=16$ and $64$: $0.497$ (Euler) and $0.996$ (Milstein); the weak error falls by 4 per factor 4, order 1. A simulation with
+400\,000 paths and the same Brownian increments for the exact and discretised paths (seed 9, $N=16$) gives RMS $0.05245$ and $0.004307$, inside MC error.}
+
+\par\smallskip\noindent\textbf{Answer.} Milstein adds $\frac12\gamma\gamma'(\Delta W^2-h)$; Euler for GBM has weak error $X_0(e^{\mu T}-(1+\mu h)^N)=O(h)$ and mean-square strong error
+$X_0^2e^{(2\mu+\sigma^2)T}\sigma^4Th/2+O(h^2)$ (order $\frac12$); Milstein's mean-square error is $O(h^2)$ (order 1). Euler's weak order beats its strong order
+because the error $\sigma^2\sum\frac12\hat X(\Delta W^2-h)$ has mean zero: it averages out in $\E f(\hat X_N)$ but not path by path.
+\refbib{Glasserman \S6.1--6.2; rules/05 ``Euler and Milstein'' (same-path rule for the strong error).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{Von Neumann stability of the $\theta$-scheme; why Crank--Nicolson oscillates.}
+\origem{original exercise on finite-difference stability (rules/05 ``Crank--Nicolson'', pitfalls on explicit FD and CN oscillations, self-check
+question 7), built on Hull \S21.8, printed pp.~504--505, and the deck \texttt{Aula/class-05}.}
+
+In $x=\ln S$ and $\tau=T-t$ the Black--Scholes PDE has the principal part $u_\tau=\frac12\sigma^2u_{xx}$. Discretise it with step $\Delta x$ and the
+$\theta$-scheme $\frac{u^{n+1}_j-u^n_j}{\Delta\tau}=\theta\,(Lu^{n+1})_j+(1-\theta)(Lu^n)_j$, where $(Lu)_j=\frac{\sigma^2}{2}\frac{u_{j+1}-2u_j+u_{j-1}}{\Delta x^2}$.
+\begin{enumerate}[label=(\alph*)]
+\item Insert the Fourier mode $u^n_j=g^ne^{\mathrm i j\xi\Delta x}$ and find the amplification factor $g(\xi)$ in terms of $\mu=\sigma^2\Delta\tau/\Delta x^2$ and $s=\sin^2(\xi\Delta x/2)$.
+\item Show that the explicit scheme ($\theta=0$) is stable iff $\Delta\tau\le\Delta x^2/\sigma^2$, and that every $\theta\ge\frac12$ is unconditionally stable.
+\item Compute $g$ for the highest mode ($\xi\Delta x=\pi$) as $\mu\to\infty$ for $\theta=\frac12$ and $\theta=1$, and explain the oscillations of Crank--Nicolson near the strike and the cure by Rannacher steps.
+\item For $\sigma=0.2$, $\Delta x=0.02$: the explicit limit on $\Delta\tau$; then for $\Delta\tau=0.1$: $\mu$, $g(\pi)$ for $\theta=0,\frac12,1$, the CN amplitude after 10 steps, and the exact PDE damping of that mode over one step.
+\end{enumerate}
+\resolespaco
+
+\begin{sol}
+\begin{notacao}
+\item $\mu=\sigma^2\Delta\tau/\Delta x^2$ (mesh ratio); $s=\sin^2(\xi\Delta x/2)\in[0,1]$; $g$: growth of one Fourier mode per time step.
+\end{notacao}
+
+\passo{1 (symbol of $L$)}{$Le^{\mathrm ij\xi\Delta x}=\frac{\sigma^2}{2\Delta x^2}(e^{\mathrm i\xi\Delta x}-2+e^{-\mathrm i\xi\Delta x})e^{\mathrm ij\xi\Delta x}=-\frac{2\sigma^2}{\Delta x^2}s\,e^{\mathrm ij\xi\Delta x}$, because
+$2\cos\phi-2=-4\sin^2(\phi/2)$. Substituting, $g-1=-2\mu s[\theta g+(1-\theta)]$, so
+\begin{equation}
+\boxed{g=\frac{1-2(1-\theta)\mu s}{1+2\theta\mu s}.}
+\end{equation}}
+
+\passo{2 (stability)}{Always $g\le1$. Explicit: $g=1-2\mu s\ge-1$ for all $s\in[0,1]$ iff $\mu\le1$, i.e.\ $\Delta\tau\le\Delta x^2/\sigma^2$. For general $\theta$, $g\ge-1$ iff
+$1-2(1-\theta)\mu s\ge-1-2\theta\mu s$ iff $2+2\mu s(2\theta-1)\ge0$, true for all $\mu,s$ when $\theta\ge\frac12$.}
+
+\passo{3 (high modes)}{At $s=1$: $g_{CN}=\frac{1-\mu}{1+\mu}\to-1$ and $g_{\text{impl}}=\frac{1}{1+2\mu}\to0$ as $\mu\to\infty$. The exact solution damps the mode by
+$e^{-\frac12\sigma^2\xi^2\Delta\tau}$, essentially 0. A call/put payoff has a kink at $K$, whose Fourier content sits in these high modes; CN keeps them with
+$|g|\approx1$ and alternating sign, producing the saw-tooth in $\Gamma$ near $K$. Two to four fully implicit steps first (Rannacher) multiply them by
+$\approx(1+2\mu)^{-1}$ each, then CN keeps second-order accuracy for the smooth part.}
+
+\passo{4 (numbers)}{$\Delta\tau_{\max}=\Delta x^2/\sigma^2=0.0004/0.04=0.01$. With $\Delta\tau=0.1$: $\mu=0.04\cdot0.1/0.0004=10$ and
+\begin{equation}
+g_{\text{expl}}(\pi)=1-20=-19,\qquad g_{CN}(\pi)=-\tfrac{9}{11}=-0.8182,\qquad g_{\text{impl}}(\pi)=\tfrac1{21}=0.0476 .
+\end{equation}
+After 10 CN steps the mode still has amplitude $(9/11)^{10}=0.1344$, while the PDE damps it in one step by
+$\exp\{-\frac12(0.04)(\pi/0.02)^2(0.1)\}=3.70\times10^{-22}$. The explicit scheme amplifies it 19-fold per step: unstable.}
+
+\par\smallskip\noindent\textbf{Answer.} $g=\frac{1-2(1-\theta)\mu s}{1+2\theta\mu s}$; explicit stable iff $\Delta\tau\le\Delta x^2/\sigma^2$ ($=0.01$ here); $\theta\ge\frac12$ unconditionally stable, but CN
+has $g(\pi)\to-1$ for large $\mu$ ($-0.818$ here), hence undamped oscillations from the payoff kink; implicit start-up steps remove them. Hull's explicit
+grid of Question 7 is the $S$-space analogue: its condition $b_j^*>0$ is the same mesh-ratio bound.
+\refbib{Hull \S21.8 (footnote 23: keep $\Delta S\propto\sqrt{\Delta t}$); rules/05 ``Crank--Nicolson''.}
+\end{sol}
+
+\end{document}

@@ -1,0 +1,443 @@
+Class 08. Algorithmic and adjoint differentiation. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 08 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: why risk needs cheap gradients; the computational graph and the evaluation trace; tangent, or forward, mode and adjoint, or reverse, mode, worked by hand on a small function; the matrix view and the cheap-gradient result; the tape and operator overloading, in C plus plus and in Python; the adjoint of one Monte Carlo path, which turns out to be the pathwise estimator of class 07; adjoint differentiation inside Monte Carlo, with per-path taping, threads and checkpointing; smoothing discontinuous payoffs; differentiating through a calibration with the implicit function theorem; how to test an implementation; the pitfalls and the self-check questions.
+
+The script has twenty-two parts. Parts one to fifteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts sixteen to twenty-two are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "v sub i" is the i-th intermediate value of a program. "v dot sub i" is its tangent: the derivative of v sub i along a chosen input direction. "v bar sub i" is its adjoint: the derivative of the final output with respect to v sub i. "J" is the Jacobian, the matrix of partial derivatives of the outputs with respect to the inputs, and "J transposed" its transpose. "AAD" stands for adjoint algorithmic differentiation, and "AD" for algorithmic differentiation in general. After each formula you will hear what it means.
+
+Four scope notes from the source. First, the cheap-gradient bound of about four is quoted from Griewank and Walther by the deck, and from Capriotti and Giles and Giles' review by the rules file; it is stated, not proved, and the course insists the real ratio be measured. Second, Henrard's Appendix C point three is the only text on algorithmic differentiation on disk; Savine's book "Modern Computational Finance: AAD and Parallel Simulations" is not on disk, though its C plus plus 17 companion code is free. Third, the rules file asks for the free papers to be placed in the Leituras folder. Fourth, the deck's two figures, a computational graph and a tape layout, are described in words.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous class, class 07: Monte Carlo Greeks. The pathwise estimator is the derivative of the simulation, path by path; finite differences cost two d extra runs for d inputs.
+
+This class: computational graphs; tangent and adjoint modes; the cost theorem; a tape with operator overloading; adjoint differentiation inside Monte Carlo; payoff smoothing; and differentiating through calibration with the implicit function theorem.
+
+Next class, class 09: quasi-Monte Carlo, the other half of making simulation fast. Adjoint differentiation returns in classes 12 and 14, for curve DV01s and vega buckets.
+
+The model course. Luca Capriotti's NYU Tandon FRE 6931, "Algorithmic Differentiation and Adjoint Methods in Finance", Spring 2022. Its outline sets the topic order here: risk in Monte Carlo; algorithmic differentiation and computational graphs; tangent and adjoint modes; "Smoking adjoints"; operator overloading versus source transformation; adjoint differentiation plus Monte Carlo; payout regularisation; and adjoint differentiation and calibration through the implicit function theorem. The rules file adds two Ivy anchors without public syllabi on the topic: Columbia IEOR E4724 and MATH GR5030, both taught by Capriotti.
+
+Seven learning goals from the deck. One: write a function as a computational graph and an evaluation trace. Two: propagate tangents forward and adjoints backward by hand. Three: state the cost of each mode for a function from n inputs to m outputs, and the cheap-gradient result. Four: implement a minimal tape with an operator-overloaded Number type in C plus plus. Five: show that the adjoint of a Monte Carlo path is the pathwise estimator. Six: handle discontinuous payoffs by smoothing, and calibrated models by the implicit function theorem. Seven: test an implementation, by finite-difference agreement and by the dot-product test.
+
+The rules file adds: explain the memory cost of the tape; and combine adjoint differentiation with pathwise Monte Carlo, in the sense of Giles and Glasserman's "Smoking adjoints".
+
+Checklist for part one. You should be able to say what class 07 left expensive, what this class makes cheap, and list the seven goals.
+
+Part two. Motivation: the cost of risk.
+
+A book's risk is the gradient of its value with respect to every market input: spot, volatility surface points, curve pillars, correlations. That is easily hundreds to thousands of inputs.
+
+Bump-and-revalue needs d plus one full revaluations with forward differences, or two d with central differences, each with its own trade-off in the bump h between truncation and round-off.
+
+Adjoint mode: one forward run plus one backward sweep gives all d sensitivities, exact to machine precision, at a cost that does not grow with d.
+
+The landmark: Giles and Glasserman, "Smoking adjoints", Risk, 2006. Adjoint pathwise deltas for the LIBOR market model, at a cost independent of the number of forward rates.
+
+The key idea. Algorithmic differentiation is not symbolic differentiation, and it is not finite differences. It applies the chain rule to the sequence of elementary operations the program actually executes.
+
+Checklist for part two. You should be able to count the revaluations bumping needs, state what adjoint mode delivers and at what cost, and say what algorithmic differentiation is and is not.
+
+Part three. The computational graph and the evaluation trace.
+
+The rules file's general form. A program evaluates intermediates v sub i, each equal to an elementary function phi sub i of its parents v sub j, the nodes that come before i in the graph. The inputs are a vector x of n real numbers and the outputs a vector y of m real numbers. Each phi sub i is elementary, such as addition, multiplication, exponential, logarithm or maximum, with known local partial derivatives: the partial of phi sub i with respect to each parent v sub j.
+
+The deck's example. f of x one and x two equals x one times x two plus the sine of x one, evaluated at x one equal to 2 and x two equal to 3.
+
+The evaluation trace, read as a list of five nodes, each with its operation and value.
+
+Node v sub minus one is the input x one, with value 2.
+
+Node v sub zero is the input x two, with value 3.
+
+Node v sub 1 is v sub minus one times v sub zero, with value 6.
+
+Node v sub 2 is the sine of v sub minus one, with value 0.9093.
+
+Node v sub 3 is v sub 1 plus v sub 2, with value 6.9093. That is f.
+
+The deck's graph. Two input boxes, x one and x two, at the bottom. x one feeds a sine node and a times node; x two feeds the times node. The sine and times nodes feed a plus node at the top, which is f. Each edge carries its local partial. From x one to sine: cosine of v sub minus one. From x one to times: v sub zero. From x two to times: v sub minus one. From sine to plus: one. From times to plus: one.
+
+What it means. Each node has a local partial derivative with respect to each parent, known at evaluation time. The whole derivative is assembled from these local pieces by the chain rule.
+
+Checklist for part three. You should be able to write the trace of the example with its five values, draw the graph, and label each edge with its local partial.
+
+Part four. Tangent, or forward, mode.
+
+Seed a direction x dot, and propagate alongside the evaluation: v dot sub i equals the sum over the parents j of i of the partial of v sub i with respect to v sub j, times v dot sub j. In words: the tangent of each node is the sum of its parents' tangents, each weighted by the local partial.
+
+The deck's worked sweep. Seed x dot equal to one and zero, to get the partial of f with respect to x one.
+
+v dot sub minus one is the seed, 1.
+
+v dot sub zero is the seed, 0.
+
+v dot sub 1 follows the product rule: v dot sub minus one times v sub zero, plus v sub minus one times v dot sub zero. That is 1 times 3 plus 2 times 0, which is 3.
+
+v dot sub 2 is the cosine of v sub minus one times v dot sub minus one: the cosine of 2 times 1, which is minus 0.4161.
+
+v dot sub 3 is v dot sub 1 plus v dot sub 2: 3 minus 0.4161, which is 2.5839. That is the partial of f with respect to x one.
+
+Three remarks. First, one sweep gives one directional derivative, J times x dot, so a full gradient needs n sweeps. Second, the implementation uses dual numbers, a plus b epsilon, with epsilon squared equal to zero; no memory is needed beyond the primal computation. Third, the pathwise tangent recursion of class 07, the partial of S sub j plus one with respect to S sub zero carried along the path, is exactly this.
+
+The rules file's statement. Seed x dot equal to e sub k, the k-th unit vector, and propagate forward; the result is y dot equal to J times x dot. One sweep gives one column of the Jacobian, so the cost is about n times a small multiple of the primal. It is equivalent to an exact, bump-free finite difference.
+
+Checklist for part four. You should be able to state the tangent rule, run the sweep on the example and get 2.5839, and say what one sweep delivers and what a gradient costs.
+
+Part five. Adjoint, or reverse, mode.
+
+Run the trace forward, then sweep it backwards with adjoints. The adjoint v bar sub j is the partial of f with respect to v sub j. The rule: v bar sub j equals the sum, over the children i that use v sub j, of v bar sub i times the partial of v sub i with respect to v sub j. The seed is v bar sub 3 equal to one.
+
+The deck's worked sweep, step by step, from the output back.
+
+Seed: v bar sub 3 equals 1.
+
+Step through v sub 3 equals v sub 1 plus v sub 2. Add v bar sub 3 to v bar sub 1, and add v bar sub 3 to v bar sub 2. So v bar sub 1 equals 1 and v bar sub 2 equals 1.
+
+Step through v sub 2 equals the sine of v sub minus one. Add v bar sub 2 times the cosine of v sub minus one to v bar sub minus one. So v bar sub minus one equals minus 0.4161, for now.
+
+Step through v sub 1 equals v sub minus one times v sub zero. Add v bar sub 1 times v sub zero to v bar sub minus one, and add v bar sub 1 times v sub minus one to v bar sub zero. So v bar sub minus one becomes minus 0.4161 plus 3, which is 2.5839, and v bar sub zero equals 2.
+
+Three remarks. First, one backward sweep gives the whole gradient: the gradient of f is 2.5839 and 2. Second, the sweep needs the forward values, v sub zero, v sub minus one, and the cosine of v sub minus one, in reverse order; they must be stored. That store is the tape. Third, adjoints accumulate: each update adds to the adjoint rather than assigning it, because x one feeds two nodes, and both contributions must be summed.
+
+The rules file's statement. Run the primal, record the graph, the tape, seed y bar equal to e sub l, and sweep backwards: v bar sub j equals the sum over the children i of v bar sub i times the partial of phi sub i with respect to v sub j. The result is x bar equal to J transposed times y bar. One reverse sweep gives a full row of the Jacobian: the gradient of one output with respect to all inputs.
+
+Checklist for part five. You should be able to state the adjoint rule, run the backward sweep on the example and get 2.5839 and 2, say why forward values must be stored, and say why adjoints accumulate.
+
+Part six. The matrix view and the cost.
+
+A program is a composition F equal to phi sub L after phi sub L minus one, and so on, after phi sub 1, mapping n inputs to m outputs. By the chain rule, its Jacobian is the product J sub L times J sub L minus one, and so on, times J sub 1.
+
+Tangent mode: y dot equals J sub L applied to the result of J sub L minus one applied, and so on, to J sub 1 times x dot. It multiplies from right to left with a column vector. A full Jacobian needs n sweeps.
+
+Adjoint mode: x bar transposed equals y bar transposed times J sub L, then times J sub L minus one, and so on, then times J sub 1. It multiplies from left to right with a row vector. A full Jacobian needs m sweeps.
+
+Pricing: m is one, a price, and n is large, the market inputs. So adjoint mode.
+
+The cheap-gradient principle. The cost of the gradient of f by adjoint mode is bounded by a small constant times the cost of f, independently of n. The deck cites Griewank and Walther, "Evaluating Derivatives": at most about 4 in their operation-count model. The rules file cites Capriotti and Giles and Giles' review for a bound of about 4 times in operation counts. The memory, however, grows with the number of operations recorded.
+
+Real ratios depend on tape overhead and memory traffic, so measure them in the lab. The rules file's target: a ratio of at most 5, flat in n, while bump-and-revalue grows linearly in n.
+
+Checklist for part six. You should be able to write the Jacobian as a product, say in which order each mode multiplies and how many sweeps a full Jacobian needs, state the cheap-gradient principle with its constant and its source, and say why it must be measured.
+
+Part seven. Tape design: operator overloading.
+
+Four points from the deck.
+
+Replace the floating-point type double by an active type, Number, holding a value and an index into a global, thread-local tape.
+
+Every overloaded operation appends one node: its parent indices and its local partials.
+
+The backward sweep walks the tape from the end and propagates adjoints to parents.
+
+The alternative is source transformation, where a tool generates adjoint code: faster, but harder to maintain.
+
+The deck's figure, the tape of the worked example, as five cells. Cell 0: x one, a leaf. Cell 1: x two, a leaf. Cell 2: a product, with parents 0 and 1 and local partials 3 and 2. Cell 3: a sine, with parent 0 and local partial the cosine of 2. Cell 4: a sum, with parents 2 and 3 and local partials 1 and 1. An arrow labelled "recording" runs left to right above the cells; an arrow labelled "reverse sweep" runs right to left below them. Each node holds its operation, parent indices and local partials.
+
+The rules file on memory. Each recorded node stores its parents' indices and local partials, so memory is proportional to the number of operations of the primal. For Monte Carlo, record and sweep one path at a time, accumulate the parameter adjoints across paths, then rewind the tape: the path-wise adjoint. Checkpointing trades recomputation for memory on long time-stepping loops.
+
+The rules file on implementation choices. Operator overloading uses a Number type recording to a global or thread-local tape: easy and generic. Source transformation generates adjoint code: faster, harder to maintain. Expression templates reduce tape size by collapsing an expression into one node.
+
+Checklist for part seven. You should be able to describe the active type and what each operation records, read the five cells of the example tape, state the memory cost, and compare operator overloading, source transformation and expression templates.
+
+Part eight. C plus plus: a minimal tape and the backward sweep.
+
+The deck's code is spread over two slides: the tape and active number, then the backward sweep with a small main program. The rules file shows its own version for the qlib header. Both are described in part eighteen.
+
+Two facts from the slides. First, subtraction, division, logarithm, square root and maximum follow the same pattern as the operations shown: value plus local partials. Constants are leaves whose adjoints are simply ignored. Second, the main program sets x one to 2.0 and x two to 3.0, computes f as x one times x two plus the sine of x one, and runs the sweep. Compiled with the GNU compiler in C plus plus 20 mode, it prints f equal to 6.9093, the partial with respect to x one equal to 2.5839, and the partial with respect to x two equal to 2.0000, with a tape of 5 nodes. The lab version uses a node arena instead of a growing vector, and a rewind mark.
+
+Checklist for part eight. You should be able to say what the example program prints, how many nodes its tape holds, and what the lab version changes.
+
+Part nine. Worked example: the adjoint of one Monte Carlo path.
+
+The forward pass, for one path of a call. First, a equals the quantity r minus one half sigma squared, times T, plus sigma times the square root of T times Z. Second, S sub T equals S sub zero times e to the power a. Third, P equals e to the minus r T times the maximum of S sub T minus K and zero.
+
+The reverse pass, seeded with P bar equal to one. Six adjoint statements.
+
+One. S bar sub T, the adjoint of S sub T, equals e to the minus r T times the indicator that S sub T exceeds K. That is the derivative of P with respect to S sub T.
+
+Two. From the discount factor e to the minus r T, add minus T times P to r bar, the adjoint of r.
+
+Three. a bar, the adjoint of a, equals S bar sub T times S sub T, because the derivative of S sub zero e to the a with respect to a is S sub T.
+
+Four. S bar sub zero, the adjoint of S sub zero, equals S bar sub T times e to the a, which is S bar sub T times S sub T over S sub zero.
+
+Five. sigma bar, the adjoint of sigma, equals a bar times the quantity minus sigma T plus the square root of T times Z, the derivative of a with respect to sigma.
+
+Six. From a, add a bar times T to r bar, because a depends on r with coefficient T.
+
+The results. S bar sub zero equals e to the minus r T times the indicator that S sub T exceeds K, times S sub T over S sub zero. Sigma bar equals e to the minus r T times the indicator, times S sub T times minus sigma T plus the square root of T times Z. These are exactly the pathwise delta and vega of class 07.
+
+And rho. Combine the two contributions to r bar: minus T times P, plus T times e to the minus r T times the indicator times S sub T. On paths in the money, P is e to the minus r T times S sub T minus K, so r bar equals T e to the minus r T times the indicator times the quantity S sub T minus S sub T minus K, which is T K e to the minus r T times the indicator that S sub T exceeds K. Its mean is the Black–Scholes–Merton rho, K T e to the minus r T times N of d minus.
+
+Average S bar sub zero, sigma bar and r bar over the paths: all the Greeks from one simulation.
+
+The key idea. Adjoint differentiation of a Monte Carlo pricer is the pathwise method, with the same validity conditions.
+
+Checklist for part nine. You should be able to write the three forward steps, the six reverse statements in order, show that S bar sub zero and sigma bar are the pathwise delta and vega, and derive r bar and its mean.
+
+Part ten. Adjoint differentiation inside Monte Carlo.
+
+Per-path taping. Record the path, sweep back, accumulate the input adjoints, then rewind the tape to a mark set after the model set-up. Memory stays of the order of one path.
+
+Work done once per simulation, for example a Cholesky factor or a calibrated volatility grid, sits before the mark. Its adjoints accumulate over all paths and are propagated back to the market inputs once, at the end.
+
+Threads. One tape per thread, thread-local, with the adjoints summed at the end: the same pattern as the statistics merge of class 07.
+
+Long time-stepping. Checkpoint every k steps and recompute between checkpoints, to trade memory for time.
+
+The LIBOR market model example, Giles–Glasserman. The forward rates' adjoints propagate backwards through the time steps; the cost of all deltas is about a small multiple of one price, whatever the number of rates.
+
+The rules file states the "Smoking adjoints" result as a formula. For an Euler scheme X sub k plus one equals F sub k of X sub k and theta, with payoff P of X sub N: the partial of P with respect to X sub zero equals the partial of P with respect to X sub N, times D sub N minus one, and so on, times D sub zero, where D sub k is the Jacobian of F sub k with respect to X sub k. Forward mode multiplies matrices, of order d cubed work per step for d state variables, covering all inputs. Adjoint mode multiplies a row vector backwards: X bar sub k equals X bar sub k plus one times D sub k, of order d squared per step, giving all deltas at once. That is the Giles–Glasserman result for the LIBOR market model. And adjoint differentiation inherits the pathwise method's requirement: the payoff must be Lipschitz.
+
+Checklist for part ten. You should be able to describe per-path taping and the rewind mark, say what sits before the mark, state the threading rule, explain checkpointing, and write the Smoking-adjoints product with the cost of each mode per step.
+
+Part eleven. Discontinuous payoffs: smoothing.
+
+Adjoint differentiation inherits the pathwise method's failure: the digital's adjoint is zero on every path.
+
+Call-spread smoothing. Replace the indicator that S sub T exceeds K by a fraction. The numerator is the maximum of S sub T minus K plus epsilon and zero, minus the maximum of S sub T minus K minus epsilon and zero. The denominator is two epsilon. The result rises linearly from zero to one across the interval from K minus epsilon to K plus epsilon, so it is Lipschitz. For a smooth density, the bias is of order epsilon squared; the pathwise variance grows like one over epsilon.
+
+Sigmoid smoothing. One over one plus e to the power minus S sub T minus K, over epsilon. The same trade-off, but smooth everywhere, so it also gives gammas.
+
+Choosing epsilon. The rules file says: by the bias–variance trade-off, or switch to the likelihood ratio near the kink, as in unit 7.
+
+Barriers. Replace the knock-out indicator by the product of per-step survival probabilities from the Brownian bridge of class 03: smooth, and unbiased for the continuous barrier.
+
+Branches in code. An "if x exceeds K" records only the branch taken. Adjoint differentiation differentiates the piecewise function locally and silently ignores the jump. The rules file: it returns the derivative of the branch taken, which for a digital is zero; smooth first.
+
+Checklist for part eleven. You should be able to write the call-spread and sigmoid smoothings, state the bias and variance orders, explain the bridge fix for barriers, and say what a branch does to the derivative.
+
+Part twelve. Through calibration: the implicit function theorem.
+
+Model parameters theta, a vector of p numbers, are calibrated to market quotes q, a vector of k numbers, by solving F of theta and q equal to zero: an exact fit, or the first-order conditions of a least-squares fit. The exotic's price is V of theta of q, and q.
+
+The implicit function theorem. If the partial of F with respect to theta is invertible, then the derivative of theta with respect to q equals minus the inverse of the partial of F with respect to theta, times the partial of F with respect to q. Hence, by the chain rule, the derivative of V with respect to q equals the partial of V with respect to q, minus the partial of V with respect to theta, times the inverse of the partial of F with respect to theta, times the partial of F with respect to q.
+
+The adjoint form: one linear solve, whatever k is. Solve for lambda: lambda transposed times the partial of F with respect to theta equals the partial of V with respect to theta. Then the derivative of V with respect to q equals the partial of V with respect to q, minus lambda transposed times the partial of F with respect to q. In words: instead of inverting the matrix against every quote, solve once for the vector lambda, the adjoint of the calibration, and read off the risk to all k quotes.
+
+The rules file writes the same with R of theta and m for the calibration equations and the market quotes, theta star of m for the calibrated parameters: the derivative of theta star with respect to m equals minus the inverse of the partial of R with respect to theta, times the partial of R with respect to m; and the derivative of V with respect to m equals the partial of V with respect to m minus lambda transposed times the partial of R with respect to m, where lambda transposed times the partial of R with respect to theta equals the partial of V with respect to theta. It gives the risk to every market quote without re-calibrating. This is how DV01s and vega buckets are computed in units 12 and 14.
+
+Two remarks. Do not tape the calibration's iterations, Newton or Levenberg–Marquardt: it is wasteful, and it differentiates the solver's path, not the solution. And the three partials, of V with respect to theta, of F with respect to theta, and of F with respect to q, all come from adjoint differentiation of the pricer and of the calibration instruments' pricers.
+
+Checklist for part twelve. You should be able to state the theorem, derive the chain-rule expression for the derivative of V with respect to q, write the adjoint form with lambda, and say why taping the solver is wrong.
+
+Part thirteen. Testing an implementation.
+
+Against finite differences. Use central differences with h about the cube root of machine epsilon times the absolute value of x, on a deterministic function, or with common random numbers in Monte Carlo. Agreement to about ten to the power minus six relative is the lab target.
+
+The dot-product test, tangent against adjoint. For random x dot and y bar, y bar transposed times J x dot must equal J transposed y bar, transposed, times x dot, to machine precision. In words: push a random direction forward through tangent mode, pull a random weight back through adjoint mode, and the two scalar products must agree. It checks every adjoint rule without any step size.
+
+The cost curve. Plot adjoint time over pricing time against the number of inputs, from 10 to 500. It is flat for adjoint differentiation and linear for finite differences.
+
+Memory. Report tape bytes per path, and check that rewinding keeps it constant.
+
+Checklist for part thirteen. You should be able to choose a finite-difference step, state the dot-product identity and what it checks, and describe the cost and memory checks.
+
+Part fourteen. The tape in Python, from the rules file.
+
+The rules file adds a short reverse-mode tape in Python, about 20 lines, for checking hand-written adjoints. It is described in part eighteen. Its purpose is verification: write an adjoint by hand, then compare with what the small tape returns.
+
+Checklist for part fourteen. You should be able to say what the Python tape is for.
+
+Part fifteen. Lab brief.
+
+The lab folder is lab-08-aad, inside the Labs directory. The language is C plus plus.
+
+The task. A minimal reverse-mode tape, with a node arena, an operator-overloaded Number and an adjoint sweep, plugged into the unit 7 engine. Compute all deltas and vegas of a 50-asset basket option, and the DV01s of the unit 12 curve. Compare with finite differences. The rules file places the tape in the qlib header for algorithmic differentiation.
+
+Measurable output, three items. One: adjoint Greeks match finite differences to ten to the power minus six. Two: adjoint cost divided by price cost is at most 5, across 10 to 500 inputs, a flat line, while the finite-difference cost grows linearly. Three: tape memory per path reported.
+
+Checklist for part fifteen. You should be able to state the task, the two applications, and the three measurable outputs.
+
+Part sixteen. Pitfalls.
+
+The pitfalls of the deck and the rules file, merged.
+
+The error is forgetting to rewind or clear the tape between paths. The correction: memory grows with every path until the machine swaps; rewind to the mark after each path.
+
+The error is forgetting to reset adjoints between outputs. The correction: clear the adjoints before each new backward sweep, or the second output's gradient includes the first's.
+
+The error is one global tape shared by threads. The correction: that causes data races; use one tape per thread.
+
+The error is mixing double and Number. The correction: a value converted to double, and back, is cut out of the graph, and its sensitivity silently becomes zero; keep every quantity that depends on an input in the active type.
+
+The error is differentiating through maximum, if-branches and indicators and trusting the result. The correction: the adjoint is the derivative of the branch taken, zero for a digital; smooth first.
+
+The error is taping an iterative solver, Newton or bisection, step by step. The correction: apply the implicit function theorem at the solution.
+
+The error is comparing adjoint differentiation with finite differences at a poor or too-large bump, and blaming, or "fixing", the adjoint. The correction: choose the step carefully, and use the dot-product test, which needs no step.
+
+The error is expecting the cheap-gradient bound for a single Greek. The correction: for n equal to one, tangent mode is cheaper.
+
+Part seventeen. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: the computational graph. Pause. v sub i equals phi sub i of its parents v sub j, each with a known local partial.
+
+Formula two: the example. Pause. f equals x one x two plus sine of x one; at 2 and 3 it equals 6.9093.
+
+Formula three: the tangent rule. Pause. v dot sub i equals the sum over parents j of the partial of v sub i with respect to v sub j times v dot sub j; the result is J times x dot.
+
+Formula four: the example tangent. Pause. With seed one and zero, v dot sub 1 is 3, v dot sub 2 is minus 0.4161, v dot sub 3 is 2.5839.
+
+Formula five: the adjoint rule. Pause. v bar sub j equals the sum over children i of v bar sub i times the partial of v sub i with respect to v sub j; the result is J transposed times y bar.
+
+Formula six: the example gradient. Pause. 2.5839 and 2, from one backward sweep.
+
+Formula seven: the chain rule as a product. Pause. J equals J sub L times J sub L minus one, and so on, times J sub 1; tangent multiplies right to left, adjoint left to right.
+
+Formula eight: sweep counts. Pause. A full Jacobian takes n tangent sweeps or m adjoint sweeps.
+
+Formula nine: cheap gradient. Pause. The gradient costs at most about 4 times the function in operation counts; the lab target is at most 5, flat in n.
+
+Formula ten: the forward path. Pause. a equals r minus one half sigma squared times T plus sigma root T Z; S sub T equals S sub zero e to the a; P equals e to the minus r T times the maximum of S sub T minus K and zero.
+
+Formula eleven: the path adjoints. Pause. S bar sub T equals e to the minus r T times the indicator; a bar equals S bar sub T times S sub T; S bar sub zero equals S bar sub T times S sub T over S sub zero; sigma bar equals a bar times minus sigma T plus root T Z.
+
+Formula twelve: path rho. Pause. r bar equals minus T P plus a bar T, which is T K e to the minus r T times the indicator; its mean is K T e to the minus r T N of d minus.
+
+Formula thirteen: Smoking adjoints. Pause. The partial of P with respect to X sub zero equals the partial of P with respect to X sub N times D sub N minus one, and so on, times D sub zero; adjoint recursion X bar sub k equals X bar sub k plus one times D sub k.
+
+Formula fourteen: the call spread. Pause. The maximum of x minus K plus epsilon and zero, minus the maximum of x minus K minus epsilon and zero, over two epsilon; bias of order epsilon squared, variance of order one over epsilon.
+
+Formula fifteen: the sigmoid. Pause. One over one plus e to the minus S sub T minus K over epsilon.
+
+Formula sixteen: the implicit function theorem. Pause. The derivative of theta with respect to q equals minus the inverse of the partial of F with respect to theta times the partial of F with respect to q.
+
+Formula seventeen: the adjoint calibration. Pause. lambda transposed times the partial of F with respect to theta equals the partial of V with respect to theta; the derivative of V with respect to q equals the partial of V with respect to q minus lambda transposed times the partial of F with respect to q.
+
+Formula eighteen: the dot-product test. Pause. y bar transposed times J x dot equals J transposed y bar, transposed, times x dot.
+
+Formula nineteen: the finite-difference step. Pause. h about the cube root of machine epsilon times the absolute value of x.
+
+Part eighteen. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, the deck's minimal tape and active number in C plus plus. A node stores two parent indices and two local partials. The tape is a thread-local vector of nodes. A Number holds a value and its index on the tape. Constructing a Number from a plain value pushes a leaf node with both parents set to minus one; this constructor is implicit, so plain constants convert automatically into leaves. Every operation computes the value and pushes one node with its parents and local partials: addition pushes partials one and one; multiplication pushes the other factor's value as each partial; sine pushes the cosine of its argument; the exponential pushes its own value. The trap: the tape is global per thread and never cleared here, so in a loop it grows without bound.
+
+Routine two, the deck's backward sweep. Allocate a vector of adjoints, one per tape node, all zero. Set the output's adjoint to one. Walk the tape backwards from the output's index to zero; for each node, for each parent that exists, add the node's local partial times the node's adjoint to the parent's adjoint. Return the vector; the inputs' adjoints are the gradient. Because adjoints live in a fresh vector, each call starts clean. The trap: assigning instead of adding, which loses contributions when an input feeds several nodes, as x one does in the example.
+
+Routine three, the rules file's version for the qlib header, in the qlib a a d namespace. It differs from the deck in three ways. A node stores its parents and partials as two-element arrays, and also holds its own adjoint. The constructor from a plain value is explicit, so constants must be wrapped deliberately. And the backward routine writes the adjoints into the tape nodes themselves, sets the output node's adjoint to one, and walks backwards adding partial times adjoint to each existing parent. Only multiplication and the exponential are shown. The trap, specific to this design: because adjoints are stored in the nodes, they must be reset between outputs, or a second sweep adds onto the first.
+
+Routine four, the rules file's Python tape. A Var class keeps a class-level list as the tape. Each Var stores its value, its parents as pairs of parent and local partial, and an adjoint starting at zero, and appends itself to the tape on creation. Addition and multiplication are overloaded, also from the right, wrapping plain numbers into Var leaves: addition records partials one and one, multiplication records the other factor's value. A free exp function records its own value as the partial. The backward function sets the output's adjoint to one and walks the whole tape in reverse, adding partial times adjoint into each parent. The trap: the class-level tape is never cleared and adjoints are never reset, so a second use mixes in the first; and the sweep walks every node on the tape, not just those before the output.
+
+Routine five, the pathwise adjoint Monte Carlo loop. Set up the model once and set a rewind mark on the tape. For each path: draw the normals, record the path and the payoff as active numbers, seed the payoff's adjoint at one, sweep back, add the input adjoints into running totals, and rewind the tape to the mark. After all paths, divide the totals by the number of paths, and propagate the adjoints of the set-up work, such as a Cholesky factor, back to the market inputs once. With threads, one tape per thread and the totals summed at the end. The trap: forgetting to rewind, so memory grows with every path.
+
+Part nineteen. Reading route and exercises.
+
+Addresses only. The sources give chapters, appendices and sections, not printed pages.
+
+Core, on disk: Henrard, "Interest Rate Modelling in the Multi-Curve Framework", Appendix C point three, "Algorithmic differentiation". The rules file notes it is the only text on algorithmic differentiation on disk.
+
+Core, on disk: Glasserman, section seven point two, pathwise derivative estimates, which is what adjoint differentiation differentiates.
+
+Free paper: Giles and Glasserman, "Smoking adjoints: fast Monte Carlo Greeks", Risk, 2006.
+
+Free paper: Capriotti and Giles, a survey of adjoint differentiation in finance, on arXiv, number 1107.1831.
+
+Free paper: Giles, a review of adjoint algorithmic differentiation, on his Oxford page.
+
+Not on disk: Savine, "Modern Computational Finance: AAD and Parallel Simulations", Wiley, 2018. Its C plus plus 17 companion code is free on GitHub, in the repository CompFinance.
+
+Model course: Capriotti's NYU FRE 6931 syllabus, for the topic order.
+
+Exercises: the sources name no specific textbook exercise numbers.
+
+Part twenty. Self-test.
+
+Fourteen questions from the deck and the rules file; where both ask the same thing, they are merged. Pause after each and answer before moving on.
+
+Question one. For y equal to e to the power x one times x two, plus x one, write the graph, the tangent sweep and the adjoint sweep by hand. Pause and answer.
+
+Question two. Run tangent mode with seed zero and one on f equal to x one x two plus the sine of x one, and check it against v bar sub zero. Pause and answer.
+
+Question three. Why does adjoint mode cost roughly one primal per output, and tangent mode one primal per input? Pause and answer.
+
+Question four. For a function from 500 inputs to 3 outputs, which mode do you use, and how many sweeps? Pause and answer.
+
+Question five. In a 50-asset basket Monte Carlo, how many sweeps give all deltas and vegas by finite differences, by tangent mode, and by adjoint mode? Pause and answer.
+
+Question six. Why must adjoints accumulate by adding, rather than be assigned? Pause and answer.
+
+Question seven. Write the tape node and local partials for z equal to x over y, and for z equal to the maximum of x and zero. Pause and answer.
+
+Question eight. Why must the tape be rewound per path in a pathwise-adjoint Monte Carlo, and what is accumulated across paths? Pause and answer.
+
+Question nine. Derive the adjoint of one geometric Brownian motion path for the vega of an Asian call. Pause and answer.
+
+Question ten. Derive the bias of the call-spread smoothing of a digital as epsilon goes to zero. Pause and answer.
+
+Question eleven. Derive the derivative of V with respect to the market quotes through a calibration with the implicit function theorem, and show where the single adjoint solve appears. Pause and answer.
+
+Question twelve. Why does taping Newton's iterations give a wrong, or wasteful, calibration sensitivity? Pause and answer.
+
+Question thirteen. What goes wrong if a Number is converted to double inside the payoff? Pause and answer.
+
+Question fourteen. Design a dot-product test for your tape. Pause and answer.
+
+Part twenty-one. Glossary.
+
+Algorithmic differentiation: applying the chain rule to the sequence of elementary operations a program executes, exact to machine precision.
+
+Computational graph: the network of a program's intermediate values, each computed from its parents by an elementary operation.
+
+Evaluation trace: the ordered list of intermediate values computed by the program.
+
+Local partial: the derivative of one elementary operation with respect to one of its inputs, known at evaluation time.
+
+Tangent mode: propagating derivatives forward alongside the evaluation; one sweep per input direction.
+
+Dual number: a value a plus b epsilon with epsilon squared zero, which carries a tangent through arithmetic.
+
+Adjoint mode: propagating sensitivities of the output backwards through the graph; one sweep per output.
+
+Adjoint: the derivative of the final output with respect to an intermediate value, written with a bar.
+
+Jacobian: the matrix of partial derivatives of all outputs with respect to all inputs.
+
+Cheap-gradient principle: the full gradient of a scalar function by adjoint mode costs a small constant times one evaluation, independent of the number of inputs.
+
+Tape: the stored record of operations, parent indices and local partials needed for the backward sweep.
+
+Active type: a number type, here Number, whose operations record themselves on the tape.
+
+Operator overloading: building the tape by redefining arithmetic for the active type.
+
+Source transformation: generating adjoint code from the original source with a tool.
+
+Expression templates: a technique that collapses a whole expression into one tape node.
+
+Rewind mark: a position on the tape to which it is reset after each path.
+
+Checkpointing: storing the state every k steps and recomputing in between, trading time for memory.
+
+Smoking adjoints: Giles and Glasserman's adjoint pathwise method for Monte Carlo Greeks.
+
+Call-spread smoothing: replacing a digital by a narrow call spread to make it Lipschitz.
+
+Sigmoid smoothing: replacing a digital by a logistic function of width epsilon.
+
+Implicit function theorem: the derivative of a solution of F of theta and q equal to zero with respect to q, through the inverse of the partial in theta.
+
+Adjoint of the calibration: the vector lambda solving one linear system, which gives the risk to every market quote.
+
+Dot-product test: checking that tangent and adjoint modes are transposes of each other with random vectors.
+
+DV01: the sensitivity of a value to a one-basis-point move in a curve input.
+
+Part twenty-two. The whole topic in five lines.
+
+One: a program is a graph of elementary operations with known local partials, and algorithmic differentiation applies the chain rule to it.
+
+Two: tangent mode gives J times x dot per sweep, at a cost proportional to the number of inputs; adjoint mode gives y bar transposed times J per sweep, at a cost proportional to the number of outputs: the gradient of a price in one backward pass.
+
+Three: reverse mode needs a tape, operator overloading builds it, and per-path rewinding bounds its memory.
+
+Four: adjoint differentiation of a Monte Carlo pricer equals the pathwise estimator, so discontinuous payoffs must be smoothed; calibrated models are handled by the adjoint implicit function theorem, one linear solve.
+
+Five: next class attacks the other factor in the Monte Carlo cost, the n to the minus one half rate itself, with quasi-Monte Carlo and the path constructions of class 03.

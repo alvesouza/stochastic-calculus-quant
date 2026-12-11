@@ -1,0 +1,411 @@
+Class 02. Conditional expectation, martingales, state prices, and the implied risk-free rate. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 02 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: the definitions, every proof the deck sketches, the worked state-price example with its numbers, the option-market estimation of the risk-free rate, the pitfalls and the self-check questions.
+
+The script has twenty-one parts. Parts one to fourteen follow the deck, from where the class sits to the lab brief. Parts fifteen to twenty-one are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "P tilde" is the risk-neutral measure, a P with a small wave over it, and "E tilde" is the expectation under it. "E sub n of X" is the conditional expectation of X given the information at time n. "F" in this class is the letter for a sigma-algebra, an information set, unless it is clearly the forward price F of zero and T. "G" is a smaller sigma-algebra, a coarser information set. After each formula you will hear what it means.
+
+Three scope notes from the source. First, Karatzas and Shreve chapter 1 is listed as advanced reference only. Second, the box-spread numbers in part twelve are illustrative, not market data, as the deck says. Third, the class is about the language behind the tree and one model-free market result; the continuous-time versions of the change of measure are previewed here but belong to class 06.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous class, class 01: replication on the binomial tree, p tilde as a pricing device, American exercise by backward induction.
+
+This class: the measure-theoretic language behind the tree. Information as sigma-algebras, conditional expectation, martingales, change of measure, state prices. And the first model-free result of the course: the risk-free rate implied by option prices.
+
+Next class, class 03: Brownian motion as the limit of the scaled random walk, and how to build its paths.
+
+The model course is Martin Haugh's Columbia IEOR E4706, block two, martingale pricing in discrete time, covering numeraires, equivalent martingale measures and the fundamental theorems of asset pricing, plus block one for put–call parity; and IEOR E4707, topic one. The rules file also lists NYU's FRE-GY 6233, weeks one and two, on information, Shreve volume two chapter 2. The theory spine is Shreve volume one, chapters 2, 3 and 5, and Shreve volume two, chapters 1 and 2.
+
+Seven learning goals. One: read a filtration as "what is known at time n" and check measurability. Two: state the definition of the conditional expectation of X given G and prove its five main properties. Three: interpret that conditional expectation as a projection in the space of square-integrable random variables. Four: recognise martingales, submartingales and supermartingales, and build the Radon–Nikodym process Z sub n. Five: price with the state-price density, zeta equals Z over one plus r to the power N, and check it on the tree. Six: derive put–call parity and the box spread by static replication. Seven: estimate the discount factor D of T and the implied rate from an option chain.
+
+The rules file adds: connect state prices, the stochastic discount factor and the risk-neutral measure; and use put–call parity and box spreads as model-free no-arbitrage relations.
+
+Checklist for part one. You should be able to say what class 01 left informal that this class makes precise, and name the market quantity this class estimates.
+
+Part two. Probability spaces and information.
+
+A probability space is a triple: Omega, F, P. F is a sigma-algebra. That means it contains the empty set, and it is closed under complements and under countable unions. P is a probability measure: countably additive, with P of Omega equal to one.
+
+A filtration is an increasing family of sigma-algebras: F zero contained in F one, contained in and so on, all inside F. Read F sub n as the information available at time n. A process is adapted if X sub n is F sub n measurable, that is, if X sub n is known at time n. The rules file adds the general phrasing: X is G-measurable when sigma of X is contained in G, which reads "X is known given G".
+
+The coin-toss space, Shreve volume one, section two point one. Omega is the set of all sequences of N tosses, each H or T. F sub n is the collection of sets determined by the first n tosses. For example, F one has exactly four sets: the empty set, the whole space Omega, A sub H, and A sub T. A sub H is the set of paths whose first toss is heads; A sub T is the set of paths whose first toss is tails. After one toss, those are the only questions you can answer.
+
+Sigma of X is the smallest sigma-algebra that makes X measurable. Read it as "what you learn by observing X".
+
+Expectation is the Lebesgue integral: E of X equals the integral over Omega of X, d P. Shreve volume two, section one point three. On a finite Omega it is the familiar weighted sum of values times probabilities.
+
+Checklist for part two. You should be able to define a sigma-algebra and a filtration, list the four sets of F one on coin-toss space, and say what adapted means.
+
+Part three. Change of measure, Shreve volume two, section one point six.
+
+The theorem, Shreve volume two, Theorem one point six point one. Let Z be a random variable that is almost surely non-negative, with expectation one. Then P tilde of A, defined as the integral over A of Z, d P, is a probability measure, and the expectation under P tilde of X equals the expectation under P of X times Z. If Z is almost surely strictly positive, then P tilde and P are equivalent, meaning they have the same null sets, and the expectation under P of Y equals the expectation under P tilde of Y divided by Z.
+
+Z is called the Radon–Nikodym derivative of P tilde with respect to P, written d P tilde over d P. The Radon–Nikodym theorem guarantees it exists whenever P tilde and P are equivalent.
+
+The worked example from Shreve volume two, section one point six. Let X be a standard normal under P. Fix a real number theta. Set Z equal to e to the power of minus theta X minus theta squared over two. Claim: Y equals X plus theta is a standard normal under P tilde.
+
+The computation, step by step. P tilde of Y less than or equal to b is the same event as X less than or equal to b minus theta. So it equals the integral from minus infinity to b minus theta of: e to the power minus theta x minus theta squared over two, times the standard normal density, e to the power minus x squared over two, over the square root of two pi, d x.
+
+Now combine the exponents. Minus theta x, minus theta squared over two, minus x squared over two, equals minus the quantity x plus theta, squared, over two. So the integral becomes the integral from minus infinity to b minus theta of e to the power minus x plus theta squared over two, over the square root of two pi, d x.
+
+Substitute y equals x plus theta. The upper limit becomes b, and the integrand becomes the standard normal density in y. So the probability equals capital Phi of b, the standard normal distribution function at b. Y is standard normal under P tilde.
+
+What it means: reweighting by Z shifted the mean of the normal by theta without changing its shape. This one-line computation is Girsanov's theorem in one dimension, which returns in class 06.
+
+The rules file adds the conditional version. With Z sub t equal to the conditional expectation of Z given F sub t, for any F sub t measurable Y and s less than or equal to t: the expectation under P tilde of Y given F sub s equals one over Z sub s, times the expectation under P of Y times Z sub t, given F sub s.
+
+Checklist for part three. You should be able to state Theorem one point six point one, reproduce the completing-the-square step in the normal example, and write the conditional change-of-measure formula.
+
+Part four. Conditional expectation: the definition.
+
+The definition, Shreve volume two, Definition two point three point one. Let X be integrable and let G be a sub-sigma-algebra of F. The conditional expectation of X given G is any random variable with two properties. First, it is G-measurable. Second, partial averaging: for every set A in G, the integral over A of the conditional expectation, d P, equals the integral over A of X, d P. In words: on every event you can observe with information G, the conditional expectation has the same average as X.
+
+Existence. Define nu of A as the integral over A of X, d P, for A in G. This nu is absolutely continuous with respect to P restricted to G, so the Radon–Nikodym theorem gives a density, and that density is the conditional expectation. Uniqueness holds almost surely: two versions can differ only on a null set.
+
+On coin-toss space it becomes a formula. E sub n of X, evaluated at the first n tosses omega one through omega n, equals the sum over all possible remaining tosses, omega n plus one through omega N, of p to the power of the number of heads, times q to the power of the number of tails, times X of the full path. The heads and tails are counted among the remaining tosses. In words: fix what is known, and average over the unknown tosses only.
+
+Checklist for part four. You should be able to state the two defining properties, explain where existence comes from, and compute a conditional expectation on coin-toss space by averaging over the unknown tosses.
+
+Part five. Properties of conditional expectation, Shreve volume two, Theorem two point three point two, and why they hold.
+
+Five properties, each with its reason.
+
+One, linearity. The conditional expectation of a X plus b Y, given G, equals a times the conditional expectation of X, plus b times the conditional expectation of Y. Why: the right side is G-measurable and it partial-averages correctly, so by uniqueness it is the conditional expectation.
+
+Two, taking out what is known. If X is G-measurable, then the conditional expectation of X times Y given G equals X times the conditional expectation of Y given G. Why: check it first on indicators. Take X equal to the indicator of a set B in G. For A in G, the integral over A of the indicator of B times the conditional expectation of Y equals the integral over A intersect B of Y, because A intersect B is again in G. Then extend by linearity to simple functions and by limits to general X.
+
+Three, the tower property. If H is contained in G, then the conditional expectation, given H, of the conditional expectation of X given G, equals the conditional expectation of X given H. Why: for any A in H, A is also in G, so both sides integrate over A to the integral over A of X. In words: conditioning on more information and then on less is the same as conditioning on less.
+
+Four, independence. If X is independent of G, the conditional expectation of X given G equals the plain expectation of X. Why: for A in G, the integral over A of X equals the expectation of X times the indicator of A, which by independence factors as the expectation of X times P of A. A constant integrates to exactly that.
+
+Five, conditional Jensen. If phi is convex, the conditional expectation of phi of X, given G, is greater than or equal to phi of the conditional expectation of X given G. Why: write phi as the supremum of a family of straight lines, a sub k times x plus b sub k. Each line passes through the conditional expectation by linearity, and taking the supremum gives the inequality.
+
+The key idea on this slide: the independence lemma, Shreve volume two, Lemma two point three point four. If X is G-measurable and Y is independent of G, then the conditional expectation of f of X and Y, given G, equals g of X, where g of x is the plain expectation of f of x and Y. In words: freeze the known variable at a value x, average over the independent one, then plug the known variable back in. This is how every Markov computation in the course is done.
+
+Checklist for part five. You should be able to state the five properties, give the one-line reason for each, prove the tower property from partial averaging, and state the independence lemma.
+
+Part six. Conditional expectation as an orthogonal projection.
+
+Setting. Take X in L two of F, the square-integrable random variables. The square-integrable G-measurable random variables form a closed subspace, L two of G.
+
+The claim. The conditional expectation of X given G is the argument of the minimum, over all Y in L two of G, of the expected squared error, the expectation of X minus Y, squared. In words: it is the best predictor of X, in mean square, among everything you can compute from G. The rules file cites Arguin, section four point two.
+
+The characterisation is orthogonality of the error. For every Y in L two of G, the expectation of X minus its conditional expectation, times Y, equals zero. In words: the prediction error is uncorrelated with anything you know. Picture X as a vector, the subspace as a plane, and the conditional expectation as the foot of the perpendicular from X to the plane; the error is the perpendicular.
+
+Taking Y equal to the indicator of a set A in G recovers partial averaging, so the two definitions agree.
+
+A consequence, Arguin section four point two: the variance decomposition. The variance of X equals the expectation of the conditional variance of X given G, plus the variance of the conditional expectation of X given G. In words: total variance equals the unexplained part on average plus the explained part.
+
+Practical reading: a regression on G-measurable features is an estimate of the conditional expectation of X given G. That is exactly what the Longstaff–Schwartz method does in class 07.
+
+Checklist for part six. You should be able to state the projection characterisation, state the orthogonality condition and derive partial averaging from it, and write the variance decomposition.
+
+Part seven. Martingales.
+
+The definition. An adapted, integrable process M sub n is a martingale if E sub n of M sub n plus one equals M sub n. A supermartingale if it is less than or equal. A submartingale if it is greater than or equal. The rules file gives the continuous-time phrasing: the expectation of M sub t given F sub s equals M sub s for s less than or equal to t.
+
+By the tower property, E sub n of M sub m equals M sub n for every m at least n. Taking plain expectations, the expectation of M sub m equals M zero: a martingale has constant mean.
+
+Examples from Shreve volume one, section five point two. The symmetric random walk, M sub n equals the sum of X sub j for j up to n, with independent steps of plus or minus one, is a martingale. So is M sub n squared minus n. So is e to the power sigma M sub n, times the quantity two over e to the sigma plus e to the minus sigma, all to the power n. The rules file notes that first-passage times and the reflection principle are first met here, in Shreve volume one chapter 5.
+
+The binomial model. The risk-neutral expectation at time n of S sub n plus one over one plus r to the power n plus one equals S sub n over one plus r to the power n plus one, times the quantity p tilde u plus q tilde d. Since p tilde u plus q tilde d equals one plus r, this equals S sub n over one plus r to the power n. In words: the discounted stock is a P tilde martingale, and the reason is exactly the equation that defined p tilde in class 01.
+
+Discounted self-financing wealth is then a P tilde martingale whatever the hedge Delta sub n is, Shreve volume one, section two point four. So no strategy turns zero into a sure profit.
+
+Jensen once more: if M is a martingale and phi is convex, phi of M sub n is a submartingale.
+
+Checklist for part seven. You should be able to state the martingale definition and its two variants, show that the mean is constant, verify the discounted binomial stock is a martingale under P tilde, and say why this rules out arbitrage.
+
+Part eight. The Radon–Nikodym process and state prices, Shreve volume one, chapter 3.
+
+On a finite Omega with P of every omega positive: Z of omega equals P tilde of omega over P of omega. The process Z sub n, defined as E sub n of Z, is a P martingale.
+
+Lemma, Shreve volume one, Lemma three point two. For Y measurable with respect to F sub m, and n less than or equal to m, the risk-neutral conditional expectation at time n of Y equals one over Z sub n, times the real-world conditional expectation at time n of Z sub m times Y. In words: to switch measures inside a conditional expectation, weight by the density at the later time and divide by the density at the earlier time.
+
+The state-price density. Zeta of omega equals Z of omega over one plus r to the power N. Then V zero, which is the risk-neutral expectation of V sub N over one plus r to the power N, also equals the real-world expectation of zeta times V sub N, which equals the sum over all omega of zeta of omega times P of omega times V sub N of omega. The product zeta of omega times P of omega is the state price.
+
+What it means: zeta of omega times P of omega is the time-zero price of the Arrow–Debreu security that pays one in state omega and nothing elsewhere. The same idea in continuous time is called the pricing kernel, or the stochastic discount factor.
+
+The rules file adds: discounted prices are P tilde martingales; equivalently, zeta sub n times V sub n is a P martingale.
+
+And two theorems, for discrete time and finite Omega. The first fundamental theorem: there is no arbitrage if and only if an equivalent martingale measure exists for the chosen numeraire. The second: the market is complete if and only if that measure is unique.
+
+Checklist for part eight. You should be able to define Z and Z sub n, state Lemma three point two, define the state-price density, write V zero three ways, and state both fundamental theorems.
+
+Part nine. Worked example: state prices on the two-period tree.
+
+The class 01 tree: u equals 2, d equals one half, r equals one quarter, so p tilde equals one half. Now take the real probability of heads p equal to two thirds.
+
+Four paths. For each, the real probability, the risk-neutral probability, Z, and zeta, where zeta is Z divided by 1.5625, which is one plus r squared.
+
+Path heads-heads. Real probability four ninths, two thirds times two thirds. Risk-neutral probability one quarter. Z equals one quarter divided by four ninths, which is nine sixteenths. Zeta equals 0.36.
+
+Paths heads-tails and tails-heads. Real probability two ninths each. Risk-neutral probability one quarter each. Z equals nine eighths. Zeta equals 0.72.
+
+Path tails-tails. Real probability one ninth. Risk-neutral probability one quarter. Z equals nine quarters. Zeta equals 1.44.
+
+The European put with strike 5 pays, on the four paths in that order, 0, 1, 1 and 4.
+
+The price. The expectation of zeta times V two equals four ninths times 0.36 times 0, plus two times two ninths times 0.72 times 1, plus one ninth times 1.44 times 4. The first term is zero. The second is 0.32. The third is 0.64. The total is 0.96, matching the tree value 0.96 from class 01.
+
+What it means: zeta is largest in the bad state, tails-tails, where the stock has crashed to 1. Insurance against crashes is expensive.
+
+Checklist for part nine. You should be able to rebuild the table of probabilities, Z and zeta, and reproduce 0.32 plus 0.64 equals 0.96.
+
+Part ten. Put–call parity: a model-free no-arbitrage relation.
+
+Setting: a European call C and put P, with the same strike K and expiry T, on an underlying with forward price F of zero and T, and a zero-coupon bond price, the discount factor, D of T.
+
+The payoff identity. S sub T minus K, positive part, minus K minus S sub T, positive part, equals S sub T minus K. In words: long a call and short a put pays exactly what a forward bought at K pays.
+
+So long call plus short put equals a long forward at K. Its value today is D of T times F of zero and T minus K. Hence the parity relation: C minus P equals D of T times the quantity F of zero and T minus K. With a continuous dividend yield q, the right side becomes S zero times e to the minus q T, minus K times e to the minus r T.
+
+The proof by static replication. If C minus P is greater than D of T times F minus K, sell the call, buy the put, and go long the forward. At T the payoff is zero in every state, and you collected positive cash today. That is an arbitrage. If the inequality goes the other way, reverse every position.
+
+No model for S was used. Parity holds for European options under any dynamics, Hull section eleven point four. The rules file stresses the same: it needs only static replication and no-arbitrage.
+
+The pitfall on the slide: American options, for example options on SPY, satisfy only inequalities, Hull section eleven point four. Use European index options, SPX, for implied rates.
+
+Checklist for part ten. You should be able to write the payoff identity, state the parity relation with a forward and with a dividend yield, and give the static arbitrage in each direction.
+
+Part eleven. Reading D of T and F off the chain: the parity regression.
+
+Fix an expiry T and take strikes K one through K m with mid prices. Define y sub i as C of K sub i minus P of K sub i. Parity says y sub i equals a minus b times K sub i, plus an error epsilon sub i, where the intercept a is D of T times F and the slope coefficient b is D of T.
+
+Run ordinary least squares, or weighted least squares with weights proportional to one over the bid–ask width squared, of y on a constant and on minus K. That gives estimates a hat and b hat.
+
+The implied discount factor D hat equals b hat. The implied forward F hat equals a hat over b hat. The continuously compounded implied rate, r hat of T, equals minus the natural log of b hat, divided by T.
+
+The standard error, by the delta method: the standard error of r hat is approximately the standard error of b hat divided by T times b hat.
+
+Why the slope estimates D of T and not F: the forward enters only through the intercept, multiplied by D; the strike is the regressor, and its coefficient is the discount factor.
+
+Four practical points from the deck and rules file. First, dividends never need to be modelled: they sit inside F. Do not impose F equal to S e to the r T; for an index that is false, and the regression estimates F directly. Second, repeat across expiries and you get an implied zero curve, T mapped to r hat of T, with error bars. Third, the sanity check: F hat must lie inside the band implied by the bid and ask of C minus P at the near-the-money strike. Fourth, use mid quotes, weight by inverse squared bid–ask width, and drop strikes with stale or one-sided quotes.
+
+Checklist for part eleven. You should be able to write the regression, map its intercept and slope to F and D, compute the implied rate and its delta-method standard error, and list the data hygiene steps.
+
+Part twelve. Box spreads.
+
+Take strikes K one less than K two, same expiry, Hull section twelve point three. A bull call spread is long the call at K one and short the call at K two. A bear put spread is long the put at K two and short the put at K one.
+
+The payoff of the sum is K two minus K one in every state. Picture it: the call spread pays zero below K one, rises to K two minus K one, and stays flat; the put spread does the mirror image; the two add to a flat line at K two minus K one.
+
+Hence the box price B, equal to C one minus C two plus P two minus P one, equals D of T times K two minus K one. And the box rate is: r box of T equals minus one over T, times the natural log of B over K two minus K one.
+
+Equivalently, the box is the difference of two parity relations, at K one and at K two; the forward F cancels.
+
+Illustrative numbers, explicitly not market data: K two minus K one equals 1000 index points, T equals 0.5, and the box mid is 976.0. Then D equals 0.976, and r box equals minus the natural log of 0.976, divided by 0.5, which is 4.86 per cent, continuously compounded.
+
+The rules file adds the reading: box rates are the borrowing and lending rates of the options market.
+
+Checklist for part twelve. You should be able to list the four legs, show the payoff is constant, write the box rate, and reproduce 4.86 per cent from the illustrative numbers.
+
+Part thirteen. Comparing implied rates with Treasury bills and SOFR.
+
+Convert conventions first. The option-implied rate is continuously compounded on an actual over 365 year fraction. SOFR, the Secured Overnight Financing Rate, compounded in arrears, is a simple rate on actual over 360 over the period. A Treasury bill is quoted on a discount basis or as a bond-equivalent yield. Map each to a discount factor D of T, then to one common convention. The rules file suggests continuously compounded, actual over 365.
+
+Report spreads in basis points: ten thousand times the box rate minus the T-bill rate, and ten thousand times the box rate minus the SOFR rate, per expiry.
+
+Why a spread exists. Box spreads are a form of secured borrowing and lending at the clearing house. The implied rate reflects funding, margin and tax treatment, not only the "risk-free" rate. Hull's Business Snapshot twelve point one, "Losing Money with Box Spreads", shows what happens with American-style boxes.
+
+Data: Cboe delayed quotes or a yfinance snapshot for SPX; the US Treasury's daily par yield curve page; and the New York Fed's SOFR page and its Markets Data API.
+
+Checklist for part thirteen. You should be able to name the three conventions and say how to bring them to one basis, write the spread in basis points, and give two reasons a box rate differs from a T-bill rate without arbitrage.
+
+Part fourteen. Lab brief.
+
+The lab folder is lab-02-probability-martingales-implied-rate, inside the Labs directory. It is a Python lab: estimate the risk-free rate implied by SPX options.
+
+Three tasks. (a) A put–call parity regression, C minus P equals D of T times F minus K, across strikes for each expiry, giving a discount factor and a forward. (b) Box-spread rates from pairs of strikes. (c) A comparison with Treasury bill and par yields from the Treasury site, and with compounded SOFR from the New York Fed API. Data: a Cboe or yfinance snapshot of SPX European options; Treasury; New York Fed.
+
+Measurable output, three items. An implied zero curve by expiry, with standard errors. A table of spreads in basis points against T-bills and SOFR. A check that the implied forward lies within the bid–ask band.
+
+Checklist for part fourteen. You should be able to state the three tasks and the three measurable outputs.
+
+Part fifteen. Pitfalls.
+
+The error is treating the conditional expectation of X given G as a number. The correction: it is a G-measurable random variable.
+
+The error is forgetting integrability. The correction: martingale and tower arguments need the expectation of the absolute value of X to be finite.
+
+The error is mixing measures, writing the risk-neutral conditional expectation of Y as the real-world conditional expectation of Z times Y. The correction: divide by Z sub n, and use Z at the later time inside.
+
+The error is using American options, such as SPY, in the parity regression. Early exercise breaks the equality and biases D hat. The correction: use European index options, SPX. And note that SPX settlement conventions, morning versus afternoon settlement, shift the effective T.
+
+The error is mixing last-trade prices across strikes, which are non-synchronous. The correction: use simultaneous bid–ask mids.
+
+The error is letting stale or non-synchronous quotes, at deep in-the-money or out-of-the-money strikes with wide spreads, dominate ordinary least squares. The correction: weight or trim them.
+
+The error is ignoring dividends by imposing F equal to S e to the r T for an index. The correction: let the regression estimate F directly.
+
+The error is comparing a continuously compounded implied rate with a money-market-yield T-bill quote, or with SOFR's actual over 360 simple rate, without conversion. The correction: convert everything to one basis before taking spreads.
+
+The error is reading a box rate as "the" risk-free rate. The correction: it embeds the funding and margin cost of the options market.
+
+The error is using all strike pairs for boxes as if they were independent observations. The correction: they are highly correlated; do not treat their dispersion as independent evidence.
+
+Part sixteen. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen to the answer.
+
+Formula one: change of measure. Pause. P tilde of A equals the integral over A of Z, d P; the expectation under P tilde of X equals the expectation of X Z; and if Z is positive, the expectation of Y equals the expectation under P tilde of Y over Z.
+
+Formula two: the normal shift. Pause. With Z equal to e to the minus theta X minus theta squared over two, X plus theta is standard normal under P tilde.
+
+Formula three: the conditional change of measure. Pause. The P tilde expectation of Y given F sub s equals one over Z sub s times the P expectation of Y Z sub t given F sub s.
+
+Formula four: partial averaging. Pause. For every A in G, the integral over A of the conditional expectation equals the integral over A of X.
+
+Formula five: coin-toss conditional expectation. Pause. E sub n of X equals the sum over the remaining tosses of p to the number of heads times q to the number of tails times X.
+
+Formula six: taking out what is known. Pause. The conditional expectation of X Y given G equals X times the conditional expectation of Y, for X G-measurable.
+
+Formula seven: the tower property. Pause. For H inside G, the conditional expectation given H of the conditional expectation given G equals the conditional expectation given H.
+
+Formula eight: the independence lemma. Pause. The conditional expectation of f of X and Y given G equals g of X, with g of x equal to the expectation of f of x and Y.
+
+Formula nine: projection. Pause. The conditional expectation minimises the expected squared error over G-measurable Y, and the error is orthogonal to every such Y.
+
+Formula ten: variance decomposition. Pause. Variance of X equals the expected conditional variance plus the variance of the conditional expectation.
+
+Formula eleven: the discounted stock martingale. Pause. p tilde u plus q tilde d equals one plus r, so the risk-neutral expectation of the next discounted price equals today's discounted price.
+
+Formula twelve: random-walk martingales. Pause. M sub n; M sub n squared minus n; and e to the sigma M sub n times two over e to the sigma plus e to the minus sigma, to the power n.
+
+Formula thirteen: Lemma three point two. Pause. The risk-neutral expectation at time n of Y equals one over Z sub n times the real-world expectation at time n of Z sub m Y.
+
+Formula fourteen: state prices. Pause. Zeta equals Z over one plus r to the power N, and V zero equals the expectation of zeta V sub N, the sum of zeta P V over all states.
+
+Formula fifteen: put–call parity. Pause. C minus P equals D of T times F minus K; with a dividend yield, S zero e to the minus q T minus K e to the minus r T.
+
+Formula sixteen: the parity regression. Pause. y sub i equals a minus b K sub i plus error; D hat equals b hat; F hat equals a hat over b hat; r hat equals minus log b hat over T; the standard error of r hat is about the standard error of b hat over T b hat.
+
+Formula seventeen: the box. Pause. B equals C one minus C two plus P two minus P one, equals D of T times K two minus K one; the box rate is minus one over T times the log of B over K two minus K one.
+
+Part seventeen. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, the parity regression for one expiry, deck version. Input: a chain with columns for strike, call mid and put mid, all European, one expiry, and the maturity T. Form y as call mid minus put mid. Build a design matrix with a column of ones and a column of minus the strike. Solve the least-squares problem for the intercept a and slope b. Estimate the residual variance as the residual sum of squares divided by the number of strikes minus two. The standard error of b is the square root of that variance times the slope's diagonal element of the inverse of the design matrix transposed times itself. Return D equal to b, F equal to a over b, r equal to minus the log of b over T, and the standard error of r as the standard error of b over T times b. The trap: the regressor must be minus K, not K; with the wrong sign the slope comes out as minus D and the log fails.
+
+The rules-file variant runs weighted least squares with a statistics library, with weights equal to the inverse squared bid–ask width, and reads the slope's standard error directly from the fit.
+
+Routine two, box rates from all strike pairs. Sort the chain by strike. Form every pair of strikes, lower index i and higher index j. For each pair, compute B as the call mid at i minus the call mid at j, plus the put mid at j minus the put mid at i. Divide by the strike difference, take the log, and divide by minus T. The trap: these pair rates are highly correlated; summarise them knowing they are not independent observations.
+
+Routine three, compounded SOFR, from the rules file. Input: the daily SOFR fixings in per cent and the number of calendar days each fixing applies. Multiply together one plus the rate over 100 times days over 360, across the window. Subtract one from the growth factor, multiply by 360, and divide by the total number of days. The result is an annualised simple rate on actual over 360. The trap: it is still on actual over 360 simple; convert it to the common continuously compounded basis before comparing with the box rate.
+
+Routine four, the C plus plus conditional expectation on a tree, from the rules file. Given the up-child value, the down-child value and the probability p, return p times the up value plus one minus p times the down value. That one line is the projection onto F sub n, and it is the same line as pricing. The trap: pass p tilde when you want risk-neutral values and p when you want real-world ones; the function cannot tell.
+
+Part eighteen. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Core: Shreve, volume one, chapter 2, "Probability Theory on Coin Toss Space"; chapter 3, "State Prices"; chapter 5, "Random Walk".
+
+Core: Shreve, volume two, chapter 1, "General Probability Theory", including section one point six, "Change of Measure"; and chapter 2, "Information and Conditioning".
+
+Supporting: Arguin, chapter 1, and chapter 4, "Martingales", with section four point two on conditional expectation as a projection.
+
+Reference: Klebaner, chapter 2; Steele, chapter 2; Karatzas and Shreve, chapter 1, which is advanced.
+
+Parity and boxes: Hull, ninth global edition, chapter 11, "Properties of stock options", section eleven point four; chapter 12, section twelve point three on spreads. Natenberg, chapter 14, "Synthetics", and chapter 15, "Option Arbitrage". Passarelli, chapter 6, "Put-Call Parity and Synthetics", and chapter 9, "Building a Box".
+
+Model course: Martin Haugh's IEOR E4707 notes, "Martingale Pricing in Discrete-Time Models".
+
+Data: the US Treasury daily par yield curve page; the New York Fed SOFR reference-rate page and its Markets API documentation.
+
+Exercises: the sources name no specific textbook exercise numbers for this class.
+
+Part nineteen. Self-test.
+
+Thirteen questions from the deck and the rules file; the duplicated question on the tower property is asked once. Pause after each and answer before moving on.
+
+Question one. On the coin-toss space with three tosses, list the atoms of F two. Is S three F two measurable? Pause and answer.
+
+Question two. Prove the tower property from the partial-averaging definition. Pause and answer.
+
+Question three. Why is the conditional expectation of X given G the best L two predictor of X given G? Pause and answer.
+
+Question four. Show that M sub n squared minus n is a martingale for the symmetric random walk. Pause and answer.
+
+Question five. In the two-period binomial model, compute Z one and check that the expectation under P tilde of Y equals the expectation of Z two times Y, for a given Y. Pause and answer.
+
+Question six. Why must zeta be larger in bad states for a risk-averse market? Pause and answer.
+
+Question seven. Derive put–call parity by static replication. Which assumption fails for American options? Pause and answer.
+
+Question eight. Derive put–call parity with a continuous dividend yield q. Pause and answer.
+
+Question nine. Show that the box-spread payoff is constant. What would a box price above D of T times K two minus K one imply? Pause and answer.
+
+Question ten. In the parity regression, why does the slope estimate D of T and not F? How do you get the standard error of the implied rate? Pause and answer.
+
+Question eleven. Your regression gives F hat outside the at-the-money bid–ask band. List three causes. Pause and answer.
+
+Question twelve. Why can the box rate differ from the T-bill rate without an arbitrage? Pause and answer.
+
+Question thirteen. List the conversions needed to compare an SPX-implied rate with a three-month T-bill and with three-month compounded SOFR. Pause and answer.
+
+Part twenty. Glossary.
+
+Sigma-algebra: a collection of events closed under complements and countable unions; an information set.
+
+Filtration: an increasing family of sigma-algebras, the information revealed over time.
+
+Adapted: a process whose value at each time is known with that time's information.
+
+Measurable with respect to G: known once the information G is available.
+
+Sigma of X: the information revealed by observing X.
+
+Conditional expectation: the G-measurable random variable with the same averages as X on every event in G.
+
+Partial averaging: the defining integral identity of conditional expectation.
+
+Tower property: conditioning on more information and then on less equals conditioning on less.
+
+Independence lemma: freeze the known variable, average over the independent one, then plug the known one back in.
+
+Orthogonal projection: the closest point in a subspace; here, the best mean-square predictor.
+
+Martingale: an adapted, integrable process whose conditional expected future value equals its present value.
+
+Radon–Nikodym derivative: the density Z that turns P into P tilde.
+
+Equivalent measures: measures with the same null sets.
+
+State-price density: zeta, equal to Z over one plus r to the power N; the stochastic discount factor of the tree.
+
+Arrow–Debreu security: a claim paying one in a single state and nothing elsewhere.
+
+Equivalent martingale measure: a measure equivalent to P under which discounted prices are martingales.
+
+Complete market: a market in which every claim can be replicated.
+
+Put–call parity: the model-free relation C minus P equals D of T times F minus K for European options.
+
+Discount factor: the price today of one unit paid at T, D of T.
+
+Box spread: a bull call spread plus a bear put spread with the same two strikes, paying their difference in every state.
+
+Delta method: approximating the standard error of a function of an estimate by the derivative times the estimate's standard error.
+
+Basis point: one hundredth of one per cent.
+
+SOFR: the Secured Overnight Financing Rate, a simple actual over 360 overnight rate published by the New York Fed.
+
+Part twenty-one. The whole topic in five lines.
+
+One: sigma-algebras encode information; adapted means known at the time.
+
+Two: the conditional expectation of X given G is G-measurable and partial-averages correctly; equivalently it is the L two projection, with linearity, taking out what is known, the tower property, independence and Jensen.
+
+Three: discounted prices are martingales under P tilde; Z, the Radon–Nikodym derivative, and zeta, Z over one plus r to the power N, convert between the two measures.
+
+Four: put–call parity and box spreads are model-free; they reveal D of T and F of zero and T from option quotes alone.
+
+Five: the implied rate is a market quantity; compare it with T-bills and SOFR in a common convention and explain the spread, rather than assuming "r".

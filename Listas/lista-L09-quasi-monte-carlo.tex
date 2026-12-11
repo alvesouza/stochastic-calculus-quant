@@ -1,0 +1,523 @@
+% L09 --- Quasi-Monte Carlo: exercise list with answer key (one source, two PDFs).
+% List:  pdflatex lista-L09-quasi-monte-carlo.tex   (run twice)
+% Key:   pdflatex -jobname=lista-L09-quasi-monte-carlo-gabarito "\def\buildkey{}\input{lista-L09-quasi-monte-carlo.tex}"   (run twice)
+% Numbers: python Listas/check/L09-check.py reproduces and asserts every number.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts,mathtools}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,breaklines=true,frame=single,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{black!55}}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List \listanum\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags.
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\resposta}[1]{\par\smallskip\noindent\textbf{Answer.}~#1}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\listanum}{L09}
+\newcommand{\listatema}{L09 --- Quasi-Monte Carlo}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Class 09 (quasi-Monte Carlo: discrepancy, Koksma--Hlawka,
+Halton and Sobol' points, randomised QMC, path construction). The QMC books on disk (Glasserman ch.~5,
+Jäckel ``Low-discrepancy numbers'' and ``Path construction'') print no exercises, so the list uses three real
+exercises from Arguin's chapter on Gaussian vectors and processes (the linear algebra behind the Cholesky,
+PCA and Brownian-bridge constructions) and original exercises for the rest, each marked \emph{Origin}.
+Book statements are reproduced verbatim; what they refer to follows in a \emph{Referenced material}
+block. \texttt{Listas/check/L09-check.py} reproduces and asserts every number in the solutions.
+Show every step.\par}
+
+% ---------------------------------------------------------------- Q1
+\questao{Radical inverses, Halton points and the exact 1-D star discrepancy.}
+\origem{original exercise on van der Corput/Halton points and discrepancy, built on
+\texttt{rules/09\_quasi-monte-carlo.md} (``Star discrepancy'', ``Halton'') and the class-09 deck
+(``Discrepancy'', ``Van der Corput and Halton''); Glasserman ch.~5, \S5.2.1--5.2.2.}
+
+For an integer base $b\ge2$ the radical inverse of $n=\sum_k a_kb^k$ is $\phi_b(n)=\sum_k a_kb^{-k-1}$. In
+dimension one the star discrepancy of $\{x_1,\dots,x_N\}\subset[0,1)$ is
+$D_N^*=\sup_{t\in[0,1]}\big|\#\{i:x_i<t\}/N-t\big|$.
+\begin{enumerate}[label=(\alph*)]
+\item Compute $\phi_2(n)$ and $\phi_3(n)$ for $n=0,1,\dots,7$ and write down the first eight
+two-dimensional Halton points $(\phi_2(n),\phi_3(n))$.
+\item Show that $\{\phi_2(0),\dots,\phi_2(2^m-1)\}=\{0,2^{-m},\dots,1-2^{-m}\}$ for every $m\ge1$.
+\item Prove that if $x_{(1)}\le\dots\le x_{(N)}$ are the ordered points, then
+\[
+D_N^*=\frac1{2N}+\max_{1\le i\le N}\Big|x_{(i)}-\frac{2i-1}{2N}\Big| .
+\]
+\item Use (c) to compute $D_N^*$ of the van der Corput points $\phi_2(0),\dots,\phi_2(N-1)$ for
+$N=1,2,3,4,5,8$. Comment on $N=5$ against $N=4$ and $N=8$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\phi_b(n)$: radical inverse (digits of $n$ in base $b$ mirrored about the radix point).
+\item $A(t)=\#\{i:x_i<t\}$: number of points in the anchored box $[0,t)$; $x_{(i)}$: $i$-th order statistic.
+\end{notacao}
+\passo{1 (radical inverses)}{In base 2: $0\to0$, $1=1_2\to0.1_2=\tfrac12$, $2=10_2\to0.01_2=\tfrac14$,
+$3=11_2\to\tfrac34$, $4=100_2\to\tfrac18$, $5\to\tfrac58$, $6\to\tfrac38$, $7\to\tfrac78$. In base 3: $0\to0$,
+$1\to\tfrac13$, $2\to\tfrac23$, $3=10_3\to0.01_3=\tfrac19$, $4=11_3\to\tfrac19+\tfrac13=\tfrac49$,
+$5=12_3\to\tfrac29+\tfrac13=\tfrac79$, $6=20_3\to\tfrac29$, $7=21_3\to\tfrac29+\tfrac13=\tfrac59$. The Halton points
+are $(0,0),(\tfrac12,\tfrac13),(\tfrac14,\tfrac23),(\tfrac34,\tfrac19),(\tfrac18,\tfrac49),(\tfrac58,\tfrac79),
+(\tfrac38,\tfrac29),(\tfrac78,\tfrac59)$.}
+\passo{2 (permutation property)}{For $0\le n<2^m$, $n=\sum_{k=0}^{m-1}a_k2^k$ and
+$\phi_2(n)=\sum_{k=0}^{m-1}a_k2^{-k-1}=2^{-m}\sum_{k=0}^{m-1}a_k2^{m-1-k}=2^{-m}\,\mathrm{rev}_m(n)$, where
+$\mathrm{rev}_m$ reverses the $m$-bit string. Bit reversal is a bijection of $\{0,\dots,2^m-1\}$, so the image is
+exactly $\{j2^{-m}:0\le j<2^m\}$: every interval $[j2^{-m},(j+1)2^{-m})$ receives one point. This is the
+one-dimensional $(0,m,1)$-net property that Sobol' points generalise.}
+\passo{3 (formula for $D_N^*$)}{Set $x_{(0)}=0$, $x_{(N+1)}=1$. On $t\in(x_{(i)},x_{(i+1)}]$ the count is
+$A(t)=i$, and $t\mapsto i/N-t$ is linear, so the supremum of $|i/N-t|$ over that interval is attained at an
+end point (as a one-sided limit): it equals $\max\{|i/N-x_{(i)}|,|i/N-x_{(i+1)}|\}$. Collecting the end-point
+terms point by point, each $x_{(i)}$ contributes $\max\{|i/N-x_{(i)}|,|(i-1)/N-x_{(i)}|\}$, and
+\[
+\max\Big\{\Big|\tfrac iN-x\Big|,\Big|\tfrac{i-1}N-x\Big|\Big\}=\tfrac1{2N}+\Big|x-\tfrac{2i-1}{2N}\Big|
+\]
+because for two numbers $c\pm h$ one has $\max\{|x-c-h|,|x-c+h|\}=h+|x-c|$ (here $c=\tfrac{2i-1}{2N}$,
+$h=\tfrac1{2N}$). The end points $t=0$ and $t=1$ contribute $0$. Taking the maximum over $i$ gives the
+formula.}
+\passo{4 (numbers)}{$N=1$: $\{0\}$, $D^*=\tfrac12+\tfrac12=1$. $N=2$: $\{0,\tfrac12\}$, deviations
+$|0-\tfrac14|=|\tfrac12-\tfrac34|=\tfrac14$, $D^*=\tfrac14+\tfrac14=\tfrac12$. $N=3$: ordered
+$\{0,\tfrac14,\tfrac12\}$ against $\{\tfrac16,\tfrac12,\tfrac56\}$, max deviation $\tfrac13$, $D^*=\tfrac16+\tfrac13=\tfrac12$.
+$N=4$: $\{0,\tfrac14,\tfrac12,\tfrac34\}$ against $\{\tfrac18,\tfrac38,\tfrac58,\tfrac78\}$, all deviations $\tfrac18$,
+$D^*=\tfrac14$. $N=5$: $\{0,\tfrac18,\tfrac14,\tfrac12,\tfrac34\}$ against $\{0.1,0.3,0.5,0.7,0.9\}$, deviations
+$0.1,0.175,0.25,0.2,0.15$, so $D^*=0.1+0.25=\tfrac7{20}$. $N=8$: all deviations $\tfrac1{16}$, $D^*=\tfrac18$.}
+\resposta{$D_N^*=1,\tfrac12,\tfrac12,\tfrac14,\tfrac7{20},\tfrac18$ for $N=1,2,3,4,5,8$. In general $D_N^*\ge\frac1{2N}$
+and the van der Corput points reach $D_N^*=1/N$ at $N=2^m$; between powers of two the discrepancy rises
+($N=5$ is worse than $N=4$), which is why Sobol'/Halton runs use $N=2^m$ and why the error of a single
+deterministic sequence oscillates in $N$.}
+\refbib{\texttt{rules/09\_quasi-monte-carlo.md} (Star discrepancy; Halton); class-09 deck, ``Discrepancy'',
+``Van der Corput and Halton''; Glasserman \S5.1.1 and \S5.2.1--5.2.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{The Koksma inequality in one dimension, and why it fails for digitals.}
+\origem{original exercise on the Koksma--Hlawka inequality, built on \texttt{rules/09\_quasi-monte-carlo.md}
+(``Koksma--Hlawka inequality'') and the class-09 deck (``Proof in one dimension (step by step)'',
+``Why Koksma--Hlawka is not an error bar''); Glasserman \S5.1.3.}
+
+Let $f:[0,1]\to\mathbb R$ be continuously differentiable with total variation $V(f)=\int_0^1|f'(t)|\,dt$, and let
+$\hat I_N=\frac1N\sum_{i=1}^Nf(x_i)$, $I=\int_0^1f$.
+\begin{enumerate}[label=(\alph*)]
+\item Prove the identity $\hat I_N-I=-\int_0^1\big(A(t)/N-t\big)f'(t)\,dt$ with $A(t)=\#\{i:x_i<t\}$, and deduce
+$|\hat I_N-I|\le V(f)\,D_N^*$.
+\item For $f(u)=u^2$ compute the actual error and the bound for (i) the points $k/8$, $k=0,\dots,7$, and
+(ii) the centred points $(2k+1)/16$, $k=0,\dots,7$.
+\item In two dimensions let $g(u_1,u_2)=\mathbf 1\{u_1+u_2\le1\}$. Show that the Vitali variation of $g$
+(the supremum over grids of $\sum|\Delta g|$, where $\Delta g$ is the alternating sum of $g$ over the four
+corners of a grid cell) is infinite, so the Koksma--Hlawka bound is $+\infty$ for this ``digital'' payoff.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $A(t)/N$: empirical CDF of the points (left-continuous version); $D_N^*=\sup_t|A(t)/N-t|$.
+\end{notacao}
+\passo{1 (identity)}{For each point, $f(x_i)=f(1)-\int_{x_i}^1f'(t)\,dt=f(1)-\int_0^1\mathbf 1\{x_i<t\}f'(t)\,dt$.
+Averaging, $\hat I_N=f(1)-\int_0^1\frac{A(t)}Nf'(t)\,dt$. Integrating by parts,
+$I=\int_0^1f(t)\,dt=[tf(t)]_0^1-\int_0^1tf'(t)\,dt=f(1)-\int_0^1tf'(t)\,dt$. Subtracting,
+\[
+\hat I_N-I=-\int_0^1\Big(\frac{A(t)}N-t\Big)f'(t)\,dt .
+\]}
+\passo{2 (bound)}{$|\hat I_N-I|\le\sup_t\big|\frac{A(t)}N-t\big|\int_0^1|f'(t)|\,dt=D_N^*\,V(f)$. The two factors
+separate the integrand (variation) from the point set (discrepancy); neither is a variance, and the bound is
+attained only by worst-case integrands, so it is a bound and not an estimate.}
+\passo{3 (numbers, points $k/8$)}{$\hat I_8=\frac18\sum_{k=0}^7\frac{k^2}{64}=\frac{140}{512}=\frac{35}{128}=0.2734375$,
+$I=\frac13$, error $=\frac13-\frac{35}{128}=\frac{23}{384}=0.0598958$. $V(f)=\int_0^12t\,dt=1$ and, from Q1,
+$D_8^*=\frac18$, so the bound is $0.125$.}
+\passo{4 (centred points)}{$\sum_{k=0}^7(2k+1)^2=680$, so $\hat I_8=\frac{680}{256\cdot8}=\frac{85}{256}=0.33203125$,
+error $\frac13-\frac{85}{256}=\frac1{768}=0.0013021$. All deviations in the Q1 formula are $0$, so
+$D_8^*=\frac1{16}$ (the minimum possible, $\frac1{2N}$) and the bound is $0.0625$. Halving $D^*$ halves the bound
+but the actual error falls by a factor of $46$: the bound is loose.}
+\passo{5 (digital payoff)}{Take the $m\times m$ grid with cells $[ih,(i+1)h]\times[jh,(j+1)h]$, $h=1/m$, and
+$\Delta g=g(i{+}1,j{+}1)-g(i{+}1,j)-g(i,j{+}1)+g(i,j)$ (arguments in units of $h$). If $i+j=m-1$ the
+upper-right corner has $u_1+u_2=1+h>1$ and the other three have $u_1+u_2\le1$: $\Delta g=0-1-1+1=-1$.
+If $i+j=m$ (possible for $1\le i,j\le m-1$) only the lower-left corner lies in the set: $\Delta g=1$. Every
+other cell has all four corners on the same side or two on each side with cancelling signs, $\Delta g=0$.
+Hence $\sum|\Delta g|=m+(m-1)=2m-1\to\infty$ as $m\to\infty$.}
+\resposta{$|\hat I_N-I|\le V(f)D_N^*$; for $u^2$ the errors are $23/384$ (bound $1/8$) and $1/768$ (bound $1/16$);
+for the indicator of a non-axis-parallel set the variation is infinite and Koksma--Hlawka says nothing.
+Smoothing or conditioning the payoff first restores QMC rates.}
+\refbib{\texttt{rules/09\_quasi-monte-carlo.md} (Koksma--Hlawka; Common pitfalls, digitals); class-09 deck,
+``Proof in one dimension''; Glasserman \S5.1.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{Two-dimensional Sobol' points by hand.}
+\origem{original exercise on the Sobol' construction, built on \texttt{rules/09\_quasi-monte-carlo.md}
+(``Sobol (base-2 digital net)'') and the class-09 deck (``Sobol' points: a digital sequence in base 2'',
+``Sobol' in C++: one coordinate, Gray code''); Glasserman \S5.2.3; Jäckel, ``Sobol' numbers''.}
+
+Coordinate 1 of the Sobol' sequence is van der Corput: direction numbers $v_{1,k}=2^{-k}$. Coordinate 2 uses
+the primitive polynomial $x+1$ (degree $s=1$) with initial value $m_{2,1}=1$; the recurrence for degree one is
+$m_k=2m_{k-1}\oplus m_{k-1}$ and $v_{2,k}=m_k/2^k$.
+\begin{enumerate}[label=(\alph*)]
+\item Compute $m_1,\dots,m_4$ and $v_{2,1},\dots,v_{2,4}$ (in binary).
+\item Generate the first eight points $x_0,\dots,x_7$ with the Gray-code recursion
+$x_{n+1}=x_n\oplus v_{c(n)}$, $x_0=(0,0)$, where $c(n)$ is the (1-based) position of the lowest zero bit of $n$.
+\item Verify that these eight points form a $(0,3,2)$-net in base 2: every elementary interval
+$[\frac{a}{2^{j}},\frac{a+1}{2^{j}})\times[\frac{b}{2^{3-j}},\frac{b+1}{2^{3-j}})$, $j=0,\dots,3$, contains exactly one point.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\oplus$: bitwise XOR of the binary expansions; $v_{j,k}$: $k$-th direction number of coordinate $j$.
+\end{notacao}
+\passo{1 (direction numbers)}{$m_1=1$; $m_2=2\cdot1\oplus1=10_2\oplus01_2=11_2=3$; $m_3=6\oplus3=110_2\oplus011_2=101_2=5$;
+$m_4=10\oplus5=1010_2\oplus0101_2=1111_2=15$. Hence $v_{2,k}=\tfrac12,\tfrac34,\tfrac58,\tfrac{15}{16}$, i.e.
+$0.1_2,\ 0.11_2,\ 0.101_2,\ 0.1111_2$, while $v_{1,k}=0.1_2,0.01_2,0.001_2,0.0001_2$.}
+\passo{2 (Gray-code walk)}{$c(0)=1,c(1)=2,c(2)=1,c(3)=3,c(4)=1,c(5)=2,c(6)=1$. Then
+\begin{align*}
+x_1&=(0.1,0.1)_2=(\tfrac12,\tfrac12), & x_2&=x_1\oplus(0.01,0.11)=(0.11,0.01)=(\tfrac34,\tfrac14),\\
+x_3&=x_2\oplus(0.1,0.1)=(\tfrac14,\tfrac34), & x_4&=x_3\oplus(0.001,0.101)=(0.011,0.011)=(\tfrac38,\tfrac38),\\
+x_5&=x_4\oplus(0.1,0.1)=(\tfrac78,\tfrac78), & x_6&=x_5\oplus(0.01,0.11)=(\tfrac58,\tfrac18),\quad
+x_7=x_6\oplus(0.1,0.1)=(\tfrac18,\tfrac58).
+\end{align*}
+These are exactly the first eight points of \texttt{scipy.stats.qmc.Sobol(2, scramble=False)}
+(checked in the script).}
+\passo{3 (net property)}{First coordinates are $\{0,\tfrac18,\dots,\tfrac78\}$ (one per $\tfrac18$-strip, $j=3$);
+second coordinates $\{0,\tfrac18,\tfrac14,\tfrac38,\tfrac12,\tfrac58,\tfrac34,\tfrac78\}$ likewise ($j=0$). For
+$j=1$ (boxes $\tfrac12\times\tfrac14$): left half $\{x_0,x_3,x_4,x_7\}$ has second coordinates
+$0,\tfrac34,\tfrac38,\tfrac58$, one per quarter; right half $\{x_1,x_2,x_5,x_6\}$ has $\tfrac12,\tfrac14,\tfrac78,\tfrac18$,
+one per quarter. For $j=2$ (boxes $\tfrac14\times\tfrac12$): the quarters in $u_1$ hold the pairs
+$\{x_0,x_7\},\{x_3,x_4\},\{x_1,x_6\},\{x_2,x_5\}$ with second coordinates $\{0,\tfrac58\},\{\tfrac34,\tfrac38\},
+\{\tfrac12,\tfrac18\},\{\tfrac14,\tfrac78\}$: one in each half. All $4\times8$ boxes contain one point.}
+\resposta{$m=(1,3,5,15)$ and $v_2=(\tfrac12,\tfrac34,\tfrac58,\tfrac{15}{16})$; the points are
+\[(0,0),(\tfrac12,\tfrac12),(\tfrac34,\tfrac14),(\tfrac14,\tfrac34),(\tfrac38,\tfrac38),(\tfrac78,\tfrac78),(\tfrac58,\tfrac18),(\tfrac18,\tfrac58);\]
+they form a $(0,3,2)$-net
+(quality parameter $t=0$, the best possible).}
+\refbib{\texttt{rules/09\_quasi-monte-carlo.md} (Sobol; Code patterns); class-09 deck, ``Sobol' points'';
+Glasserman \S5.2.3; Jäckel, ``Sobol' numbers''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Why the Gray-code recursion works.}
+\origem{original exercise on Gray-code generation of Sobol' points, built on
+\texttt{rules/09\_quasi-monte-carlo.md} (``Sobol'', Self-check question 3) and the class-09 deck
+(``Sobol' in C++: one coordinate, Gray code''); Glasserman \S5.2.3.}
+
+Let $g(n)=n\oplus\lfloor n/2\rfloor$ (Gray code) and, for a digital sequence with direction numbers $v_1,v_2,\dots$,
+let $y(n)=\bigoplus_{k\ge1}b_k(n)\,v_k$, where $b_k(n)$ is bit $k$ (1-based, least significant first) of $n$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that $g(n)\oplus g(n+1)=2^{c(n)-1}$, where $c(n)$ is the 1-based position of the lowest zero bit of $n$.
+\item Deduce $y(g(n+1))=y(g(n))\oplus v_{c(n)}$, i.e.\ the recursion of Q3.
+\item Show that $g$ is a bijection of $\{0,\dots,2^m-1\}$, so the first $2^m$ points in Gray-code order are the
+same set as the first $2^m$ points in natural order.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\passo{1 (a)}{Write $n=(\beta\,0\,\underbrace{1\cdots1}_{c-1})_2$ with $c=c(n)$; then $n+1=(\beta\,1\,0\cdots0)_2$, so
+$n\oplus(n+1)=2^{c}-1$ (the lowest $c$ bits set). Since $g$ is built from XOR and a shift, it is linear over
+$\mathbb F_2$: $g(n)\oplus g(n+1)=d\oplus\lfloor d/2\rfloor$ with $d=n\oplus(n+1)=2^c-1$ (the shift commutes with
+XOR). $\lfloor d/2\rfloor=2^{c-1}-1$ and $(2^c-1)\oplus(2^{c-1}-1)=2^{c-1}$.}
+\passo{2 (b)}{$y$ is also $\mathbb F_2$-linear in the bits of its argument: $y(a\oplus b)=y(a)\oplus y(b)$. With
+(a), $y(g(n+1))=y(g(n)\oplus2^{c-1})=y(g(n))\oplus y(2^{c-1})=y(g(n))\oplus v_{c}$, because $2^{c-1}$ has the
+single bit $c$ set. One XOR per coordinate per point.}
+\passo{3 (c)}{The inverse is explicit: $n=g\oplus(g\gg1)\oplus(g\gg2)\oplus\cdots$ (bit $k$ of $n$ is the XOR of the
+bits of $g$ at positions $\ge k$). Also $g(n)<2^m$ whenever $n<2^m$ (no bit above $m$ is created). An injective
+map of the finite set $\{0,\dots,2^m-1\}$ into itself is a bijection. Hence
+$\{y(g(n)):n<2^m\}=\{y(n):n<2^m\}$: net properties, which are properties of the set, are unchanged.}
+\resposta{$g(n)\oplus g(n+1)=2^{c(n)-1}$, so $x_{n+1}=x_n\oplus v_{c(n)}$; Gray-code order permutes the points inside
+each block of $2^m$ and changes nothing at $N=2^m$ (it does change partial sums at other $N$).}
+\refbib{\texttt{rules/09\_quasi-monte-carlo.md} (Sobol); class-09 deck, ``Sobol' in C++''; Glasserman \S5.2.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{Random shifts: unbiasedness, variance, and an honest error bar.}
+\origem{original exercise on randomised QMC, built on \texttt{rules/09\_quasi-monte-carlo.md}
+(``Randomised QMC'', ``RQMC error bars'') and the class-09 deck (``Randomised QMC: shifts and Owen
+scrambling'', ``RQMC error bars: derivation''); Glasserman \S5.4.1.}
+
+\begin{enumerate}[label=(\alph*)]
+\item Let $x\in[0,1)^d$ be fixed and $\Delta\sim U[0,1)^d$. Show that $\{x+\Delta\}$ (componentwise fractional part)
+is $U[0,1)^d$, and deduce that the randomly shifted QMC estimator is unbiased for any point set.
+\item In $d=1$ take the lattice $x_i=i/N$, $i=0,\dots,N-1$, and $f(u)=u$. Compute the mean and the variance of
+the randomly shifted estimator and compare with plain Monte Carlo with $N$ points.
+\item Eight independent scrambled-Sobol' replicates ($N=2^6$ each) of $\int_{[0,1]^2}e^{u_1+u_2}\,du$ gave
+\[
+2.955186,\ 2.951581,\ 2.952568,\ 2.960575,\ 2.954264,\ 2.946858,\ 2.953009,\ 2.951583 .
+\]
+Give the RQMC estimate and a 95\% confidence interval ($t_{7,0.975}=2.364624$), and compare with the exact value.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\{y\}=y-\lfloor y\rfloor$; $\hat I(\Delta)=\frac1N\sum_i f(\{x_i+\Delta\})$; $R$: number of replicates.
+\end{notacao}
+\passo{1 (a)}{Coordinates are independent, so take $d=1$. For $a\in[0,1)$,
+$P(\{x+\Delta\}<a)=|\{\delta\in[0,1):\{x+\delta\}<a\}|$; the map $\delta\mapsto\{x+\delta\}$ is a rotation of the
+circle $[0,1)$, which preserves Lebesgue measure, so the probability is $a$. Hence each shifted point is
+uniform and $\E[\hat I(\Delta)]=\frac1N\sum_i\E f(\{x_i+\Delta\})=I(f)$, whatever the point set.}
+\passo{2 (b)}{Write $\Delta=j/N+\delta$ with $\delta=\Delta-\lfloor N\Delta\rfloor/N\sim U[0,1/N)$. Shifting by $j/N$
+only permutes the lattice, so the shifted set is $\{i/N+\delta\}$ and
+$\hat I=\frac1N\sum_{i=0}^{N-1}(i/N+\delta)=\frac{N-1}{2N}+\delta$. Then $\E\hat I=\frac{N-1}{2N}+\frac1{2N}=\frac12$ and
+$\mathrm{Var}\,\hat I=\mathrm{Var}\,\delta=\frac{(1/N)^2}{12}=\frac1{12N^2}$. Plain MC: $\mathrm{Var}=\frac{\mathrm{Var}(U)}N=\frac1{12N}$.
+RMSE $O(N^{-1})$ against $O(N^{-1/2})$.}
+\passo{3 (c)}{$\bar I=\frac18\sum_r\hat I^{(r)}=2.953203$; $s=\big(\frac17\sum_r(\hat I^{(r)}-\bar I)^2\big)^{1/2}=0.003880$;
+half-width $t_{7,0.975}\,s/\sqrt8=2.364624\times0.003880/2.828427=0.003243$. CI $=[2.949960,\ 2.956446]$. The exact
+value $(e-1)^2=2.952492$ lies inside. The interval is valid because the eight replicates are i.i.d.\ and
+unbiased by (a); the $64$ points inside one replicate are dependent and must not be used for a variance.}
+\resposta{Unbiased for any point set; $\mathrm{Var}=1/(12N^2)$ vs $1/(12N)$; estimate $2.953203\pm0.003243$, which covers
+$(e-1)^2=2.952492$.}
+\refbib{\texttt{rules/09\_quasi-monte-carlo.md} (Randomised QMC; RQMC error bars; Common pitfalls);
+class-09 deck, ``RQMC error bars: derivation''; Glasserman \S5.4.1--5.4.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{Two square roots of one covariance matrix (Cholesky vs eigenvectors).}
+\fonte{L.-P.~Arguin, \textit{A First Course in Stochastic Calculus}, AMS (2021), Ch.~2 ``Gaussian Processes'',
+Exercise 2.11, printed p.~47 [PDF p.~64]; no answer given in the book.}
+
+\textbf{2.11. IID decomposition.} Consider the Gaussian vector $X=(X_1,X_2,X_3)$ with covariance matrix
+\[
+\mathcal C=\begin{pmatrix}3&1&1\\1&3&-1\\1&-1&3\end{pmatrix}.
+\]
+\begin{enumerate}[label=(\alph*)]
+\item Argue that $X$ is nondegenerate.
+\item Use the Gram-Schmidt procedure to find $(Z_1,Z_2,Z_3)$ IID standard Gaussians that are linear combinations
+of the $X$'s. Reverse the relations to get $X$ in terms of the $Z$'s.
+\item Find the eigenvectors of $\mathcal C$. Use it to find $(Z_1,Z_2,Z_3)$ IID standard Gaussians that are linear
+combinations of the $X$'s. Reverse the relations to get $X$ in terms of the $Z$'s.\\
+(\textit{They will be different from} (b)).
+\item Explain in a few words how you would sample a point according to the distribution of $X$ using a sample of
+IID standard Gaussians.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $L$: lower-triangular Cholesky factor, $\mathcal C=LL^\top$; $V\Lambda V^\top$: eigen-decomposition.
+\end{notacao}
+\passo{1 (a)}{$\mathcal C=3I+B$ with $B=\begin{psmallmatrix}0&1&1\\1&0&-1\\1&-1&0\end{psmallmatrix}$;
+$\det(B-\lambda I)=-\lambda^3+3\lambda-2=-(\lambda-1)^2(\lambda+2)$, so $B$ has eigenvalues $1,1,-2$ and
+$\mathcal C$ has $4,4,1$. All are positive: $\det\mathcal C=16\neq0$, $X$ is nondegenerate.}
+\passo{2 (b, Gram--Schmidt $=$ Cholesky)}{Normalise $X_1$: $Z_1=X_1/\sqrt3$. Remove from $X_2$ its projection on
+$Z_1$: $X_2-\mathrm{Cov}(X_2,Z_1)Z_1=X_2-\tfrac13X_1$, with variance $3-\tfrac13=\tfrac83$, so
+$Z_2=(X_2-\tfrac13X_1)/\sqrt{8/3}=(3X_2-X_1)/\sqrt{24}$. For $X_3$: $\mathrm{Cov}(X_3,Z_1)=1/\sqrt3$,
+$\mathrm{Cov}(X_3,Z_2)=(3\cdot(-1)-1)/\sqrt{24}=-\sqrt{2/3}$, residual variance $3-\tfrac13-\tfrac23=2$, so
+$Z_3=(X_3-\tfrac13X_1+\tfrac16(3X_2-X_1))/\sqrt2=(2X_3+X_2-X_1)/(2\sqrt2)$. Reversing:
+\[
+X_1=\sqrt3Z_1,\qquad X_2=\tfrac1{\sqrt3}Z_1+\sqrt{\tfrac83}Z_2,\qquad X_3=\tfrac1{\sqrt3}Z_1-\sqrt{\tfrac23}Z_2+\sqrt2Z_3,
+\]
+i.e.\ $X=LZ$ with $L$ lower triangular; check: $\mathrm{Var}X_3=\tfrac13+\tfrac23+2=3$, $\mathrm{Cov}(X_2,X_3)=\tfrac13-\tfrac43=-1$.}
+\passo{3 (c, eigenvectors)}{$\lambda=1$: $(\mathcal C-I)v=0$ gives $v_3=(1,-1,-1)/\sqrt3$. $\lambda=4$: the plane
+orthogonal to $v_3$; an orthonormal basis is $v_1=(1,1,0)/\sqrt2$, $v_2=(1,-1,2)/\sqrt6$. Set
+$Z_k=v_k^\top X/\sqrt{\lambda_k}$: $Z_1=(X_1+X_2)/(2\sqrt2)$, $Z_2=(X_1-X_2+2X_3)/(2\sqrt6)$,
+$Z_3=(X_1-X_2-X_3)/\sqrt3$; they are uncorrelated with unit variance because $v_k^\top\mathcal Cv_l=\lambda_k\delta_{kl}$,
+hence IID $N(0,1)$ (jointly Gaussian). Reversing, $X=V\Lambda^{1/2}Z$:
+\[
+X=\sqrt2\,(1,1,0)^\top Z_1+\tfrac2{\sqrt6}(1,-1,2)^\top Z_2+\tfrac1{\sqrt3}(1,-1,-1)^\top Z_3 .
+\]}
+\passo{4 (d)}{Draw IID $N(0,1)$ $Z_1,Z_2,Z_3$ and set $X=AZ$ for any $A$ with $AA^\top=\mathcal C$ ($L$ or
+$V\Lambda^{1/2}$); then $X\sim N(0,AA^\top)$.}
+\resposta{Eigenvalues $4,4,1$; $X=LZ$ with $L=\begin{psmallmatrix}\sqrt3&0&0\\1/\sqrt3&\sqrt{8/3}&0\\1/\sqrt3&-\sqrt{2/3}&\sqrt2\end{psmallmatrix}$,
+or $X=V\Lambda^{1/2}Z$ as above. For plain MC the two roots give the same law; for QMC they differ, because
+$V\Lambda^{1/2}$ (sorted by eigenvalue) loads most variance on $Z_1$, which is exactly the PCA path construction.}
+\refbib{Arguin \S2.3 (Gaussian vectors); \texttt{rules/09\_quasi-monte-carlo.md} (Path construction);
+class-09 deck, ``PCA construction''; Glasserman \S2.3.3 and \S3.1.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{The joint law of two Brownian-bridge values.}
+\fonte{L.-P.~Arguin, \textit{A First Course in Stochastic Calculus}, AMS (2021), Ch.~2 ``Gaussian Processes'',
+Exercise 2.6, printed p.~46 [PDF p.~63]; no answer given in the book.}
+
+\textbf{2.6. PDF of Brownian bridge.} Let $(M_t,t\in[0,1])$ be a Brownian bridge.
+\begin{enumerate}[label=(\alph*)]
+\item Write down the PDF of $(M_{1/4},M_{3/4})$.
+\item Write down the probability of the event $\{M_{1/4}^2+M_{3/4}^2\le1\}$ in terms of a double integral.
+\end{enumerate}
+\begin{refmaterial}
+Arguin, Example 2.27 (printed p.~37): ``The Brownian bridge is a Gaussian process $(M_t,t\in[0,1])$ defined by
+the mean $\mathbf E[M_t]=0$ and the covariance $\mathrm{Cov}(M_t,M_s)=s(1-t)$ if $s\le t$. Note that by
+construction $M_0=M_1=0$.''
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\passo{1 (covariance)}{$\mathrm{Var}M_{1/4}=\tfrac14\cdot\tfrac34=\tfrac3{16}$, $\mathrm{Var}M_{3/4}=\tfrac34\cdot\tfrac14=\tfrac3{16}$,
+$\mathrm{Cov}(M_{1/4},M_{3/4})=\tfrac14(1-\tfrac34)=\tfrac1{16}$. $\det=\tfrac9{256}-\tfrac1{256}=\tfrac1{32}$ and
+$\mathcal C^{-1}=32\begin{psmallmatrix}3/16&-1/16\\-1/16&3/16\end{psmallmatrix}=\begin{psmallmatrix}6&-2\\-2&6\end{psmallmatrix}$.}
+\passo{2 (a)}{$f(x,y)=\dfrac{1}{2\pi\sqrt{\det\mathcal C}}\exp\!\big(-\tfrac12(x,y)\mathcal C^{-1}(x,y)^\top\big)
+=\dfrac{2\sqrt2}{\pi}\,e^{-3x^2+2xy-3y^2}$, since $2\pi/\sqrt{32}=\pi/(2\sqrt2)$.}
+\passo{3 (b)}{$P=\displaystyle\iint_{x^2+y^2\le1}\frac{2\sqrt2}{\pi}e^{-3x^2+2xy-3y^2}\,dx\,dy$. In polar coordinates
+$-3x^2+2xy-3y^2=-r^2(3-\sin2\theta)$ and $\int_0^1re^{-ar^2}dr=\frac{1-e^{-a}}{2a}$, so
+$P=\frac{2\sqrt2}\pi\int_0^{2\pi}\frac{1-e^{-(3-\sin2\theta)}}{2(3-\sin2\theta)}\,d\theta=0.926902$ (quadrature in the
+script; a $2\times10^6$-draw MC gives $0.9268$).}
+\resposta{$f(x,y)=\frac{2\sqrt2}\pi e^{-3x^2+2xy-3y^2}$; $P(M_{1/4}^2+M_{3/4}^2\le1)=\iint_{x^2+y^2\le1}f=0.926902$.}
+\refbib{Arguin, Example 2.27; \texttt{rules/09\_quasi-monte-carlo.md} (Brownian bridge); Glasserman \S3.1.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{The bridge is Brownian motion minus its chord (the basis of the bridge construction).}
+\fonte{L.-P.~Arguin, \textit{A First Course in Stochastic Calculus}, AMS (2021), Ch.~2 ``Gaussian Processes'',
+Exercise 2.14, printed p.~48 [PDF p.~65]; no answer given in the book.}
+
+\textbf{2.14. Brownian bridge from Brownian motion.} Let $(B_t,t\in[0,1])$ be a Brownian motion.
+\begin{enumerate}[label=(\alph*)]
+\item Show that the process given by $M_t=B_t-tB_1$, $t\in[0,1]$, is a Brownian bridge by arguing it is a Gaussian
+process with the right mean and covariance.
+\item Show that the random variable $B_t-tB_1$ is independent of $B_1$ for any $t\in[0,1]$.\\
+\textit{Hint: Compute the covariance.}
+\end{enumerate}
+See Example 4.21 for more on this.
+\begin{refmaterial}
+The Brownian bridge is defined in Arguin, Example 2.27, quoted in Question 7 (mean $0$,
+$\mathrm{Cov}(M_t,M_s)=s(1-t)$ for $s\le t$).
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\passo{1 (Gaussian)}{For any times $t_1,\dots,t_n$ the vector $(M_{t_1},\dots,M_{t_n})$ is a linear map of the Gaussian vector
+$(B_{t_1},\dots,B_{t_n},B_1)$, hence Gaussian; so $M$ is a Gaussian process with $\E M_t=0$.}
+\passo{2 (covariance)}{For $s\le t$: $\mathrm{Cov}(B_s-sB_1,B_t-tB_1)=s-ts-st+st=s-st=s(1-t)$, using
+$\mathrm{Cov}(B_s,B_t)=s$, $\mathrm{Cov}(B_s,B_1)=s$, $\mathrm{Cov}(B_1,B_t)=t$, $\mathrm{Var}B_1=1$. Mean and covariance
+match Example 2.27, and a Gaussian process is determined by them: (a) holds.}
+\passo{3 (b)}{$\mathrm{Cov}(B_t-tB_1,B_1)=t-t=0$; the pair is jointly Gaussian, so zero covariance means independence.
+(The same holds jointly for the whole process $(M_t)_t$ and $B_1$.)}
+\passo{4 (consequence for simulation)}{$B_t=tB_1+M_t$ with $M$ independent of $B_1$: generate the end point first,
+$B_1=Z_1$, then fill in the bridge. Conditionally on $B_1$, $B_t\sim N(tB_1,t(1-t))$ --- the first step of the
+Brownian-bridge construction, and the formula in the rules file with $t_1=0$, $t_2=1$.}
+\resposta{$M$ is Gaussian, centred, with covariance $s(1-t)$: a Brownian bridge; and $\mathrm{Cov}(M_t,B_1)=0$ gives independence.}
+\refbib{Arguin, Examples 2.27 and 4.21; \texttt{rules/09\_quasi-monte-carlo.md} (Brownian bridge);
+class-09 deck, ``Brownian bridge construction''; Glasserman \S3.1.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{Bridge vs incremental vs PCA for a four-date average: effective dimension in closed form.}
+\origem{original exercise on path construction and truncation dimension, built on
+\texttt{rules/09\_quasi-monte-carlo.md} (``Path construction'', ``Effective dimension (ANOVA)'') and the class-09
+deck (``Brownian bridge construction'', ``PCA construction'', ``Effective dimension (ANOVA)''); Glasserman
+\S3.1 and \S5.5.}
+
+Let $t_k=k/4$, $k=1,\dots,4$, $W=(W_{t_1},\dots,W_{t_4})$, $Z\sim N(0,I_4)$, and $\bar W=\frac14\sum_kW_{t_k}$.
+\begin{enumerate}[label=(\alph*)]
+\item Write the matrix $A_{\text{inc}}$ of the incremental construction and the matrix $A_{\text{br}}$ of the Brownian-bridge
+construction (order: $W_1$ from $Z_1$, $W_{1/2}$ from $Z_2$, $W_{1/4}$ from $Z_3$, $W_{3/4}$ from $Z_4$). Check
+$AA^\top=C$, $C_{ij}=\min(t_i,t_j)$.
+\item $\bar W=a^\top Z$ is linear in $Z$. Show that its ANOVA components are $f_{\{k\}}=a_kZ_k$, compute
+$\mathrm{Var}\,\bar W$ and the share of variance carried by the first $k$ coordinates for both constructions.
+\item Find the truncation dimension at level $p=0.95$ for incremental, bridge and PCA (use the script's
+eigen-decomposition for PCA).
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $a=A^\top w$, $w=(\tfrac14,\tfrac14,\tfrac14,\tfrac14)$: loadings of $\bar W$ on $Z$; $d_T$: truncation dimension.
+\end{notacao}
+\passo{1 (incremental)}{$W_{t_k}=\sum_{j\le k}\tfrac12Z_j$, $A_{\text{inc}}=\tfrac12\times$(lower-triangular matrix of ones);
+$(AA^\top)_{ik}=\tfrac14\min(i,k)=\min(t_i,t_k)$.}
+\passo{2 (bridge)}{$W_1=Z_1$. Bridge from $(0,0)$ to $(1,W_1)$ at $\tfrac12$: mean $\tfrac12W_1$, variance
+$\frac{(1/2)(1/2)}1=\tfrac14$: $W_{1/2}=\tfrac12Z_1+\tfrac12Z_2$. At $\tfrac14$ between $0$ and $\tfrac12$: mean
+$\tfrac12W_{1/2}$, variance $\frac{(1/4)(1/4)}{1/2}=\tfrac18$: $W_{1/4}=\tfrac14Z_1+\tfrac14Z_2+\tfrac1{\sqrt8}Z_3$. At $\tfrac34$
+between $\tfrac12$ and $1$: $W_{3/4}=\tfrac12(W_{1/2}+W_1)+\tfrac1{\sqrt8}Z_4=\tfrac34Z_1+\tfrac14Z_2+\tfrac1{\sqrt8}Z_4$. Rows
+$(t=\tfrac14,\tfrac12,\tfrac34,1)$:
+\[
+A_{\text{br}}=\begin{pmatrix}\tfrac14&\tfrac14&\tfrac1{\sqrt8}&0\\ \tfrac12&\tfrac12&0&0\\ \tfrac34&\tfrac14&0&\tfrac1{\sqrt8}\\ 1&0&0&0\end{pmatrix},
+\]
+e.g.\ $(AA^\top)_{11}=\tfrac1{16}+\tfrac1{16}+\tfrac18=\tfrac14$, $(AA^\top)_{13}=\tfrac3{16}+\tfrac1{16}=\tfrac14$,
+$(AA^\top)_{23}=\tfrac38+\tfrac18=\tfrac12$; all sixteen entries are checked in the script.}
+\passo{3 (ANOVA of a linear function)}{For $f(Z)=\sum_ka_kZ_k$ with independent $Z_k$: $f_\emptyset=0$,
+$f_{\{k\}}=\E[f\mid Z_k]=a_kZ_k$, and all higher-order terms vanish; $\sigma^2_{\{k\}}=a_k^2$. Hence $f$ has
+superposition dimension $1$, and the truncation shares are cumulative sums of $a_k^2/\sum a_j^2$.
+$\mathrm{Var}\,\bar W=w^\top Cw=\frac1{16}\cdot\frac14\sum_{i,j}\min(i,j)=\frac{30}{64}=0.46875$.}
+\passo{4 (loadings)}{Incremental: $a_k=\tfrac14\cdot\tfrac12(5-k)$, i.e.\ $a=(0.5,0.375,0.25,0.125)$ and
+$a^2=(0.25,0.140625,0.0625,0.015625)$;
+shares $8/15=0.5333,\ 0.8333,\ 0.9667,\ 1$. Bridge: $a=(0.625,0.25,1/\sqrt{128},1/\sqrt{128})$,
+$a^2=(0.390625,0.0625,0.0078125,0.0078125)$; shares $5/6=0.8333,\ 29/30=0.9667,\ 0.9833,\ 1$. PCA: shares
+$0.9876,0.9988,0.9999,1$.}
+\resposta{$d_T(0.95)=3$ (incremental), $2$ (bridge), $1$ (PCA). All three give the same law of $W$ (same MC
+variance) but the bridge and PCA push the variance into the first coordinates, which are the best-distributed
+ones of a Sobol' set; that is why they help QMC and not MC.}
+\refbib{\texttt{rules/09\_quasi-monte-carlo.md} (Path construction; Effective dimension); class-09 deck,
+``Brownian bridge construction'', ``Effective dimension (ANOVA)''; Glasserman \S3.1.2--3.1.3, \S5.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{The spectrum of the discrete Brownian covariance and the PCA share.}
+\origem{original exercise on the PCA construction, built on \texttt{rules/09\_quasi-monte-carlo.md}
+(``Path construction'', PCA) and the class-09 deck (``PCA construction and how much variance the first factor
+carries''); Glasserman \S3.1.3; Jäckel, ``Path construction''.}
+
+Let $t_i=i\Delta$, $i=1,\dots,d$, and $C=\Delta M$ with $M_{ij}=\min(i,j)$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that $M^{-1}$ is the tridiagonal matrix with $2$ on the diagonal except $(M^{-1})_{dd}=1$, and $-1$ off
+the diagonal.
+\item Show that the eigenvalues of $C$ are
+$\lambda_k=\dfrac{\Delta}{4\sin^2\!\big(\frac{(2k-1)\pi}{2(2d+1)}\big)}$, $k=1,\dots,d$, with eigenvectors
+$v_k(i)=\sin\!\big(\frac{(2k-1)i\pi}{2d+1}\big)$.
+\item For $d=4$, $\Delta=\tfrac14$ compute $\lambda_1$ and its share of $\mathrm{tr}\,C$. Find the limit of the share as
+$d\to\infty$ with $d\Delta=1$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\passo{1 (a)}{Let $T$ be the stated tridiagonal matrix. Row $i<d$ of $TM$: $-\min(i-1,j)+2\min(i,j)-\min(i+1,j)$
+(with $\min(0,j)=0$). For $j\le i-1$: $-j+2j-j=0$; $j=i$: $-(i-1)+2i-i=1$; $j\ge i+1$: $-(i-1)+2i-(i+1)=0$.
+Row $d$: $-\min(d-1,j)+\min(d,j)$ equals $1$ if $j=d$ and $0$ otherwise. So $TM=I$.}
+\passo{2 (b)}{Eigenvalues of $M$ are reciprocals of those of $T$. Try $v(i)=\sin(i\theta)$. For $1<i<d$:
+$-\sin((i-1)\theta)+2\sin(i\theta)-\sin((i+1)\theta)=(2-2\cos\theta)\sin(i\theta)$; row 1 is the same identity with
+$\sin(0)=0$. Row $d$ requires $-\sin((d-1)\theta)+\sin(d\theta)=(2-2\cos\theta)\sin(d\theta)$, i.e.\
+$\sin((d+1)\theta)=\sin(d\theta)$, i.e.\ $2\cos\big(\frac{(2d+1)\theta}2\big)\sin\frac\theta2=0$, so
+$\theta_k=\frac{(2k-1)\pi}{2d+1}$, $k=1,\dots,d$ ($d$ distinct values in $(0,\pi)$, hence the whole spectrum).
+$T$ has eigenvalue $2-2\cos\theta_k=4\sin^2(\theta_k/2)$, $M$ has $1/(4\sin^2(\theta_k/2))$ and $C$ has $\lambda_k$
+as stated; verified numerically for $d=2,4,7,16,50$.}
+\passo{3 (c)}{$d=4$: $\theta_1/2=\pi/18$, $\sin^2(\pi/18)=0.0301537$, $\lambda_1=\frac{0.25}{4\times0.0301537}=2.07271$;
+$\mathrm{tr}\,C=\Delta\sum_i i=\tfrac14\cdot10=2.5$; share $0.829086$. Limit: with $\Delta=1/d$, $4\sin^2\frac{\pi}{2(2d+1)}\approx\frac{\pi^2}{(2d+1)^2}\approx\frac{\pi^2}{4d^2}$, so
+$\lambda_1\approx\frac1d\cdot\frac{4d^2}{\pi^2}=\frac{4d}{\pi^2}$, while $\mathrm{tr}\,C=\frac1d\cdot\frac{d(d+1)}2=\frac{d+1}2$; the share
+tends to $\frac{4d/\pi^2}{d/2}=\frac8{\pi^2}=0.810569$ (the Karhunen--Loève value for Brownian motion on $[0,1]$).}
+\resposta{$\lambda_k=\Delta/\big(4\sin^2\frac{(2k-1)\pi}{2(2d+1)}\big)$; for $d=4$ the first PC carries $82.9\%$ of the total
+variance (and $98.8\%$ of the variance of the average, Q9); the share tends to $8/\pi^2\approx81.1\%$.}
+\refbib{\texttt{rules/09\_quasi-monte-carlo.md} (PCA; Code patterns, \texttt{bridge\_matrix}); class-09 deck, ``PCA
+construction''; Glasserman \S3.1.3; Jäckel, ``Path construction''.}
+\end{sol}
+
+\end{document}

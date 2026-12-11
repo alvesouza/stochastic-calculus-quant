@@ -1,0 +1,519 @@
+Class 10. Change of numeraire, foreign exchange and quantos. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 10 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: why the unit of account is a choice; the change-of-numeraire theorem with its proof; which Brownian motion holds under the new measure; the T-forward measure; the drift of an exchange rate; covered interest parity; the domestic and foreign measures and Siegel's paradox; the Garman–Kohlhagen formula, derived, with its domestic and foreign rho; foreign–domestic symmetry; quantos, their drift adjustment, their price and a Monte Carlo check; the three measures in one picture; the cross-currency basis; the Brazilian cupom cambial, defined and worked through with numbers; the C plus plus pricer; the pitfalls and the self-check questions.
+
+The script has twenty-six parts. Parts one to nineteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts twenty to twenty-six are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "P tilde" is the domestic risk-neutral measure, and "E tilde" its expectation. "P tilde superscript N" is the measure that goes with the numeraire N. "D of t" is the domestic discount factor, one over the money-market account. "B of t comma T" is, in the deck, the price at time t of a zero-coupon bond paying one at T; the rules file calls the same bond "P of t comma T". "N of d one", with a capital N and an argument, is the standard normal distribution function; a bare "N" is a numeraire. After each formula you will hear what it means.
+
+A warning about notation, because the deck and the rules file use different letters for the same objects, and some letters mean two things. The exchange rate, domestic currency per unit of foreign currency, is called Q of t in the deck and X sub t in the rules file. So in the deck Q is an exchange rate, while in the rules file Q is a measure: "Q superscript d" and "Q superscript f" are the domestic and foreign risk-neutral measures, which the deck calls P tilde and P tilde superscript f. The domestic short rate is R, or constant r, in the deck, and r sub d in the rules file; the foreign rate is R superscript f, or r sub f. The letter rho is both a correlation and a rate sensitivity, the Greek called rho; each time you will hear which. Every time a formula is quoted, you will hear whose letters it uses.
+
+Four scope notes from the source. First, the cupom cambial worked example uses illustrative inputs, which the deck labels "not market data". Second, in the rules file's reference list, Lipton's chapter numbers after chapter 7 are unverified, because the copy on disk is an image-only scan. Third, the lab's euro dollar basis leg depends on forward points whose free source is unverified; if none is available, the lab is run on the Brazilian real only. Fourth, interest rates are constant in most derivations here, as the rules file says, except where the T-forward measure and the forward-futures gap are discussed. The deck's diagram of three measures is described in words.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous class, class 09: quasi-Monte Carlo, which was numerics. Before that, class 06: Girsanov and risk-neutral pricing, which this class generalises.
+
+This class: any strictly positive traded price can be the unit of account, and the matching measure turns "price divided by numeraire" into a martingale. The idea is applied to foreign exchange, to quantos, and to the Brazilian onshore dollar rate.
+
+Next class, class 11: the foreign-exchange volatility smile and foreign-exchange Greeks, the market conventions built on top of Garman–Kohlhagen.
+
+Forward use: forward and annuity measures price caplets and swaptions in class 14.
+
+The model course: Martin Haugh's Columbia IEOR E4707, Fall 2013, topic T4, "FX options, ADRs and quantos", two lectures, with his note "FX, ADRs and Quanto Securities"; and E4706, block two, on numeraires and equivalent martingale measures. The rules file adds NYU FRE-GY 7301, the foreign-exchange market course, week 3, on interest rate parity and cross-currency swaps.
+
+Six learning goals from the deck. One: state and prove the change-of-numeraire theorem and compute the new Brownian motion. Two: price under the T-forward measure and explain why it removes stochastic discounting. Three: derive the foreign-exchange drift, r minus r sub f, covered interest parity, and the Garman–Kohlhagen formula with its domestic and foreign rho. Four: explain Siegel's paradox through the domestic and foreign measures. Five: derive the quanto drift adjustment, minus rho sigma sub S sigma sub X, where rho is the correlation, and price a quanto forward and call. Six: compute the cupom cambial from DI1, DOL and spot, and read the spread of the cupom over SOFR, the secured overnight financing rate.
+
+The rules file phrases the goals slightly differently and adds two points: price under whichever measure makes the payoff simplest; and measure the cross-currency basis after computing the implied foreign rate from spot and forward.
+
+Checklist for part one. You should be able to say what class 06 established that this class generalises, and where forward and annuity measures will be used next.
+
+Part two. Motivation: whose money is the unit of account?
+
+The default. Under P tilde, the risk-neutral measure with the domestic money market as numeraire, D of t times S of t is a martingale. The money market is M of t equals e to the power of the integral from zero to t of R, the short rate, and D equals one over M.
+
+That choice is a convenience. Other units can be better, and the deck gives three. A zero-coupon bond B of t comma T as the unit: then there is no stochastic discount factor inside the expectation. The foreign money market, converted to domestic currency: that is the foreign investor's view. A swap annuity: then swap rates become martingales, which is class 14.
+
+Foreign exchange makes the issue unavoidable. A euro investor and a dollar investor price the same contract, each with their own numeraire, and they must agree.
+
+The key idea. Prices do not depend on the numeraire; only the probability measure used to compute them does.
+
+Checklist for part two. You should be able to name the default numeraire, the three alternatives and what each buys, and explain why foreign exchange forces the question.
+
+Part three. The change-of-numeraire theorem, Shreve volume two, section 9.2.
+
+The claim. Any strictly positive traded price can serve as numeraire; there is a measure under which every traded price divided by it is a martingale; and that measure is reached from the risk-neutral one by a density equal to the discounted numeraire, normalised.
+
+The statement, in the deck's letters. Let N of t, positive, be the price of a traded asset, so that D of t times N of t is a P tilde martingale. Define the new measure P tilde superscript N of a set A as the integral over A of D of T times N of T divided by N of zero, d P tilde, for every set A in the information at time T. Then for every traded asset S, S of t divided by N of t is a martingale under P tilde superscript N, and the price of a claim is V of t equals N of t times the expectation under P tilde superscript N, conditional on the information at time t, of V of T divided by N of T.
+
+The proof, in three steps.
+
+Step one. Z of t equals D of t times N of t, divided by N of zero. It is a positive P tilde martingale, because D N is, and Z of zero equals one. So Z of T is a valid density.
+
+Step two, the conditional Bayes rule, Shreve volume two, Lemma 5.2.2. The expectation under P tilde superscript N of S of T over N of T, given the information at t, equals the P tilde expectation of Z of T times S of T over N of T, given the information at t, divided by Z of t.
+
+Step three, simplify. Z of T times S of T over N of T is D of T times S of T divided by N of zero, and Z of t is D of t times N of t over N of zero. The N of zero cancels. So the ratio becomes the P tilde conditional expectation of D of T times S of T, divided by D of t times N of t. Because D S is a P tilde martingale, the numerator is D of t times S of t. The result is D of t S of t over D of t N of t, which is S of t over N of t. That ends the proof.
+
+The rules file's general form, with two numeraires N and M, each strictly positive and traded, with martingale measures Q superscript N and Q superscript M. The density of Q superscript N with respect to Q superscript M, on the information at T, equals N sub T over N sub zero, divided by M sub T over M sub zero. In words: the ratio of the two numeraires' growth. And the price is V sub zero equals N sub zero times the expectation under Q superscript N of V sub T over N sub T, which also equals M sub zero times the expectation under Q superscript M of V sub T over M sub T.
+
+Checklist for part three. You should be able to write the new measure, prove that S over N is a martingale under it in three steps through the conditional Bayes rule, and write the density between any two numeraire measures.
+
+Part four. Which Brownian motion? The volatility of the numeraire.
+
+Suppose the discounted numeraire has dynamics d of D N equals D N times nu of t, dot d W tilde of t, where nu is a vector, the volatility of the numeraire, and the dot is a scalar product.
+
+Then the density process is Z of t equals e to the power of the integral from zero to t of nu dot d W tilde, minus one half the integral from zero to t of the squared length of nu, d u.
+
+By Girsanov, W tilde superscript N of t, equal to W tilde of t minus the integral from zero to t of nu of u, d u, is a Brownian motion under P tilde superscript N.
+
+The relative price. If d of D S equals D S times sigma dot d W tilde, Itô's quotient rule gives d of S over N equals S over N times sigma minus nu, dot d W tilde superscript N.
+
+The rule. Relative price volatility equals the asset volatility minus the numeraire volatility, and the relative price is driftless under the numeraire's measure.
+
+The rules file's version, for two numeraires. If d N over N and d M over M have volatility vectors sigma superscript N and sigma superscript M, Girsanov gives d W superscript N equals d W superscript M minus the quantity sigma superscript N minus sigma superscript M, d t. In words: the Brownian motion shifts by the difference of the two numeraire volatilities.
+
+Checklist for part four. You should be able to write the density as a stochastic exponential, state the Girsanov shift, derive the relative-price dynamics, and state the rule "asset volatility minus numeraire volatility".
+
+Part five. The T-forward measure, Shreve volume two, section 9.4.
+
+The numeraire. N of t equals B of t comma T, the zero-coupon bond maturing at T, with B of T comma T equal to one.
+
+The forward price, For sub S of t comma T, equals S of t divided by B of t comma T, and it is a martingale under P tilde superscript T.
+
+Pricing. V of zero equals B of zero comma T times the expectation under P tilde superscript T of V of T. No factor e to the power minus the integral of R sits inside the expectation; that is what "removes stochastic discounting" means.
+
+The rules file's version, with P of t comma T for the bond and Q superscript T for the measure. For any traded V, F sub V of t, equal to V sub t over P of t comma T, is a Q superscript T martingale. So V sub zero equals P of zero comma T times the expectation under Q superscript T of V sub T; and, for a stock without dividends, the expectation under Q superscript T of S sub T equals the forward F sub S of zero comma T, which is S sub zero divided by P of zero comma T.
+
+Black's formula with stochastic rates. If the forward is lognormal under P tilde superscript T with volatility sigma sub F, then C of zero equals B of zero comma T times the quantity F sub zero N of d one minus K N of d two. Here d one and d two equal the natural log of F sub zero over K, plus or minus one half sigma sub F squared T, all divided by sigma sub F times the square root of T. Plus gives d one, minus gives d two.
+
+Forward against futures. The futures price is a P tilde martingale; the forward is a P tilde superscript T martingale. They differ when rates are random and correlated with S. The rules file adds that the futures price is the risk-neutral expectation of S sub T, and that the gap between the two is a convexity adjustment, treated in Hull chapter 30.
+
+Checklist for part five. You should be able to state the T-forward numeraire, write the pricing formula, give the forward of a non-dividend stock, write Black's formula under the forward measure, and explain the forward-futures gap.
+
+Part six. Foreign exchange in continuous time: the drift of the exchange rate.
+
+The set-up, Shreve volume two, section 9.3, in the deck's letters. Domestic rate R, foreign rate R superscript f, and exchange rate Q of t, the number of domestic units per one foreign unit.
+
+Step one. The foreign money market, M superscript f of t, equal to e to the power of the integral from zero to t of R superscript f, is a foreign asset. Its domestic value is Q of t times M superscript f of t.
+
+Step two. A domestic investor can hold it, so D of t times Q of t times M superscript f of t must be a P tilde martingale.
+
+Step three. Write d Q equals Q times the quantity mu d t plus sigma d W tilde. Apply the product rule to D times Q times M superscript f. D contributes minus R d t, M superscript f contributes plus R superscript f d t, Q contributes mu d t plus sigma d W tilde, and since only Q is random there is no cross-variation term. So d of D Q M superscript f equals D Q M superscript f times the quantity minus R plus mu plus R superscript f, d t, plus sigma d W tilde.
+
+Step four. Martingale means zero drift, so mu equals R minus R superscript f. Therefore d Q of t equals Q of t times the quantity R minus R superscript f, d t, plus sigma d W tilde of t, under the domestic measure.
+
+The reading. The exchange rate behaves like a stock paying a continuous dividend yield equal to R superscript f.
+
+The rules file's version, with constant rates and its own letters. d X sub t over X sub t equals r sub d minus r sub f, d t, plus sigma sub X d W superscript d sub t, under the domestic risk-neutral measure, whose numeraire is B superscript d sub t equals e to the power r sub d t. The traded asset is the foreign bank account in domestic units, X sub t times B superscript f sub t.
+
+Checklist for part six. You should be able to derive the drift R minus R superscript f in four steps from the martingale condition on the discounted foreign money market, and give the dividend-yield reading.
+
+Part seven. Covered interest parity.
+
+Constant rates, continuous compounding. Replicate a forward purchase of one foreign unit at T, using the deck's table, which is walked row by row: the action at time zero, the domestic cash at zero, and the domestic cash at T.
+
+Row one. Borrow Q sub zero times e to the power minus r sub f T in domestic currency. Cash at zero: plus Q sub zero e to the minus r sub f T. Cash at T: minus Q sub zero e to the power r minus r sub f, times T, which is the loan repaid with domestic interest.
+
+Row two. Buy e to the power minus r sub f T foreign units and deposit them at r sub f. Cash at zero: minus Q sub zero e to the minus r sub f T. Cash at T: the deposit has grown to one foreign unit, worth plus Q of T in domestic currency.
+
+The net row. Cash at zero: zero. Cash at T: Q of T minus Q sub zero e to the power r minus r sub f, times T. That is exactly the payoff of a long forward at the price Q sub zero e to the power r minus r sub f, times T, at zero cost. So, by no arbitrage, the forward price is F of zero comma T equals Q sub zero times e to the power r minus r sub f, times T.
+
+With simple rates, F equals Q sub zero times one plus r tau, divided by one plus r sub f tau prime, where tau and tau prime are year fractions in each currency's day count.
+
+The rules file's forms. F of zero comma T equals X sub zero e to the power r sub d minus r sub f, times T, which also equals X sub zero times P sub f of zero comma T over P sub d of zero comma T, the ratio of the foreign to the domestic discount factors. In money-market form, F equals X sub zero times one plus r sub d tau sub d, over one plus r sub f tau sub f. The rules file describes the replication as: borrow domestic, convert, invest foreign, sell forward.
+
+The implied foreign rate, from the rules file: r sub f implied equals r sub d minus one over T times the natural log of F over X sub zero.
+
+Consistency with the drift. F of zero comma T equals the expectation under P tilde of Q of T, for constant rates.
+
+Day counts differ by currency. US dollar and euro money markets use actual over 360; the Brazilian real uses business days over 252.
+
+Checklist for part seven. You should be able to build the replication table, derive the parity formula in continuous and simple rates, write the implied foreign rate, and name the day counts.
+
+Part eight. Domestic and foreign measures; Siegel's paradox.
+
+The foreign risk-neutral measure uses the foreign money market as numeraire. Seen from the domestic side, its numeraire is Q of t times M superscript f of t. So the density of P tilde superscript f with respect to P tilde equals D of T times Q of T times M superscript f of T, divided by Q of zero. The volatility of that numeraire is sigma, so nu equals sigma, and W tilde superscript f equals W tilde minus sigma t.
+
+The rules file's density, in its letters: the density of Q superscript f with respect to Q superscript d, on the information at T, equals X sub T B superscript f sub T, divided by X sub zero B superscript d sub T. And d W superscript f equals d W superscript d minus sigma sub X d t.
+
+The reciprocal rate. One over Q is the number of foreign units per domestic unit. By Itô, d of one over Q equals one over Q times the quantity R superscript f minus R plus sigma squared, d t, minus sigma d W tilde. The sigma squared term comes from the second derivative of one over x. Under P tilde superscript f, substitute d W tilde equals d W tilde superscript f plus sigma d t: the minus sigma times sigma d t cancels the plus sigma squared, leaving R superscript f minus R, d t, minus sigma d W tilde superscript f. That is the mirror image of the domestic dynamics, as it must be. The rules file writes it as Y equals one over X with d Y over Y equals r sub f minus r sub d, d t, minus sigma sub X d W superscript f.
+
+Siegel's paradox. The expectation under P tilde of Q of T equals F does not imply that the expectation of one over Q of T equals one over F. By Jensen's inequality it is larger, by a factor e to the power sigma squared T. The rules file writes it: the domestic expectation of one over X sub T equals e to the power sigma sub X squared T, divided by F, which is not one over F.
+
+The resolution. One over F is the expectation of one over Q of T under the foreign measure. Each investor's forward is unbiased under their own numeraire. There is no arbitrage, only two different measures.
+
+Checklist for part eight. You should be able to write the foreign-measure density, the Brownian shift by sigma, the Itô dynamics of one over Q under both measures, and state and resolve Siegel's paradox.
+
+Part nine. Garman–Kohlhagen: the derivation.
+
+Under P tilde, with constant r, r sub f and sigma, Q of T equals Q sub zero times e to the power of the quantity r minus r sub f minus one half sigma squared, times T, plus sigma W tilde of T.
+
+Step one. A call on one foreign unit, strike K in domestic per foreign: C equals e to the power minus r T times the P tilde expectation of Q of T minus K, positive part.
+
+Step two, split. e to the minus r T times the expectation of Q of T times the indicator that Q of T exceeds K, minus K e to the minus r T times the P tilde probability that Q of T exceeds K.
+
+Step three, the second term. The P tilde probability that Q of T exceeds K equals N of d two.
+
+Step four, the first term, by change of numeraire to P tilde superscript f, whose numeraire is Q M superscript f. e to the minus r T times the expectation of Q of T times the indicator equals Q sub zero e to the minus r sub f T times the P tilde superscript f probability that Q of T exceeds K, which equals Q sub zero e to the minus r sub f T times N of d one. Under the foreign measure the drift of Q gains sigma squared, which is why the probability is N of d one rather than N of d two.
+
+The result. C equals Q sub zero e to the minus r sub f T N of d one, minus K e to the minus r T N of d two. Equivalently, e to the minus r T times the quantity F N of d one minus K N of d two. Here d one and d two equal the natural log of F over K, plus or minus one half sigma squared T, all over sigma times the square root of T.
+
+The Greeks in the deck. Delta equals e to the minus r sub f T times N of d one. The domestic rho, rho dom, equals K T e to the minus r T N of d two. The foreign rho, rho for, equals minus T Q sub zero e to the minus r sub f T N of d one.
+
+The rules file's version: Black–Scholes with dividend yield q equal to r sub f. Call: X sub zero e to the minus r sub f T N of d one minus K e to the minus r sub d T N of d two, with d one and d two equal to the natural log of X sub zero over K, plus the quantity r sub d minus r sub f plus or minus one half sigma squared, times T, all over sigma root T. Its Greeks beyond Black–Scholes. Domestic rho, rho sub d: for a call, K T e to the minus r sub d T N of d two; for a put, minus K T e to the minus r sub d T N of minus d two. Foreign rho, rho sub f: for a call, minus X sub zero T e to the minus r sub f T N of d one; for a put, X sub zero T e to the minus r sub f T N of minus d one.
+
+Here rho means a rate sensitivity, not a correlation.
+
+Checklist for part nine. You should be able to derive the Garman–Kohlhagen call in four steps, naming the measure behind each probability, and write delta and both rhos for calls and puts.
+
+Part ten. Foreign–domestic symmetry.
+
+Take a euro call, dollar put on EUR USD, quoted in dollars per euro, with strike K. It pays Q sub T minus K, positive part, dollars per euro of notional.
+
+In euros. Divide by Q sub T: Q sub T minus K, positive part, over Q sub T, equals K times one over K minus one over Q sub T, positive part, in euros. That is K dollar calls, euro puts, struck at one over K, on the reciprocal rate.
+
+So C dom of Q sub zero, K, with rates r and r sub f, equals Q sub zero times K times P for of one over Q sub zero, one over K, with the rates in the order r sub f, r. The rates swap roles. The rules file writes the same thing as C sub d of X and K equals X times K times P sub f of one over X and one over K, in consistent units, and calls it put–call symmetry.
+
+Practical consequences. Every foreign-exchange option has a call name and a put name; always state both currencies, as class 11 does. The premium can be paid in either currency, and the delta then changes, which is the premium-adjusted delta of class 11.
+
+The deck's pitfall. "USD BRL 5.00" means 5.00 Brazilian reais per US dollar. The domestic currency, the one prices are in, is the real; the foreign one is the dollar. Getting this backwards swaps r and r sub f.
+
+Checklist for part ten. You should be able to convert a euro call payoff into euros, state the symmetry formula, and identify the domestic currency from a quote.
+
+Part eleven. Quantos: a foreign asset paid in domestic currency.
+
+The set-up, in the deck's letters. A foreign stock S, in foreign units, with d S over S equal to some drift d t plus sigma sub S d W one. The exchange rate X, domestic per foreign, with d X over X equal to r minus r sub f, d t, plus sigma sub X d W two. The cross-variation of W one and W two is rho d t. Here rho is the correlation between the stock and the exchange rate. Note that the deck switches from Q to X for the exchange rate on this frame.
+
+Step one. Traded in domestic units is X of t times S of t: buy the stock, hold it, and value it in domestic money. Dividends are ignored on this frame.
+
+Step two. Under P tilde, the domestic measure, X S must drift at r. By the Itô product rule, the drift of X S is mu sub S, plus r minus r sub f, plus rho sigma sub S sigma sub X, the last term being the cross-variation.
+
+Step three. Set that equal to r. The r cancels and mu sub S under the domestic measure equals r sub f minus rho sigma sub S sigma sub X.
+
+Step four. A quanto pays f of S sub T in domestic units, at a fixed conversion rate of one. Its forward is F superscript quanto equals the P tilde expectation of S sub T, which is S sub zero e to the power of r sub f minus rho sigma sub S sigma sub X, times T, which is F sub S times e to the power minus rho sigma sub S sigma sub X T.
+
+The deck's reading. Positive correlation, the stock rising when the foreign currency strengthens, makes the quanto forward smaller.
+
+The rules file's version includes a dividend yield q. Under Q superscript f, d S over S equals r sub f minus q, d t, plus sigma sub S d W superscript S comma f. Under Q superscript d, d W superscript S comma f equals d W superscript S comma d minus rho sigma sub X d t. So d S sub t over S sub t equals r sub f minus q minus rho sigma sub S sigma sub X, d t, plus sigma sub S d W superscript S comma d. The quanto forward is F superscript Q equals S sub zero e to the power r sub f minus q, times T, times e to the power minus rho sigma sub S sigma sub X T, which is F sub S times e to the minus rho sigma sub S sigma sub X T.
+
+The rules file's sign check. With X quoted as domestic per foreign and rho positive, the asset tends to rise when the foreign currency appreciates. A domestic investor who receives S sub T at a fixed rate loses that favourable co-movement, so F superscript Q is less than F sub S.
+
+Checklist for part eleven. You should be able to derive the quanto drift from the martingale condition on X S, write the quanto forward with and without a dividend yield, and explain the sign.
+
+Part twelve. The quanto call, and a Monte Carlo check.
+
+The quanto call, paying S sub T minus K, positive part, in domestic units. C superscript quanto equals e to the minus r T times the quantity F superscript quanto N of d one minus K N of d two, with d one and d two equal to the natural log of F superscript quanto over K, plus or minus one half sigma sub S squared T, all over sigma sub S root T. The rules file writes the same with r sub d.
+
+Three facts. Discount at the domestic rate. The volatility is sigma sub S only; the foreign-exchange volatility enters through the drift. And the hedge needs the stock delta and a foreign-exchange position whose size changes with S; the correlation risk cannot be hedged with vanillas alone.
+
+The Monte Carlo check; the lab target is the adjustment to three significant figures. Simulate jointly under the domestic measure: the log of S sub T equals the log of S sub zero, plus the quantity r sub f minus rho sigma sub S sigma sub X minus one half sigma sub S squared, times T, plus sigma sub S root T times Z one, with Z one correlated with the foreign-exchange shock Z two. Alternatively, simulate under the foreign measure and reweight by the Radon–Nikodym derivative. Both must recover e to the minus rho sigma sub S sigma sub X T.
+
+Checklist for part twelve. You should be able to write the quanto call, say which rate discounts and which volatility enters, describe the hedge, and describe both Monte Carlo checks.
+
+Part thirteen. Three measures, one price.
+
+The deck's diagram has three boxes. Top left, the domestic risk-neutral measure P tilde, numeraire M of t. Top right, the foreign risk-neutral measure P tilde superscript f, numeraire Q of t times M superscript f of t. Bottom centre, the T-forward measure P tilde superscript T, numeraire B of t comma T.
+
+The arrows, each labelled with a density. From domestic to foreign: D of T Q of T M superscript f of T, divided by Q of zero. From domestic to T-forward: D of T divided by B of zero comma T. From foreign to T-forward: the ratio of the other two.
+
+The caption. A Radon–Nikodym derivative equals the numeraire ratio at T divided by the ratio at zero. The Girsanov shift equals the volatility of the numeraire ratio.
+
+Checklist for part thirteen. You should be able to name the three measures and their numeraires, write each density, and state the two rules in the caption.
+
+Part fourteen. The cross-currency basis: when covered interest parity fails.
+
+Since 2008, observed foreign-exchange forwards deviate from covered interest parity computed with each currency's risk-free overnight-index-swap rate, OIS.
+
+The implied foreign rate, from the deck, with simple rates and tau in the foreign day count: one plus r sub f implied times tau equals Q sub zero over F market, times one plus r tau. The basis b equals r sub f implied minus r sub f OIS. The rules file uses the continuous form, r sub f implied equals r sub d minus one over T times the log of F over X sub zero, the same basis definition, and adds: state your sign convention.
+
+What b reflects: balance-sheet costs, demand for dollar funding, counterparty risk and convertibility risk. The rules file calls it a funding and credit price, not free money.
+
+In a multi-curve set-up, class 12, this becomes a separate foreign-currency-collateral discount curve: the cross-currency basis curve. Pricing a foreign-currency cash flow collateralised in dollars must use that curve, not the foreign OIS curve. The rules file points to Henrard, section 2.8, which treats foreign exchange and cross-currency swaps inside the multi-curve framework.
+
+Checklist for part fourteen. You should be able to define the implied foreign rate in simple and continuous form, define the basis with a stated sign, give its causes, and say which curve discounts a dollar-collateralised foreign cash flow.
+
+Part fifteen. The Brazilian cupom cambial: the definition.
+
+The cupom cambial is the onshore US dollar interest rate implied by Brazilian real rates and the foreign-exchange forward; Carreira and Brostowicz, chapter 6. Quote USD BRL as S reais per dollar.
+
+Step one. Invest one real in the CDI curve to T. It grows to one plus r pre, to the power d u over 252. Here r pre is the fixed, "Pré", rate, the day count is business days over 252, and d u is the number of Brazilian business days.
+
+Step two. Or convert to one over S dollars onshore, earn the cupom c, linear, actual over 360, with d c the number of calendar days, and sell the dollars forward at F. You get F over S times one plus c times d c over 360, in reais.
+
+Step three, no arbitrage between the two: one plus c times d c over 360 equals S over F times one plus r pre to the power d u over 252.
+
+Solved for c, as in the rules file: c equals the quantity S times one plus r pre to the power d u over 252, divided by F DOL, minus one, all times 360 over d c. The rules file writes the forward as F DOL equals S times one plus r pre to the d u over 252, divided by one plus c d c over 360, with S the reference spot, PTAX.
+
+Where the inputs come from. r pre from DI1 futures, which give the Pré curve on business days and a 252 basis. F from DOL futures, the dollar futures. DDI futures trade the cupom directly, with a unit price PU equal to 100,000 divided by one plus c d c over 360.
+
+Dirty against clean. DDI uses PTAX of the previous day, t minus one, instead of spot, so the "dirty" cupom absorbs today's foreign-exchange move. FRC, the forward rate agreement on the cupom, trades a clean forward cupom; Carreira and Brostowicz sections 6.6 and 6.7. The rules file says chapter 6 distinguishes the clean and dirty cupom by which spot or PTAX date is used, builds the curve from DDI and FRC, and that its definitions should be followed.
+
+The spread. The rules file: c minus the SOFR rate measures convertibility and country risk on top of the US rate.
+
+Checklist for part fifteen. You should be able to derive the cupom from the two-route no-arbitrage argument, name each day count, say where each input trades, write the DDI unit price, and distinguish the dirty and clean cupom.
+
+Part sixteen. The cupom cambial: a worked example, and why it is not SOFR.
+
+Illustrative inputs, not market data. S equals 5.00. F equals 5.10. d c equals 90 calendar days. d u equals 63 business days. r pre equals 11 per cent.
+
+Step one. 1.11 to the power 63 over 252, which is 1.11 to the power 0.25, equals 1.026433.
+
+Step two. S over F equals 5.00 over 5.10, which is 0.980392. The product of the two, 0.980392 times 1.026433, is 1.006307.
+
+Step three. c equals 1.006307 minus one, times 360 over 90, which is 2.52 per cent per year, linear, actual over 360.
+
+Compare with SOFR compounded over the same period. The difference is the cupom-minus-SOFR spread, the lab's output, in basis points.
+
+Why the cupom is not SOFR. The onshore dollar is not the offshore dollar: the real is not deliverable abroad, and onshore dollar payments settle in reais at PTAX. The spread prices convertibility risk, country risk and onshore dollar scarcity, Carreira and Brostowicz chapter 6; it can be large and volatile in stress.
+
+The curve. At the short end, implied from DOL futures and the "casado", spot against the first DOL contract. At the long end, FRC contracts.
+
+Checklist for part sixteen. You should be able to reproduce the three steps and the 2.52 per cent result, and give three reasons the cupom differs from SOFR.
+
+Part seventeen. Garman–Kohlhagen in C plus plus, for qlib.
+
+The deck's routine is described, not read. Inputs: spot Q sub zero in domestic per foreign, strike K, maturity T, continuous rates r d and r f, volatility, and a call flag. A helper computes the normal distribution function as one half times the complementary error function of minus x over root two.
+
+The order of operations. Compute the forward F equals Q sub zero e to the power r d minus r f, times T, and s T equals the volatility times root T. Compute d one equals the log of F over K plus one half s T squared, over s T, and d two equals d one minus s T. Set w to plus one for a call and minus one for a put, and the two discount factors, domestic and foreign. Then the price is w times the quantity Q sub zero times the foreign discount factor times N of w d one, minus K times the domestic discount factor times N of w d two. Delta is w times the foreign discount factor times N of w d one. Domestic rho is w K T times the domestic discount factor times N of w d two. Foreign rho is minus w T Q sub zero times the foreign discount factor times N of w d one.
+
+The lab test. Garman–Kohlhagen price and Greeks must match a domestic-measure Monte Carlo within two standard errors.
+
+The trap: passing the pair the wrong way round, which swaps the two rates and turns a call into a put.
+
+Checklist for part seventeen. You should be able to describe the order of operations and how the sign w turns one formula into both call and put.
+
+Part eighteen. Lab brief.
+
+The deck's own pitfalls frame comes just before the lab brief; its items are merged with the rules file's in part twenty.
+
+The lab folder is lab-10-numeraire-fx-quanto, inside the Labs directory. Python and C plus plus.
+
+Task (a), the covered-interest-parity lab. The USD BRL onshore implied dollar rate, the cupom cambial, from B3 DOL futures, the DI1 curve and PTAX, taken from the central bank's time-series system, BCB SGS, compared with SOFR from the New York Fed. Then the EUR USD implied basis from spot, FRED series DEXUSEU, SOFR and the euro short-term rate, only if forward points are available; the free source is unverified, and otherwise the lab is run on the real only.
+
+Task (b), C plus plus. A Garman–Kohlhagen pricer with domestic and foreign rho; a quanto-forward and quanto-call pricer, checked by Monte Carlo under the domestic measure.
+
+Measurable output, three items. A time series of the cupom-minus-SOFR spread in basis points, with commentary on convertibility and country risk, Carreira and Brostowicz chapter 6. Garman–Kohlhagen price and Greeks matching Monte Carlo within two standard errors. And the quanto adjustment, e to the minus rho sigma sub S sigma sub X T, recovered by Monte Carlo to three significant figures.
+
+Checklist for part eighteen. You should be able to state both tasks, the data sources, and the three measurable outputs.
+
+Part nineteen. The summary frame.
+
+Any traded positive price is a numeraire. The density of P tilde superscript N with respect to P tilde is D of T N of T over N of zero. Relative prices are martingales, with volatility sigma minus nu.
+
+The exchange rate drifts at r minus r sub f under the domestic measure. Covered interest parity: F equals Q sub zero e to the power r minus r sub f, times T. Garman–Kohlhagen is Black–Scholes with dividend yield r sub f.
+
+Siegel's paradox disappears once each forward is read under its own measure.
+
+The quanto drift is r sub f minus rho sigma sub S sigma sub X, and the quanto forward is F sub S times e to the minus rho sigma sub S sigma sub X T.
+
+The cupom cambial: one plus c d c over 360 equals S over F times one plus r pre to the d u over 252; its spread to SOFR prices onshore-dollar risk.
+
+Checklist for part nineteen. You should be able to say each of these five lines from memory.
+
+Part twenty. Pitfalls.
+
+The error is getting the quote direction wrong. EUR USD is dollars per euro; USD BRL is reais per dollar. Domestic is the currency the price is expressed in. Inverting the pair swaps r and r sub f and turns calls into puts. The correction: decide which currency is domestic before writing r sub d and r sub f.
+
+The error is getting the sign of rho, the correlation, wrong in the quanto adjustment. It is the correlation between the asset and the exchange rate quoted as domestic per foreign; quoting the exchange rate the other way flips the sign. The correction: fix the quote, then read rho.
+
+The error is mixing day counts, using one rate convention for both legs of parity. The Brazilian real is business over 252, exponential; the cupom is actual over 360, linear; SOFR and the dollar money market are actual over 360, compounded. Mixing them creates fake spreads of many basis points. The correction: each leg in its own convention.
+
+The error is ignoring that the dirty cupom embeds PTAX of the previous day. DDI rates can even be negative near expiry, Carreira and Brostowicz chapter 6. The correction: know which spot date the cupom uses, and use the clean cupom where the forward is wanted.
+
+The error is Siegel's: averaging a forecast of Q and of one over Q under the same measure. That is inconsistent. The correction: each forward is unbiased only under its own currency's measure.
+
+The error is confusing forward and futures prices when rates are stochastic. The correction: the forward is a T-forward martingale, the futures a risk-neutral martingale, and the gap is a convexity adjustment.
+
+The error is taking covered interest parity with OIS rates as the market forward, or treating parity deviations as arbitrage. The correction: include the cross-currency basis, which is a funding and credit price, not free money.
+
+The error is treating PTAX as a tradable spot at an exact instant. The correction: PTAX is a fixing, the central bank's average of dealer quotes.
+
+Part twenty-one. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: the numeraire measure. Pause. P tilde superscript N of A equals the integral over A of D of T N of T over N of zero, d P tilde.
+
+Formula two: pricing with any numeraire. Pause. V of t equals N of t times the expectation under P tilde superscript N, given the information at t, of V of T over N of T.
+
+Formula three: the density between two numeraire measures. Pause. N sub T over N sub zero, divided by M sub T over M sub zero.
+
+Formula four: the Girsanov shift. Pause. W tilde superscript N equals W tilde minus the integral of nu; between two numeraires, d W superscript N equals d W superscript M minus sigma superscript N minus sigma superscript M, d t.
+
+Formula five: relative price dynamics. Pause. d of S over N equals S over N times sigma minus nu, dot d W tilde superscript N.
+
+Formula six: T-forward pricing. Pause. V of zero equals B of zero comma T times the T-forward expectation of V of T; the T-forward expectation of S sub T is S sub zero over P of zero comma T.
+
+Formula seven: Black under the forward measure. Pause. C equals B of zero comma T times F sub zero N of d one minus K N of d two, with d one and d two equal to log F sub zero over K plus or minus one half sigma sub F squared T, over sigma sub F root T.
+
+Formula eight: the exchange-rate drift. Pause. d Q equals Q times R minus R superscript f, d t, plus sigma d W tilde.
+
+Formula nine: covered interest parity. Pause. F equals Q sub zero e to the r minus r sub f, times T, which equals X sub zero times P sub f over P sub d; in simple rates, Q sub zero times one plus r tau over one plus r sub f tau prime.
+
+Formula ten: the implied foreign rate and the basis. Pause. r sub f implied equals r sub d minus one over T log F over X sub zero; b equals r sub f implied minus r sub f OIS.
+
+Formula eleven: the foreign measure. Pause. Density D of T Q of T M superscript f of T over Q of zero; W tilde superscript f equals W tilde minus sigma t.
+
+Formula twelve: the reciprocal rate. Pause. Under the foreign measure, d of one over Q equals one over Q times R superscript f minus R, d t, minus sigma d W tilde superscript f.
+
+Formula thirteen: Siegel. Pause. The domestic expectation of one over Q of T equals e to the sigma squared T over F.
+
+Formula fourteen: Garman–Kohlhagen. Pause. C equals Q sub zero e to the minus r sub f T N of d one minus K e to the minus r T N of d two.
+
+Formula fifteen: the rhos. Pause. Domestic rho of a call, K T e to the minus r T N of d two; foreign rho of a call, minus T Q sub zero e to the minus r sub f T N of d one, which is minus T times Q sub zero times delta.
+
+Formula sixteen: symmetry. Pause. C dom of Q sub zero and K equals Q sub zero K times P for of one over Q sub zero and one over K, with the rates swapped.
+
+Formula seventeen: the quanto drift. Pause. Under the domestic measure, mu sub S equals r sub f minus q minus rho sigma sub S sigma sub X; the deck has no q.
+
+Formula eighteen: the quanto forward. Pause. F superscript Q equals F sub S times e to the minus rho sigma sub S sigma sub X T.
+
+Formula nineteen: the quanto call. Pause. e to the minus r T times F superscript Q N of d one minus K N of d two, with volatility sigma sub S.
+
+Formula twenty: the cupom cambial. Pause. One plus c d c over 360 equals S over F times one plus r pre to the d u over 252.
+
+Formula twenty-one: the DDI unit price. Pause. PU equals 100,000 over one plus c d c over 360.
+
+Part twenty-two. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, Garman–Kohlhagen. Two versions, and they differ in design but not in result.
+
+The deck's version is standalone C plus plus with its own normal distribution function; part seventeen describes it. It returns price, delta, domestic rho and foreign rho.
+
+The rules file's version lives in the qlib header fx dot hpp and reuses the existing Black–Scholes routine with dividend yield q set to r sub f. It calls Black–Scholes with spot X, strike K, rate r d, yield r f, volatility and maturity, keeps that result, takes the Black–Scholes rho as the domestic rho, and computes the foreign rho as minus T times X times the spot delta, for calls and puts alike. The trap in both: the foreign rho identity holds only with the spot delta, not a forward or premium-adjusted delta.
+
+Routine two, the quanto forward, rules file, C plus plus. S sub zero times e to the power r f minus q minus rho times sigma S times sigma X, times T. The trap: rho must be the correlation with the exchange rate quoted domestic per foreign.
+
+Routine three, the cupom from DOL, rules file, Python. Inputs: PTAX, the DOL futures price, the Pré rate, the business days and the calendar days. Raise one plus the Pré rate to the power business days over 252, multiply by PTAX, divide by the DOL price, subtract one, and multiply by 360 over the calendar days. The trap: using calendar days in the exponent or business days in the linear leg.
+
+Routine four, the quanto call by Monte Carlo, rules file, Python. Inputs: S sub zero, r f, q, r d, the two volatilities, rho, K, T, and by default ten to the power 6 paths with seed 1. Draw one standard normal per path. Set S sub T equal to S sub zero times e to the power of the quantity r f minus q minus rho sigma S sigma X minus one half sigma S squared, times T, plus sigma S root T times the normal. Discount the call payoff at e to the minus r d T. Return the mean and the standard error, the standard deviation with n minus one in the denominator divided by root n. The trap: discounting at the foreign rate. Note the rules routine draws only the stock shock, with the adjustment already in the drift; the deck's lab check simulates the stock and exchange-rate shocks jointly, or reweights from the foreign measure. Both should recover the same adjustment.
+
+Part twenty-three. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Main: Shreve, volume two, chapter 9, "Change of Numéraire": section 9.2, the numeraire; 9.3, foreign and domestic risk-neutral measures; 9.4, forward measures. Lemma 5.2.2 for the conditional Bayes rule.
+
+Support: Baxter and Rennie, chapter 4, "Pricing market securities", and chapter 6, "Bigger models"; Klebaner, chapter 11, "Stock and FX Options"; Rebonato, chapter 5, on instantaneous against terminal correlation.
+
+Practice: Hull, ninth global edition, section 5.10 on currency forwards and futures; sections 17.2 and 17.5 on currency options; chapter 28, "Martingales and measures"; chapter 30, convexity, timing and quanto adjustments.
+
+Foreign exchange: Wystup, sections 1.3 to 1.4, including 1.4.2, "A Note on the Forward", and 1.7.10, "Quanto Options"; Castagna, chapter 1 on the foreign-exchange market and chapter 2 on pricing models; Pelsser, sections 2.1.3, change of numeraire, and 2.1.6, foreign-exchange options; Lipton, Part one, chapter 1, and Part four, with chapter numbers after 7 unverified.
+
+Brazil: Carreira and Brostowicz, chapter 5, foreign exchange in Brazil and DOL, and chapter 6, onshore dollar rates, DDI, FRC and cupom curve calibration, with sections 6.6 and 6.7 for the clean forward cupom; the B3 Curves Manual.
+
+Multi-curve: Henrard, section 2.8, and chapter 8, "Collateral and Funding".
+
+Free: Haugh's IEOR E4707 note, "FX, ADRs and Quanto Securities".
+
+Exercises: the sources name no specific textbook exercise numbers. The practice for this class is the self-check questions and the lab.
+
+Part twenty-four. Self-test.
+
+Twelve questions, from the deck's seven and the rules file's seven; two pairs that ask the same thing are merged. Pause after each and answer before moving on.
+
+Question one. Starting from the definition of the T-forward measure, show that S of t over B of t comma T is a martingale under it. Pause and answer.
+
+Question two. Derive the density of the foreign measure with respect to the domestic measure from the numeraire-change formula. Show that the drift of the exchange rate under the foreign measure is r sub d minus r sub f plus sigma sub X squared, and check it against the drift of one over the exchange rate. Pause and answer.
+
+Question three. Why is the domestic expectation of one over X sub T not equal to one over the domestic expectation of X sub T, and why is that not an arbitrage? Pause and answer.
+
+Question four. Use the change of numeraire to compute the expectation of Q of T times the indicator that Q of T exceeds K, in one line. Pause and answer.
+
+Question five. Prove that the foreign rho of Garman–Kohlhagen equals minus T times X sub zero times delta, with the spot delta, for both call and put. Pause and answer.
+
+Question six. Why does the foreign rho of a Garman–Kohlhagen call have the opposite sign to the domestic rho? Pause and answer.
+
+Question seven. A Nikkei quanto paying in dollars. The deck states it as: the Nikkei and USD JPY, yen per dollar, are positively correlated. The rules file states it as: the correlation of the Nikkei with dollars per yen is negative. These are the same situation. Is the quanto forward above or below the yen forward? Pause and answer.
+
+Question eight. Given PTAX, a DI1 rate and a DOL futures price, compute the cupom, and explain why it can differ from SOFR by tens of basis points. Pause and answer.
+
+Question nine. Redo the cupom example with F equal to 5.05. What does a negative cupom mean economically? Pause and answer.
+
+Question ten. Why is the cupom curve not the same thing as the US dollar OIS curve? Pause and answer.
+
+Question eleven. What breaks in covered interest parity when one leg is collateralised in a different currency? Henrard chapter 8, "Collateral and Funding". Pause and answer.
+
+Question twelve. Under which numeraire is a caplet's forward Libor or term rate a martingale, and what is the foreign-exchange analogue? Pause and answer.
+
+Part twenty-five. Glossary.
+
+Numeraire: a strictly positive traded price used as the unit of account.
+
+Numeraire measure: the measure under which every traded price divided by the numeraire is a martingale.
+
+Radon–Nikodym derivative: the density linking two measures; between numeraire measures it is the numeraire ratio at T over the ratio at zero.
+
+Conditional Bayes rule: the formula expressing a conditional expectation under a new measure as a ratio of expectations under the old one, weighted by the density process.
+
+Money-market account: the numeraire that grows at the short rate, e to the integral of R.
+
+Discount factor: D of t, one over the money-market account.
+
+Zero-coupon bond: a bond paying one unit at T, written B of t comma T in the deck and P of t comma T in the rules file.
+
+T-forward measure: the measure whose numeraire is the zero-coupon bond maturing at T; forward prices are martingales under it.
+
+Forward price: the asset price divided by the zero-coupon bond price.
+
+Futures price: the risk-neutral expectation of the terminal price; it differs from the forward when rates are random and correlated with the asset.
+
+Convexity adjustment: the gap between futures and forward prices.
+
+Exchange rate: units of domestic currency per unit of foreign currency, Q in the deck and X in the rules file.
+
+Domestic currency: the currency in which the price is expressed.
+
+Covered interest parity: the no-arbitrage forward, spot times e to the domestic minus foreign rate, times T.
+
+Implied foreign rate: the foreign rate backed out of spot and the market forward.
+
+Cross-currency basis: the implied foreign rate minus the foreign OIS rate; a funding and credit price.
+
+Foreign risk-neutral measure: the measure whose numeraire is the foreign money market, converted to domestic units.
+
+Siegel's paradox: the fact that the forward is an unbiased forecast of the rate and its reciprocal only under different measures.
+
+Garman–Kohlhagen formula: Black–Scholes for currency options, with the foreign rate as dividend yield.
+
+Domestic rho: the sensitivity of an option price to the domestic rate.
+
+Foreign rho: the sensitivity of an option price to the foreign rate, equal to minus T times spot times spot delta.
+
+Foreign–domestic symmetry: a domestic call on the foreign currency equals, in consistent units, a scaled foreign put on the domestic currency.
+
+Quanto: a claim on a foreign asset paid in domestic currency at a fixed conversion rate.
+
+Quanto adjustment: the drift correction minus rho sigma sub S sigma sub X, giving the factor e to the minus rho sigma sub S sigma sub X T.
+
+Cupom cambial: the onshore US dollar interest rate in Brazil, linear actual over 360, implied from Brazilian rates and the dollar forward.
+
+DI1: the B3 interbank deposit futures that give the Pré curve, business days over 252.
+
+DOL: the B3 dollar futures contract.
+
+DDI: the B3 futures that trade the cupom directly, with a dirty cupom based on PTAX of the previous day.
+
+FRC: the forward rate agreement on the cupom, which trades a clean forward cupom.
+
+PTAX: the central bank's foreign-exchange fixing, an average of dealer quotes, not a tradable instant spot.
+
+Casado: the spread trade of spot against the first DOL contract, used for the short end of the cupom curve.
+
+SOFR: the secured overnight financing rate, the US dollar overnight benchmark.
+
+Part twenty-six. The whole topic in five lines.
+
+One: any strictly positive traded price can be the numeraire; the density to its measure is D of T N of T over N of zero, prices are the same under every numeraire, and relative prices are driftless with volatility the asset's minus the numeraire's.
+
+Two: under the domestic measure the exchange rate drifts at r minus r sub f, like a stock with dividend yield r sub f, so the forward is spot times e to the r minus r sub f, times T, covered interest parity, and its failure with OIS rates is the cross-currency basis.
+
+Three: Garman–Kohlhagen is Black–Scholes with dividend yield r sub f, derived by pricing the probability term under the domestic measure and the asset term under the foreign one; Siegel's paradox disappears once each forward is read under its own measure.
+
+Four: a quanto drifts at r sub f minus rho sigma sub S sigma sub X under the domestic measure, so its forward is F sub S times e to the minus rho sigma sub S sigma sub X T, smaller when the asset and the foreign currency rise together.
+
+Five: the cupom cambial solves one plus c d c over 360 equals S over F times one plus r pre to the d u over 252, and its spread over SOFR prices convertibility, country risk and onshore dollar scarcity.

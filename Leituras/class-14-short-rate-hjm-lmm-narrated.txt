@@ -1,0 +1,503 @@
+Class 14. Short-rate, HJM and LMM models; caps, floors, swaptions; rates vega buckets. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 14 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: the map of interest-rate models; Black's caplet formula derived from the forward measure, and its Bachelier, or normal, version; swaptions under the annuity measure; Hull–White bond prices and bond options, with Jamshidian's decomposition; the Hull–White trinomial tree, its branching probabilities, the switch at j max, and the forward induction that fits today's curve; the Heath–Jarrow–Morton, or HJM, drift condition derived in four steps; the LIBOR, or forward, market model, its drifts under the terminal and spot measures, and its predictor–corrector simulation; Bermudan swaptions by least-squares Monte Carlo; calibration to caplets and to swaptions through Rebonato's approximation; vega buckets with recalibration, by bumping and by algorithmic differentiation; the code; the pitfalls; and the self-check questions.
+
+The script has twenty-five parts. Parts one to eighteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts nineteen to twenty-five are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "P of t comma T" is the price at time t of a zero-coupon bond paying one at T. "f of t comma T" is the instantaneous forward rate at time t for maturity T, and "R of t", equal to f of t comma t, is the short rate. "Q superscript T sub i" is the T sub i forward measure, whose numeraire is the bond maturing at T sub i; "E superscript T sub i" is the expectation under it. "Q superscript A" is the annuity, or swap, measure. "N of d" with a capital N is the standard normal distribution function, and "n of d" with a lower-case n is the standard normal density. "x plus", written "the positive part of x", is the maximum of x and zero. A dot between two vectors, as in "sigma of t comma T dot d W", is an inner product. "d angle Z sub i comma Z sub j" is the cross-variation of two Brownian motions. "bp" is said "basis points". After each formula you will hear what it means.
+
+A warning about letters, because the deck and the rules file index the same objects differently, and several Greek letters do two jobs here.
+
+First, forward rates. For a caplet, the deck writes the forward as L of t, short for L of t semicolon T sub i minus one comma T sub i, the simple forward for the period from T sub i minus one to T sub i; the rules file writes it as F sub j for the period from T sub j minus one to T sub j. In the market-model frame, the deck writes F sub i for the period from T sub i minus one to T sub i, with the last date T sub M. The rules file writes L sub j for the period from T sub j to T sub j plus one, with the last date T sub N. So the deck's F sub i and the rules file's L sub j are both forward rates, but their periods are indexed differently by one. Each time a drift formula is quoted, you will hear whose indexing it uses.
+
+Second, alpha. In HJM, alpha of t comma T is the drift of the forward rate. In the tree, alpha sub i is the shift added to each time slice. In Rebonato's swaption formula, alpha and beta are the first and last indices of the swap.
+
+Third, beta. Beta of t, in the deck, is the index of the next reset date under the spot measure; the rules file calls it eta of t. Beta is also the decay parameter of the parametric correlation, rho sub i j equals e to the power of minus beta times the absolute value of T sub i minus T sub j. And beta, as just said, is the last index of a swap in Rebonato's formula.
+
+Fourth, other double uses. Theta of t is the Hull–White drift function, and bold theta, in the vega frame, is the vector of model parameters. Sigma is the Hull–White volatility, sigma sub i of t is the volatility of a forward, sigma sub N is a normal, or Bachelier, volatility, and sigma sub P is the volatility of a bond price in the bond-option formula, which the rules file writes with a lower-case p. The letter a is the Hull–White mean-reversion speed. A of t is the annuity, and A of t comma T is the multiplicative factor in the Hull–White bond price. The letter s, lower case, is the maturity of the underlying bond in the deck's bond option; the rules file calls that maturity capital S, while elsewhere capital S of t is a forward swap rate. T is a date, tau an accrual fraction, and capital M, in the rules file's tree, is minus a times the time step, not the last tenor index.
+
+Scope notes from the source. First, the rules file says no free cap or swaption volatility source was found; the lab uses textbook grids, from Pelsser chapter 10 and Jäckel's "Calibration to European swaptions". Second, Andersen and Piterbarg, and Brigo and Mercurio, are listed as not on disk; the deck borrows the Brigo–Mercurio convention for the market-model drifts. Third, the forward market model of Lyashenko and Mercurio for backward-looking compounded risk-free rates is named but not on disk. Fourth, the Haugh course on Ho–Lee and Black–Derman–Toy lattices is background only. The deck's three figures, the model map, the tree, and the vega heat map, are described in words.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous classes: class 12, today's curve; class 13, estimation and the Hull–White theta of t; class 10, forward measures.
+
+This class: price interest-rate options. Market models, Black and Bachelier for caplets and swaptions; Hull–White, with analytic bonds and a trinomial tree; the HJM drift condition; the LIBOR, or forward, market model; calibration; and vega buckets.
+
+Next class, class 15: local and stochastic volatility, and jumps, back to equity and foreign-exchange smiles.
+
+The model courses. Columbia IEOR E4724, taught by Capriotti, on "IR derivatives, HJM, short-rate models with practical calibration"; the rules file adds that it also covers algorithmic differentiation for interest-rate risk. MIT 18.S096, which the deck dates Fall 2013, session 24, on HJM; the rules file writes "MIT 18.S096 S24 (HJM)". NYU FRE-GY 7851, Interest Rate Derivatives. And, from the rules file, Haugh's E4706 block three, on Ho–Lee and Black–Derman–Toy lattices, as background.
+
+Five learning goals from the deck. One: derive Black's caplet and swaption formulas from the forward and annuity measures, and state the Bachelier versions. Two: price zero-coupon bonds and bond options in Hull–White, and build the Hull–White trinomial tree. Three: derive the HJM no-arbitrage drift condition and recover Hull–White as a special case. Four: write the market-model dynamics under the terminal and spot measures and simulate them with a predictor–corrector. Five: calibrate to caplets and swaptions, with Rebonato's approximation, and compute vega buckets.
+
+The rules file phrases them more concretely. Price caplets, floorlets and European swaptions with Black, lognormal, and Bachelier, normal, formulas under the right forward or annuity measure. Build a Hull–White trinomial tree that fits today's curve and calibrate a and sigma to a co-terminal swaption strip. Simulate the market model under the terminal or spot measure, and price caps and a Bermudan swaption, with least-squares Monte Carlo as a lower bound. Produce vega buckets, expiry by tenor, and read the correlation risk of a Bermudan.
+
+Checklist for part one. You should be able to say which earlier classes this one rests on and name the four model families it covers.
+
+Part two. A map of the models.
+
+The deck's diagram has five boxes.
+
+Top left: market models, Black and Bachelier, one per option. Top middle: short-rate models, Vasicek, CIR, Hull–White. Top right: HJM, the whole forward curve f of t comma T. Bottom middle: numerics, trees, partial differential equations, Monte Carlo. Bottom right: the LIBOR market model, or swap market model, with discrete forwards L sub i of t.
+
+The arrows. Short-rate models point to HJM, labelled "special case". HJM points down to the market model, labelled "discretise T". Both the short-rate models and the market model point to numerics. And a long arrow runs from the market model back to the market-quote box, labelled "LMM caplets reproduce Black's formula".
+
+The key idea. Market models quote prices. Term-structure models make the quotes mutually consistent, so exotics, Bermudans and callables, can be priced and hedged against them.
+
+Checklist for part two. You should be able to place each model family on the map and say what each arrow means.
+
+Part three. Black's caplet formula via the forward measure.
+
+The product. A caplet on the forward rate L of t, the simple forward for the period from T sub i minus one to T sub i, with accrual tau. It pays tau times the positive part of L at T sub i minus one minus K, at time T sub i. So it fixes at T sub i minus one and pays at T sub i.
+
+Step one. L of t equals one over tau, times the quantity P of t comma T sub i minus one over P of t comma T sub i, minus one. The ratio of the two bond prices is a traded asset divided by the numeraire P of t comma T sub i. So L is a martingale under Q superscript T sub i, the forward measure for T sub i, by the change-of-numeraire theorem of class 10.
+
+Step two, pricing. Under that measure, the price divided by the numeraire is a martingale, and the numeraire is worth one at T sub i. So V zero equals P of zero comma T sub i, times the expectation under Q superscript T sub i of tau times the positive part of L at T sub i minus one minus K.
+
+Step three. Assume d L equals sigma L d W superscript T sub i, lognormal and driftless. Then the expectation is a Black–Scholes call with zero rate. The caplet price is tau times P of zero comma T sub i, times the quantity L zero N of d one minus K N of d two. Here d one and d two equal ln of L zero over K, plus or minus one half sigma squared T sub i minus one, all divided by sigma times the square root of T sub i minus one. Note which time goes into the formula: the fixing time, T sub i minus one; and which bond discounts: the payment date, T sub i.
+
+The rules file writes the same formula with F sub j for the forward, T sub j minus one for the fixing and T sub j for the payment.
+
+Step four, the Bachelier version. With normal dynamics, d L equals sigma sub N d W, which is needed for low or negative rates, the caplet price is tau times P of zero comma T sub i, times the quantity L zero minus K, times N of d, plus sigma sub N times the square root of T sub i minus one, times n of d. Here d equals L zero minus K, divided by sigma sub N times the square root of T sub i minus one. In words: the intrinsic value weighted by the probability of finishing in the money, plus a time-value term from the normal density.
+
+The post-LIBOR footnote. Backward-looking compounded SOFR caplets: the rate fixes over the whole period from T sub i minus one to T sub i, so the option window extends to T sub i. The deck cites Lyashenko and Mercurio, 2019. The rules file adds that the same machinery applies to backward-looking compounded risk-free-rate forwards through their forward market model, which is not on disk.
+
+Checklist for part three. You should be able to show that the forward is a martingale under its payment-date forward measure, write Black's caplet with the right fixing time and the right discount bond, and write the Bachelier version.
+
+Part four. Swaptions via the annuity measure.
+
+The swap runs from T zero to T sub n. The annuity is A of t equals the sum for i from one to n of tau sub i times P of t comma T sub i. In a single-curve world the forward swap rate is S of t equals P of t comma T zero minus P of t comma T sub n, all divided by A of t.
+
+The numerator is the value of a traded portfolio, long one bond and short another; the denominator is the annuity, also a traded portfolio of bonds. So S is a martingale under the annuity measure, Q superscript A, whose numeraire is A.
+
+The payer swaption pays, at T zero, A of T zero times the positive part of S at T zero minus K. Price it with numeraire A: V zero equals A of zero times the expectation under Q superscript A of the positive part of S at T zero minus K. With a lognormal S, this is A of zero times the quantity S zero N of d one minus K N of d two. The rules file writes the same and adds that the Bachelier analogue holds with normal volatility, and that with negative or near-zero rates, normal volatilities are the quoting standard.
+
+The consistency problem. Caplets, each a single forward, and swaptions, a basket of forwards, are priced under different measures. Lognormal forwards and lognormal swap rates cannot both hold exactly, because a sum of lognormals is not lognormal. So the market model must approximate swaption volatilities.
+
+Multi-curve. Replace P of t comma T zero minus P of t comma T sub n by the present value of the projected floating leg; the annuity uses the overnight-index-swap curve.
+
+Checklist for part four. You should be able to write the annuity and the swap rate, explain why the swap rate is a martingale under the annuity measure, price the payer swaption, and say why caplet and swaption lognormality clash.
+
+Part five. Hull–White: bonds and bond options.
+
+The model, under Q. d r equals theta of t minus a r, d t, plus sigma d W, with theta of t fitted to today's curve as in class 13.
+
+The affine bond price. P of t comma T equals A of t comma T times e to the power of minus B of t comma T times r of t, with B of t comma T equal to one minus e to the power of minus a times T minus t, all over a. A is fixed by today's discount curve, P of zero comma dot.
+
+The European call, with expiry T, on a zero-coupon bond maturing at s greater than T, strike K, from Hull chapter 31. Its price is c equals P of zero comma s times N of h, minus K times P of zero comma T times N of h minus sigma sub P. Here h equals one over sigma sub P times ln of P of zero comma s divided by P of zero comma T times K, plus sigma sub P over two. And sigma sub P, the volatility of the bond price, equals sigma over a, times one minus e to the power of minus a times s minus T, times the square root of one minus e to the power of minus two a T, over two a.
+
+In words: the bond option is a Black-type formula on the forward bond price, and sigma sub P is the total volatility of the bond's log price up to the expiry. The factor one minus e to the power of minus a times s minus T, over a, is how sensitive the bond is to the short rate; the square root factor is the standard deviation of the short rate at T.
+
+The rules file writes the same formula calling the call ZBC, the bond maturity capital S and the volatility sigma sub p.
+
+Two consequences. A caplet is a put on a zero-coupon bond. And a European swaption is an option on a coupon bond, which equals a sum of zero-coupon bond options by Jamshidian's decomposition: find the short rate r star at which the coupon bond equals the strike; then each bond's option has the strike equal to that bond's value at r star, and the swaption is the sum of those options. This works because in one factor all bond prices move monotonically in r.
+
+The one-factor caveat. All rates are perfectly correlated, and a controls how fast volatility decays along the curve.
+
+Checklist for part five. You should be able to write the affine bond price, the bond-option formula with h and sigma sub P, and explain Jamshidian's decomposition.
+
+Part six. The Hull–White trinomial tree, stage one.
+
+Pelsser section five point three, and Hull chapter 31.
+
+Build a tree for x, where d x equals minus a x d t plus sigma d W and x at zero equals zero. The spacing is Delta x equals sigma times the square root of three Delta t. Node i comma j sits at x equal to j times Delta x.
+
+Normal branching goes up, middle and down, to j plus one, j and j minus one. The deck's probabilities. P sub u equals one sixth plus one half times the quantity a squared j squared Delta t squared minus a j Delta t. P sub m equals two thirds minus a squared j squared Delta t squared. P sub d equals one sixth plus one half times the quantity a squared j squared Delta t squared plus a j Delta t.
+
+The rules file writes the same with M equal to minus a Delta t: p sub u equals one sixth plus one half times j squared M squared plus j M; p sub m equals two thirds minus j squared M squared; p sub d equals one sixth plus one half times j squared M squared minus j M. Substitute M equal to minus a Delta t and you recover the deck's expressions: j M becomes minus a j Delta t, and j squared M squared becomes a squared j squared Delta t squared.
+
+Why these numbers. The three probabilities sum to one; they match the conditional mean of the increment of x, which is minus a j Delta x Delta t; and they match its variance, sigma squared Delta t, which is Delta x squared over three. That is the content of one of the self-check questions, to verify to first order.
+
+The switch. As j grows, the middle probability, two thirds minus a squared j squared Delta t squared, eventually goes negative. So beyond j max the branching switches: at the top edge to downward branching, staying at j, going to j minus one and j minus two; at the bottom edge to upward branching. J max is the smallest integer above 0.184 divided by a Delta t; the rules file writes the ceiling of 0.184 over a Delta t. The number 0.184 sits inside the range where both branching schemes have positive probabilities.
+
+The deck's figure. A small tree, starting from one node at zero comma zero, fanning out to three nodes, then five, then staying at five, because j max equals 2 in the picture. Grey lines are normal branches. At the third column the top and bottom nodes are drawn with red branches that stay level or point inward: "edge nodes branch inward".
+
+Checklist for part six. You should be able to give Delta x, the three normal-branching probabilities in either form, the rule for j max, and the reason the switch is needed.
+
+Part seven. The trinomial tree, stage two: fitting today's curve.
+
+Set r equals x plus alpha sub i on time slice i. Choose alpha sub i so that the tree reprices P of zero comma i plus one times Delta t exactly.
+
+The method is forward induction on Arrow–Debreu prices, Q sub i comma j: the value today of a security paying one if node i comma j is reached and zero otherwise. Start with Q zero comma zero equal to one.
+
+On slice i, the price of the bond maturing at the next slice is the sum over j of Q sub i comma j times e to the power of minus the short rate at that node times Delta t, that is, e to the power of minus alpha sub i plus j Delta x, times Delta t. Set that equal to P of zero comma t sub i plus one and solve for alpha sub i. From the rules file: alpha sub i equals one over Delta t, times ln of the sum over j of Q sub i comma j times e to the power of minus j Delta x Delta t, divided by P of zero comma t sub i plus one.
+
+Then roll the Arrow–Debreu prices forward to slice i plus one: each node's price is the sum over its parents of the parent's price, times the branch probability, times the one-period discount factor at the parent.
+
+The test, from the rules file: tree zero-coupon prices against P of zero comma T to ten to the power minus eight, and the tree's bond option against the closed form of part five.
+
+Checklist for part seven. You should be able to define an Arrow–Debreu price, write the formula for alpha sub i, and describe the forward-induction step.
+
+Part eight. HJM: the drift condition, derived.
+
+The claim first. Under the risk-neutral measure, if you model the whole forward curve, its drift is not free: it is fixed by its volatility.
+
+The set-up. d f of t comma T equals alpha of t comma T d t plus sigma of t comma T dot d W tilde of t, where W tilde is a Brownian motion under the risk-neutral measure, possibly several-dimensional. The bond price is P of t comma T equals e to the power of minus the integral from t to T of f of t comma u, d u. And the short rate is R of t equals f of t comma t.
+
+Step one. Let X of t equal minus the integral from t to T of f of t comma u, d u. Differentiate. The lower limit t moves, which contributes plus f of t comma t d t; and every forward in the integral moves, which contributes minus the integral from t to T of d f of t comma u, d u. So d X equals f of t comma t d t minus the integral from t to T of d f of t comma u, d u. Substitute the forward dynamics: d X equals R minus alpha star, d t, minus sigma star dot d W tilde. Here alpha star of t comma T is the integral from t to T of alpha of t comma u, d u, and sigma star of t comma T is the integral from t to T of sigma of t comma u, d u.
+
+Step two, Itô. P equals e to the power of X, so d P equals P times d X plus one half d X d X. The quadratic variation d X d X is the squared length of sigma star, times d t. So d P equals P times the quantity R minus alpha star plus one half the squared length of sigma star, d t, minus P sigma star dot d W tilde.
+
+Step three. Discounted bonds must be martingales under the risk-neutral measure, which means the drift of P must be R times P. So R minus alpha star plus one half the squared length of sigma star must equal R, that is, alpha star of t comma T equals one half the squared length of sigma star of t comma T, for all T.
+
+Step four. Differentiate in T. The derivative of alpha star with respect to T is alpha of t comma T. The derivative of one half the squared length of sigma star is sigma star dotted with the derivative of sigma star, which is sigma of t comma T. So, the boxed result: alpha of t comma T equals sigma of t comma T dot the integral from t to T of sigma of t comma u, d u.
+
+The reading. Under Q the drift is fixed by the volatility: only volatilities are modelled.
+
+Two consequences. Hull–White is HJM with sigma of t comma T equals sigma times e to the power of minus a times T minus t; it is Markovian in r. The rules file cites Henrard, Appendix A, on Gaussian HJM. A general sigma of t comma T gives a non-Markovian r, so you simulate the curve, Glasserman section three point six. The rules file adds that separable volatilities restore a finite state.
+
+Checklist for part eight. You should be able to derive the HJM drift condition in four steps, including the two contributions to d X, and say why it means only volatilities are modelled.
+
+Part nine. The LIBOR, or forward, market model: dynamics.
+
+The deck's set-up. A tenor structure T zero less than T one, and so on, up to T sub M. The forward F sub i of t is for the period from T sub i minus one to T sub i, with accrual tau sub i. F sub i is lognormal and driftless under its own forward measure Q superscript T sub i: d F sub i equals sigma sub i of t times F sub i times d Z sub i, the Brownian motion under that measure, and d angle Z sub i comma Z sub j equals rho sub i j d t.
+
+The measure change between neighbours. P of t comma T sub i minus one over P of t comma T sub i equals one plus tau sub i F sub i of t. The log-volatility of that ratio is tau sub i sigma sub i F sub i over one plus tau sub i F sub i. Moving from the measure of one neighbour to the next is a Girsanov shift by that volatility, projected on each forward's Brownian motion through the correlation.
+
+Iterating, in the Brigo–Mercurio convention, under Q superscript T sub k, three cases.
+
+If i is less than k: d F sub i over F sub i equals minus sigma sub i times the sum for j from i plus one to k of rho sub i j tau sub j sigma sub j F sub j, over one plus tau sub j F sub j, d t, plus sigma sub i d Z sub i.
+
+If i equals k: d F sub i over F sub i equals sigma sub i d Z sub i. Driftless.
+
+If i is greater than k: d F sub i over F sub i equals plus sigma sub i times the sum for j from k plus one to i of the same fraction, d t, plus sigma sub i d Z sub i.
+
+The terminal measure: k equals M, so every forward has i at most M, and all drifts are less than or equal to zero.
+
+The spot-LIBOR measure, with the rolling bank account as numeraire: the drift is plus sigma sub i times the sum for j from beta of t to i of the same fraction, where beta of t is the index of the next reset.
+
+The rules file's version, in its indexing, with forwards L sub j on the period from T sub j to T sub j plus one, and d L sub j over L sub j equals mu sub j d t plus sigma sub j of t d W sub j. Under Q superscript T sub j plus one, mu sub j equals zero. Under the terminal measure, Q superscript T sub N, mu sub j equals minus sigma sub j times the sum for k from j plus one to N minus one of tau sub k rho sub j k sigma sub k L sub k, over one plus tau sub k L sub k. Under the spot measure, mu sub j equals sigma sub j times the sum for k from eta of t to j of the same fraction, with eta of t the index of the next reset.
+
+The check. Caplets on F sub i reprice Black exactly by construction; the lab checks this within 2 standard errors. The rules file adds the caveat: only if the discretisation is consistent.
+
+Checklist for part nine. You should be able to write the three cases of the drift under Q superscript T sub k, specialise them to the terminal and spot measures, and say which forward is driftless.
+
+Part ten. Simulating the market model: log-Euler with predictor–corrector.
+
+No code is read. The deck's routine takes one step for all live forwards under the terminal measure.
+
+The order of operations. Draw independent normals and multiply by the Cholesky factor of the correlation matrix to get correlated shocks. Define the drift: for each forward, the weights tau sigma F over one plus tau F, then minus sigma sub i times the correlation-weighted sum of the weights of all later forwards. Evaluate the drift at today's forwards. Predict: take a log-Euler step, multiplying each forward by e to the power of the drift minus one half sigma squared, times d t, plus sigma times the square root of d t times the shock. Re-evaluate the drift at the predicted forwards and average it with the first drift. Correct: take the log-Euler step again from today's forwards with the averaged drift and the same shocks.
+
+The rules file describes the same predictor–corrector: step ln L with the drift at L of t; recompute the drift at the predicted L tilde of t plus Delta; step again with the average drift and the same Gaussian increments. Its routine is under the spot measure, for forwards from index j zero on, and takes the Brownian increments as input instead of drawing them; the deck's draws standard normals and scales them by the square root of d t inside.
+
+Why log-Euler. It keeps F positive. Why the corrector. It reduces the drift-freezing bias at large steps. References: Jäckel, "Monte Carlo in the BGM J framework", and Glasserman section three point seven.
+
+Factor reduction, from the rules file: principal component analysis of rho down to m factors, Jäckel's "factorisation".
+
+Discounting. Under the terminal measure, discount payoffs with the terminal numeraire P of t comma T sub M.
+
+The trap. Using fresh random numbers in the corrector step instead of the same shocks; the corrector must reuse the predictor's increments.
+
+Checklist for part ten. You should be able to describe the predictor and corrector steps and give the two reasons for log-Euler with a corrector.
+
+Part eleven. Bermudan swaptions by least-squares Monte Carlo.
+
+From the deck: Bermudan swaptions by Longstaff–Schwartz, class 07, give a lower bound.
+
+From the rules file, the method. At each exercise date, regress discounted continuation values on basis functions of the state: the swap rate, the annuity, and their squares. Exercise when the intrinsic value is greater than the fitted continuation value.
+
+Why a lower bound. Pricing on an independent set of paths with the frozen exercise rule gives a lower bound, because any exercise rule is at best optimal. The gap to a dual upper bound measures the rule's quality. If you regress and value on the same paths, the price is biased high and is not a lower bound.
+
+Checklist for part eleven. You should be able to state the regression step, the exercise rule, and why the independent second set of paths is what makes it a lower bound.
+
+Part twelve. Calibration to caplets.
+
+The Black volatility of caplet i satisfies sigma Black i squared times T sub i minus one equals the integral from zero to T sub i minus one of sigma sub i of t squared, d t. In words: the market's total variance up to the fixing is the integral of the model's instantaneous variance.
+
+A piecewise-constant sigma sub i of t fits the caplet strip exactly. A common choice is time-homogeneous: sigma sub i of t equals phi sub i times g of T sub i minus one minus t, a shape function of the time to fixing, scaled per forward.
+
+Checklist for part twelve. You should be able to write the caplet calibration equation and say why a piecewise-constant volatility fits caplets exactly.
+
+Part thirteen. Calibration to swaptions: Rebonato's frozen-weights approximation.
+
+Write the swap rate from index alpha to beta as a weighted sum of forwards: S sub alpha beta equals the sum over i of w sub i F sub i, with w sub i equal to tau sub i P of zero comma T sub i, over A of zero, frozen at time zero.
+
+Then the Black swaption variance is approximately a quadratic form. Sigma Black alpha beta squared, times T sub alpha, is approximately the sum over i and j from alpha plus one to beta of w sub i w sub j F sub i of zero F sub j of zero rho sub i j, divided by S sub alpha beta of zero squared, times the integral from zero to T sub alpha of sigma sub i of t times sigma sub j of t, d t.
+
+In words: freeze the weights, treat the swap rate's log-variance as the variance of a weighted sum of lognormal forwards, and you get the swaption's total variance from the forward volatilities and correlations.
+
+The role of correlation. Rho sub i j, for example rho sub i j equals e to the power of minus beta times the absolute value of T sub i minus T sub j, drives swaption against cap volatility. Lower correlation means cheaper swaptions, because the basket diversifies.
+
+Hull–White calibration. Calibrate a and sigma, or a time-dependent sigma of t, to a co-terminal swaption strip, the hedge instruments of a Bermudan.
+
+Measure the fit as root mean squared error in basis points of normal volatility.
+
+Checklist for part thirteen. You should be able to write Rebonato's formula, explain what is frozen, say what correlation does to swaption prices, and say what to calibrate Hull–White to for a Bermudan.
+
+Part fourteen. Vega buckets.
+
+The definition. The vega bucket e comma t is the change in price when the market volatility for expiry e and tenor t moves by 1 basis point, for normal volatility, or 1 per cent, for Black volatility, with recalibration. The rules file specifies a 1 basis point normal bump of each node.
+
+Bump-and-recalibrate. One recalibration per bucket. Recalibrate the model after the bump and reprice; the matrix of the partial derivative of V with respect to sigma sub e comma t is the heat map.
+
+By algorithmic differentiation. Through the calibration, use the implicit function theorem, class 08. The partial derivative of V with respect to the vector of market volatilities equals the partial derivative of V with respect to the model parameters theta, times the inverse of the partial derivative of the calibration quotes c with respect to theta. The rules file adds: with algorithmic differentiation, unit 8, plus the implicit function theorem, one adjoint sweep gives all buckets.
+
+Correlation risk, from the rules file: the partial derivative of V with respect to rho, under the parametric rho sub j k equals e to the power of minus beta times the absolute value of T sub j minus T sub k, is the partial derivative of V with respect to beta.
+
+The deck's heat map. A six by six grid, expiry from 1 year to 6 years down the side, swap tenor from 1 year to 6 years along the bottom. The darkest cells lie on the anti-diagonal where expiry plus tenor equals 7 years; the cells next to it are lighter, and the rest nearly blank. The caption: schematic, a 7-year-final Bermudan, mass on the co-terminal anti-diagonal.
+
+The reading. A Bermudan calibrated to the co-terminal strip loads on the co-terminal diagonal, because those are its hedge instruments.
+
+Checklist for part fourteen. You should be able to define a vega bucket with its bump size, describe both ways of computing the grid, write the implicit-function formula, and explain the anti-diagonal.
+
+Part fifteen. Code: Black and Bachelier caplets, and the Hull–White bond check.
+
+No code is read. Four functions on the deck.
+
+The Black caplet. Compute s, the volatility times the square root of the fixing time; d one equals log of forward over strike plus one half s squared, all over s; return accrual times the payment discount factor times the forward times N of d one minus the strike times N of d one minus s.
+
+The Bachelier caplet. s is the normal volatility times the square root of the fixing time; d equals forward minus strike over s; return accrual times discount factor times the quantity forward minus strike times N of d, plus s times n of d.
+
+The Hull–White B function: one minus e to the power of minus a times T minus t, over a.
+
+The Hull–White bond call: compute sigma sub P from part five, then h, then the price.
+
+The rules file's caplet functions are the same, with the argument order forward, strike, volatility, fixing time, accrual, payment discount factor, and with d one written as log of forward over strike over s, plus one half s. The deck orders them forward, strike, time, volatility. Same result, different signature.
+
+The lab check: tree prices of zero-coupon bonds must match P of zero comma T to ten to the power minus eight; tree bond options must converge to the closed-form bond call.
+
+The trap. Passing the payment date instead of the fixing date as the time argument; the volatility uses the fixing time, the discount factor the payment date.
+
+Checklist for part fifteen. You should be able to describe each function's steps and say which date each argument refers to.
+
+Part sixteen. The C plus plus tree, from the rules file.
+
+The rules file sketches a header in the qlib library, the hull white header in the include folder. No code is read; the design is described.
+
+A structure holding a, sigma, the time step, j max, and a vector of fitted shifts alpha, one per slice. Its constructor takes a, sigma, the time step, the number of steps, and a function returning today's discount factor for any maturity; it builds the x tree and fits the alphas by forward induction to the curve's discount factors. A method returns the zero-coupon bond price for a maturity, which must match today's discount factor to ten to the power minus eight.
+
+The trap: skipping the j max switch, which lets probabilities go negative far from the centre.
+
+Checklist for part sixteen. You should be able to say what the tree structure holds and what its constructor does.
+
+Part seventeen. Putting the measures together.
+
+The deck's summary line, worth stating as its own part. The forward measure gives Black caplets; the annuity measure gives Black swaptions; Bachelier is for normal volatilities. Hull–White gives affine bonds, closed-form bond options, and a trinomial tree with Arrow–Debreu fitting. HJM says alpha of t comma T equals sigma of t comma T dot the integral from t to T of sigma of t comma u, d u: under Q only volatilities are free. The market model has driftless forwards under their own measures, drifts from successive Girsanov shifts, and predictor–corrector simulation. Calibration fits caplets exactly and swaptions through Rebonato, and vega buckets are taken with recalibration.
+
+Checklist for part seventeen. You should be able to say, for each product, which measure prices it and why.
+
+Part eighteen. Lab brief.
+
+The lab folder is lab-14-short-rate-hjm-lmm, inside the Labs directory. C plus plus.
+
+Tasks. A Hull–White trinomial tree, Pelsser section five point three, on the class 12 curve, calibrated to a co-terminal swaption strip. A market-model Monte Carlo with predictor–corrector, pricing caps and a Bermudan swaption by least-squares Monte Carlo. Vega buckets by algorithmic differentiation, class 08.
+
+Data: the class 12 curve; textbook volatility grids, from Pelsser chapter 10 and Jäckel's "Calibration to European swaptions". No free volatility source was found.
+
+Measurable output, five items. Hull–White tree zero-coupon prices matching the analytic formula to ten to the power minus eight. Calibration root mean squared error in basis points of normal volatility. Market-model caplets repricing Black within 2 standard errors. A Bermudan price lower bound by least-squares Monte Carlo. A vega-bucket heat map, expiry by tenor.
+
+Checklist for part eighteen. You should be able to state the three tasks and the five measurable outputs.
+
+Part nineteen. Pitfalls.
+
+The deck's list and the rules file's list, merged.
+
+The error is using lognormal volatilities with low or negative rates. The correction: use Bachelier, normal, or shifted lognormal, and state which volatility a quote is.
+
+The error is discounting a caplet at P of zero comma T sub i minus one, the fixing date, instead of the payment date, P of zero comma T sub i. The correction: fixing time in the volatility, payment date in the discount.
+
+The error is using the swaption expiry for T in Black but the payment date for discounting inconsistently. The correction: one consistent convention; the caplet volatility uses the fixing time.
+
+The error is a sign or index mistake in the market-model drift. The correction: test that caplets reprice Black under every measure you implement.
+
+The error is taking Euler steps in L instead of ln L, which produces negative forwards. The correction: log-Euler.
+
+The error is freezing the drift at t over long steps, which biases the result. The correction: predictor–corrector, or small steps at early dates.
+
+The error is calibrating Hull–White to caplets and then pricing a Bermudan whose risk sits in co-terminal swaptions. The mean reversion a is poorly identified from caps alone, and it controls the Bermudan's switch value. The correction: calibrate to swaptions, the co-terminal strip.
+
+The error is letting tree probabilities go negative because the j max switch was skipped. The correction: switch the branching at j max.
+
+The error is reporting an in-sample least-squares Monte Carlo price, with regression and valuation on the same paths, as a lower bound; it is biased high. The correction: value on independent paths with the frozen rule.
+
+The error is taking vega buckets without recalibration; that measures model-parameter risk, not market-quote risk. The correction: recalibrate after each bump.
+
+The error is mixing lognormal and normal volatility bumps across buckets. The correction: one bump type throughout.
+
+The error is using single-curve swaption formulas in a multi-curve world. The correction: the projected floating leg in the numerator, the overnight-index-swap annuity in the denominator.
+
+Part twenty. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: the forward as a ratio. Pause. L of t equals one over tau times P of t comma T sub i minus one over P of t comma T sub i, minus one; a martingale under Q superscript T sub i.
+
+Formula two: caplet pricing. Pause. V zero equals P of zero comma T sub i times the expectation under Q superscript T sub i of tau times the positive part of L at T sub i minus one minus K.
+
+Formula three: Black's caplet. Pause. Tau P of zero comma T sub i times L zero N of d one minus K N of d two; d one and d two equal ln L zero over K plus or minus one half sigma squared T sub i minus one, over sigma root T sub i minus one.
+
+Formula four: Bachelier's caplet. Pause. Tau P of zero comma T sub i times L zero minus K times N of d plus sigma sub N root T sub i minus one times n of d; d equals L zero minus K over sigma sub N root T sub i minus one.
+
+Formula five: annuity and swap rate. Pause. A of t equals the sum of tau sub i P of t comma T sub i; S of t equals P of t comma T zero minus P of t comma T sub n, over A of t.
+
+Formula six: the payer swaption. Pause. A of zero times the expectation under Q superscript A of the positive part of S at T zero minus K, equal to A of zero times S zero N of d one minus K N of d two.
+
+Formula seven: Hull–White bond price. Pause. P of t comma T equals A of t comma T e to the power of minus B of t comma T r of t; B equals one minus e to the power of minus a times T minus t, over a.
+
+Formula eight: the bond call. Pause. P of zero comma s N of h minus K P of zero comma T N of h minus sigma sub P; h equals one over sigma sub P ln of P of zero comma s over P of zero comma T K, plus sigma sub P over two.
+
+Formula nine: the bond volatility. Pause. Sigma sub P equals sigma over a times one minus e to the power of minus a times s minus T, times the square root of one minus e to the power of minus two a T, over two a.
+
+Formula ten: the tree spacing. Pause. Delta x equals sigma root three Delta t.
+
+Formula eleven: the tree probabilities. Pause. P sub u equals one sixth plus one half of a squared j squared Delta t squared minus a j Delta t; p sub m equals two thirds minus a squared j squared Delta t squared; p sub d equals one sixth plus one half of a squared j squared Delta t squared plus a j Delta t.
+
+Formula twelve: j max. Pause. The smallest integer above 0.184 over a Delta t.
+
+Formula thirteen: the slice shift. Pause. Alpha sub i equals one over Delta t times ln of the sum of Q sub i comma j e to the power of minus j Delta x Delta t, over P of zero comma t sub i plus one.
+
+Formula fourteen: HJM step one. Pause. d X equals R minus alpha star, d t, minus sigma star dot d W tilde.
+
+Formula fifteen: HJM step three. Pause. Alpha star equals one half the squared length of sigma star, for all T.
+
+Formula sixteen: the HJM drift condition. Pause. Alpha of t comma T equals sigma of t comma T dot the integral from t to T of sigma of t comma u, d u.
+
+Formula seventeen: Hull–White as HJM. Pause. Sigma of t comma T equals sigma e to the power of minus a times T minus t.
+
+Formula eighteen: the neighbour ratio. Pause. P of t comma T sub i minus one over P of t comma T sub i equals one plus tau sub i F sub i, with log-volatility tau sub i sigma sub i F sub i over one plus tau sub i F sub i.
+
+Formula nineteen: the terminal-measure drift, deck indexing. Pause. Minus sigma sub i times the sum for j from i plus one to M of rho sub i j tau sub j sigma sub j F sub j over one plus tau sub j F sub j.
+
+Formula twenty: the spot-measure drift. Pause. Plus sigma sub i times the sum for j from beta of t to i of the same fraction.
+
+Formula twenty-one: caplet calibration. Pause. Sigma Black i squared T sub i minus one equals the integral from zero to T sub i minus one of sigma sub i of t squared d t.
+
+Formula twenty-two: Rebonato. Pause. Sigma Black alpha beta squared T sub alpha is approximately the sum over i and j of w sub i w sub j F sub i F sub j rho sub i j over S squared, times the integral of sigma sub i sigma sub j d t; w sub i equals tau sub i P of zero comma T sub i over A of zero.
+
+Formula twenty-three: vega through calibration. Pause. The partial of V with respect to the market volatilities equals the partial of V with respect to theta times the inverse of the partial of c with respect to theta.
+
+Formula twenty-four: parametric correlation. Pause. Rho sub i j equals e to the power of minus beta times the absolute value of T sub i minus T sub j.
+
+Part twenty-one. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, Black and Bachelier caplets, part fifteen. The trap: the fixing time in the volatility, the payment date in the discount factor. The two sources order the arguments differently: the deck puts time before volatility, the rules file puts volatility before the fixing time.
+
+Routine two, the Hull–White bond call, part fifteen. Compute sigma sub P, then h, then the price. The trap: swapping the expiry T and the bond maturity s.
+
+Routine three, the Hull–White trinomial tree, in C plus plus. Build the x grid with spacing sigma root three Delta t and j max from 0.184; compute the branching probabilities, switching at the edges; run forward induction on Arrow–Debreu prices, solving for each alpha sub i from today's discount factor; then price bonds and bond options by backward induction. Test bonds to ten to the power minus eight and options against the closed form. The trap: no switch at j max.
+
+Routine four, the market-model step. The deck's version is under the terminal measure: correlated shocks from a Cholesky factor drawn inside, the drift as minus sigma times the correlation-weighted sum over later forwards. The rules file's version is under the spot measure for forwards from j zero, with the drift as sigma times the correlation-weighted sum from j zero to j, and with the Brownian increments passed in. Both do predict, average the drifts, and correct with the same increments, in log space. The trap: new random numbers in the corrector, or Euler in L instead of ln L.
+
+Routine five, the Bermudan by least-squares Monte Carlo. Simulate one set of paths; at each exercise date, backward, regress discounted continuation values on the swap rate, the annuity and their squares, for in-the-money paths; record the rule. Simulate a fresh set of paths and value with the frozen rule. The trap: valuing on the regression paths, which biases high.
+
+Routine six, calibration. Caplets: piecewise-constant forward volatilities from the caplet total variances. Swaptions: Rebonato's frozen-weights formula inside a least-squares fit, with a parametric correlation. Hull–White: a and sigma to the co-terminal strip. Report root mean squared error in basis points of normal volatility. The trap: calibrating Hull–White to caplets for a Bermudan.
+
+Routine seven, vega buckets. Bump each grid node by 1 basis point of normal volatility, recalibrate, reprice; or, with algorithmic differentiation, one adjoint sweep through the implicit function theorem. The trap: no recalibration, or mixing normal and lognormal bumps.
+
+Part twenty-two. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Theory: Shreve, volume two, chapter 10, section ten point three, HJM, and section ten point four, the forward LIBOR model.
+
+Main: Hull, ninth global edition, chapter 29, "Standard market models"; chapter 31, "Models of the short rate"; chapter 32, "HJM, LMM, and multiple zero curves".
+
+Main: Pelsser, "Efficient Methods for Valuing Interest Rate Derivatives": chapter 4, the forward-risk-adjusted measure; chapter 5, the Hull–White model, with section five point three on the trinomial tree; chapter 8, "LIBOR and Swap Market Models"; chapter 9, Markov-functional models; chapter 11, convexity correction; and chapter 10 for textbook volatility grids.
+
+Simulation: Glasserman, section three point three on the Gaussian short rate, three point four on square-root diffusions, three point six and three point seven on forward-rate models. Jäckel, "Monte Carlo in the BGM J framework", on factorisation, Bermudan swaptions, calibration to European swaptions and the predictor–corrector.
+
+Volatility and correlation: Rebonato, chapters 19 to 22, on market-model volatility and correlation, calibration, and instantaneous volatility and correlation of forward rates, and chapter 26 on swaption-matrix dynamics.
+
+Support: Jarrow, chapter 14, "Swaps, Caps, Floors, and Swaptions", and chapter 15, exotics; Henrard, chapter 7, "Options and Spread Modelling", with section seven point nine on the LIBOR market model on multiple curves, and Appendix A on Gaussian HJM; Nawalkha, Soto and Beliaeva, chapter 8, hedging with swaps and interest-rate options using the market model; Baxter and Rennie, chapter 5, interest rates; Schlögl, chapter 8, HJM in C plus plus; Carreira and Brostowicz, chapter 7, IDI options and DI future options.
+
+Not on disk: Andersen and Piterbarg; Brigo and Mercurio; and the Lyashenko–Mercurio forward market model.
+
+Exercises: the sources name no specific textbook exercise numbers.
+
+Part twenty-three. Self-test.
+
+Thirteen questions from the deck and the rules file; where both ask the same thing, they are merged. Pause after each and answer before moving on.
+
+Question one. Why is the forward rate for the period from T sub i minus one to T sub i a martingale under Q superscript T sub i but not under Q superscript T sub i minus one? Derive Black's caplet formula from that. Pause and answer.
+
+Question two. Why is the swap rate a martingale under the annuity measure? Pause and answer.
+
+Question three. Show that a caplet equals one plus tau K puts on P of T sub i minus one comma T sub i, with strike one over one plus tau K. Pause and answer.
+
+Question four. Derive the HJM drift condition from requiring P of t comma T over the bank account B of t to be a Q-martingale. Pause and answer.
+
+Question five. For sigma of t comma T equals sigma e to the power of minus a times T minus t, derive the HJM drift, integrate it to get f of t comma T, and show that it gives the Hull–White short-rate dynamics. Pause and answer.
+
+Question six. Check that the trinomial probabilities match the mean and variance of Delta x to first order. Pause and answer.
+
+Question seven. Why does the Hull–White tree switch branching at j max, and why 0.184? Pause and answer.
+
+Question eight. Derive the market-model drift of F sub i under Q superscript T sub i plus one from the ratio P of t comma T sub i over P of t comma T sub i plus one. Pause and answer.
+
+Question nine. Write the market-model drift under the terminal measure for N equal to 3 forwards. Which forward is driftless? Pause and answer.
+
+Question ten. Why can lognormal caplet and lognormal swaption models not both be exact? Pause and answer.
+
+Question eleven. Why is least-squares Monte Carlo a lower bound only with out-of-sample paths? Pause and answer.
+
+Question twelve. A Bermudan's vega heat map is concentrated on the co-terminal diagonal. Why, and what calibration does that suggest? And what is the difference between a vega bucket with and without recalibration? Pause and answer.
+
+Question thirteen. When would you quote and bump normal rather than lognormal volatilities? Pause and answer.
+
+Part twenty-four. Glossary.
+
+Caplet: an option paying the accrual times the positive part of a forward rate minus a strike, fixed at the start of the period and paid at its end.
+
+Floorlet: the put counterpart of a caplet.
+
+Forward measure: the measure whose numeraire is the zero-coupon bond maturing at a given date; the forward for a period ending at that date is a martingale under it.
+
+Annuity: the sum of accruals times discount factors over a swap's payment dates.
+
+Annuity measure: the measure with the annuity as numeraire, under which the forward swap rate is a martingale.
+
+Black's formula: the lognormal option formula with zero rate, applied to a forward or a swap rate.
+
+Bachelier formula: the normal-dynamics option formula, the quoting standard at low or negative rates.
+
+Normal volatility: the volatility of absolute rate changes, quoted in basis points.
+
+Hull–White model: a one-factor Gaussian short rate with time-dependent drift fitted to today's curve.
+
+Jamshidian's decomposition: writing an option on a coupon bond as a sum of options on zero-coupon bonds, using the critical short rate r star.
+
+Trinomial tree: a lattice with three branches per node, here for the Hull–White factor x.
+
+J max: the node index beyond which the tree switches branching to keep probabilities positive.
+
+Arrow–Debreu price: the value today of one unit paid if and only if a given node is reached.
+
+Forward induction: rolling Arrow–Debreu prices forward through the tree to fit each slice's shift.
+
+HJM framework: modelling the whole instantaneous forward curve under the risk-neutral measure.
+
+HJM drift condition: the no-arbitrage requirement that the forward drift equals the volatility dotted with its integral over maturities.
+
+LIBOR market model: lognormal dynamics for discrete simple forwards, each driftless under its own forward measure.
+
+Terminal measure: the forward measure of the last date, under which all market-model drifts are non-positive.
+
+Spot measure: the measure of the rolling bank account that reinvests at each reset.
+
+Predictor–corrector: a simulation step that averages the drift at the start and at a predicted end, with the same shocks.
+
+Least-squares Monte Carlo: the Longstaff–Schwartz method, regressing continuation values on basis functions to build an exercise rule.
+
+Co-terminal strip: the European swaptions that all end on the Bermudan's final date.
+
+Rebonato's approximation: the swaption volatility from forward volatilities and correlations with swap-rate weights frozen at time zero.
+
+Vega bucket: the price change for a bump of one node of the volatility grid, with recalibration.
+
+Implicit function theorem: the result that turns a calibration's sensitivities into sensitivities to market quotes through the inverse Jacobian.
+
+Part twenty-five. The whole topic in five lines.
+
+One: a forward is a martingale under its payment-date forward measure and a swap rate under the annuity measure, which gives Black's caplet and swaption formulas, with Bachelier for normal volatilities.
+
+Two: Hull–White has affine bonds and closed-form bond options, swaptions follow by Jamshidian, and its trinomial tree switches branching at j max and fits today's curve by forward induction on Arrow–Debreu prices.
+
+Three: HJM's drift condition, alpha of t comma T equals sigma of t comma T dot the integral from t to T of sigma of t comma u, d u, means only volatilities are modelled, and Hull–White is the case sigma e to the power of minus a times T minus t.
+
+Four: the market model makes each forward driftless under its own measure, takes its other drifts from successive Girsanov shifts, and is simulated in logs with a predictor–corrector; Bermudans come from least-squares Monte Carlo as a lower bound.
+
+Five: calibrate caplets exactly and swaptions through Rebonato, calibrate a Bermudan's model to its co-terminal strip, and read vega buckets with recalibration; next class returns to equity and foreign-exchange smiles with local and stochastic volatility and jumps.

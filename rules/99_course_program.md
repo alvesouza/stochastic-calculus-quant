@@ -57,7 +57,7 @@ or chapter title.
 
 ## Bibliography
 
-**Primary.** Shreve I and II with their solution manuals (the theory spine, as in E4707 and FRE-GY 6233);
+**Primary.** Shreve I and II with their solution manuals (the `Livros/` file named "Shreve I" is in fact Shreve's 1997 CMU lecture notes *Stochastic Calculus and Finance* (Chalasani & Jha, 349 pp.), which have no numbered exercises; Shreve I exercises are quoted from Zeng's solution manual, which restates them — see Missing books) (the theory spine, as in E4707 and FRE-GY 6233);
 Arguin (2021); Glasserman (2003) for Monte Carlo, Greeks and QMC; Jäckel (2002); Hull, **9th Global ed.**
 (Pearson 2018) with the Student Solutions Manual (Pearson 2014, which matches the 9th ed.). The Hull 10th ed.
 (Pearson catalog) renumbers chapters (its Ch. 9 is XVAs, Ch. 33 is HJM/LMM); do not mix the two.
@@ -75,6 +75,7 @@ scan). Halls-Moore is on disk but not used.
 
 | Book | What it fills | Free? | URL |
 |---|---|---|---|
+| S. Shreve, *Stochastic Calculus for Finance I: The Binomial Asset Pricing Model* (Springer, 2004) | The actual Shreve I book (the on-disk file is the 1997 lecture notes): binomial pricing, American options, its numbered exercises for Units 1–2 | No | — |
 | L. Andersen & V. Piterbarg, *Interest Rate Modeling*, Vols I–III (Atlantic Financial Press, 2010) | Production rates modelling: multi-curve, HW/quasi-Gaussian, LMM/SV-LMM, calibration, vega and key-rate risk, MC/PDE/AAD-style numerics (Units 12, 14) | No | — |
 | D. Brigo & F. Mercurio, *Interest Rate Models: Theory and Practice*, 2nd ed. (Springer, 2006) | Short-rate (HW, CIR++) and LMM calibration to caps and swaptions; complements Pelsser | No | — |
 | A. Savine, *Modern Computational Finance: AAD and Parallel Simulations* (Wiley, 2018) | Main AAD text for Unit 8 (disk has only HE App. C.3) and parallel MC in C++17 | Book no; **companion C++17 code free** | <https://github.com/asavine/CompFinance> |

@@ -1,0 +1,739 @@
+% =============================================================================
+% L08 --- Algorithmic and adjoint differentiation (AAD): exercise list with answer key.
+% Preamble and macros from econometria-avancada-01-mpe/Listas/lista-L05-book-exercises.tex.
+%
+% One source, two PDFs (run from Listas/, each twice):
+%   pdflatex -interaction=nonstopmode -halt-on-error lista-L08-aad.tex
+%   pdflatex -interaction=nonstopmode -halt-on-error -jobname=lista-L08-aad-gabarito "\def\buildkey{}\input{lista-L08-aad.tex}"
+% Numbers: python Listas/check/L08-check.py reproduces and asserts every number.
+% Programs: Listas/check/L08/aad_mc.py (Q9), Listas/check/L08/pitfalls.py (Q10).
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,breaklines=true,
+  frame=single,framesep=3pt,showstringspaces=false,language=Python,
+  commentstyle=\color{black!55},keywordstyle=\bfseries}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\listatema}{L08 --- Algorithmic and adjoint differentiation (AAD)}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List L08\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\e}{\mathrm e}
+
+% =============================================================================
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Ten exercises on Class 08 (\texttt{rules/08\_aad.md},
+deck \texttt{Aula/class-08/class-08-aad.tex}): three basic (Questions 1, 2, 4), five medium
+(3, 5, 6, 8, 10) and two hard (7, 9). \textbf{Every exercise is original}: no book on disk has
+AAD exercises (Henrard's Appendix~C.3 is an expository section without exercises, and Glasserman
+and J\"ackel have no exercises at all), so each question opens with an \emph{Origin} line naming the
+material it is built on, never a book source line. The Giles--Glasserman ``Smoking adjoints'' paper
+and the Capriotti--Giles survey are background reading, not sources of exercises. The questions are
+math-intensive: derive, then compute. \texttt{Listas/check/L08-check.py} reproduces and asserts every
+number in the solutions (deterministic, fixed seed); the two programs of Questions 9 and 10 are in
+\texttt{Listas/check/L08/} and their quoted output is the observed output. Unless stated otherwise
+the Black--Scholes data are $S_0=K=100$, $r=0.03$, $\sigma=0.2$, $T=1$, no dividends. Show your
+steps.\par}
+
+% ---------------------------------------------------------------- Q1
+\questao{Computational graph, tangent sweep and adjoint sweep by hand (basic).}
+\origem{original exercise on computational graphs and the two AD modes, built on
+\texttt{rules/08\_aad.md} \S``Key concepts'' (computational graph, tangent mode, adjoint mode) and
+\S``Self-check questions'' 1 / deck class-08, frames ``Computational graph and evaluation trace'',
+``Tangent (forward) mode'', ``Adjoint (reverse) mode'', ``Testing AAD''.}
+Let $y=f(x_1,x_2)=\exp(x_1x_2)+x_1$ and evaluate at $(x_1,x_2)=(2,\tfrac12)$.
+\begin{enumerate}[label=(\alph*)]
+  \item Write the evaluation trace as elementary operations $v_1=x_1x_2$, $v_2=\exp v_1$,
+    $v_3=v_2+x_1$, draw the computational graph with the local partial derivative on every edge,
+    and give every node value.
+  \item Run two tangent sweeps, with seeds $\dot x=(1,0)$ and $\dot x=(0,1)$, and read off
+    $\partial y/\partial x_1$ and $\partial y/\partial x_2$.
+  \item Run one adjoint sweep with seed $\bar y=1$. Explain why the adjoint of $x_1$ receives two
+    contributions.
+  \item Carry out the dot-product test $\bar y\,(J\dot x)=(J^\top\bar y)^\top\dot x$ with
+    $\dot x=(1,-1)$, $\bar y=2$.
+  \item Which forward values must be stored (taped) for the sweep of (c)?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+  \item $v_i$: intermediate values; $\dot v_i=\partial v_i/\partial x\cdot\dot x$: tangents;
+    $\bar v_i=\partial y/\partial v_i$: adjoints; $J=(\partial y/\partial x_1,\partial y/\partial x_2)$ ($1\times2$).
+\end{notacao}
+\passo{1}{Trace and graph. $v_1=x_1x_2=1$, $v_2=\e^{v_1}=\e=2.718282$, $v_3=v_2+x_1=\e+2=4.718282$.
+Edges and local partials: $x_1\to v_1$: $x_2=\tfrac12$; $x_2\to v_1$: $x_1=2$; $v_1\to v_2$:
+$\e^{v_1}=\e$; $v_2\to v_3$: $1$; $x_1\to v_3$: $1$.}
+\begin{center}
+\begin{tikzpicture}[x=1.9cm,y=1.1cm,font=\small,
+    op/.style={circle,draw,minimum size=0.75cm,inner sep=0pt},
+    inp/.style={rectangle,rounded corners,draw,minimum size=0.65cm}]
+  \node[inp] (x1) at (0,0) {$x_1$}; \node[inp] (x2) at (2,0) {$x_2$};
+  \node[op] (v1) at (1,1) {$\times$}; \node[op] (v2) at (1,2) {$\exp$}; \node[op] (v3) at (0.3,3) {$+$};
+  \draw[-Latex] (x1) -- node[left,font=\scriptsize]{$x_2$} (v1);
+  \draw[-Latex] (x2) -- node[right,font=\scriptsize]{$x_1$} (v1);
+  \draw[-Latex] (v1) -- node[right,font=\scriptsize]{$\e^{v_1}$} (v2);
+  \draw[-Latex] (v2) -- node[right,font=\scriptsize]{$1$} (v3);
+  \draw[-Latex] (x1) to[bend left=20] node[left,font=\scriptsize]{$1$} (v3);
+\end{tikzpicture}
+\end{center}
+\passo{2}{Tangent sweeps. Rule $\dot v_1=x_2\dot x_1+x_1\dot x_2$, $\dot v_2=\e^{v_1}\dot v_1$,
+$\dot v_3=\dot v_2+\dot x_1$.
+Seed $(1,0)$: $\dot v_1=\tfrac12$, $\dot v_2=\e/2=1.359141$, $\dot v_3=1+\e/2=2.359141$.
+Seed $(0,1)$: $\dot v_1=2$, $\dot v_2=2\e=5.436564$, $\dot v_3=2\e=5.436564$.
+Two sweeps were needed, one per input.}
+\passo{3}{Adjoint sweep, in reverse order of the trace:
+$\bar v_3=1$; from $v_3=v_2+x_1$: $\bar v_2=1$, $\bar x_1\mathrel{+}=1$;
+from $v_2=\e^{v_1}$: $\bar v_1=\bar v_2\e^{v_1}=\e$;
+from $v_1=x_1x_2$: $\bar x_1\mathrel{+}=\bar v_1x_2=\e/2$, $\bar x_2=\bar v_1x_1=2\e$.
+Hence $\bar x_1=1+\e/2=2.359141$, $\bar x_2=2\e=5.436564$: the whole gradient in one sweep.
+$x_1$ feeds two nodes ($v_1$ and $v_3$), so by the chain rule its adjoint is the \emph{sum} of the
+two paths' contributions; this is why adjoints are accumulated with $\mathrel{+}=$ and must start at 0.}
+\passo{4}{Dot-product test. $J\dot x=2.359141-5.436564=-3.077423$, so $\bar y\,(J\dot x)=-6.154845$.
+$J^\top\bar y=(4.718282,\,10.873127)$ and $(J^\top\bar y)^\top\dot x=-6.154845$. Equal (to machine
+precision in the check script), without any step size.}
+\passo{5}{The reverse sweep needs $x_2$ and $x_1$ (partials of the product) and $\e^{v_1}$ (partial
+of $\exp$), in reverse order. A tape stores exactly these local partials with the parent indices.}
+\par\textbf{Answer.} $y=\e+2=4.718282$; $\nabla f(2,\tfrac12)=(1+\e/2,\;2\e)=(2.359141,\;5.436564)$;
+tangent mode needs 2 sweeps, adjoint mode 1; both sides of the dot-product test equal $-6.154845$.
+\refbib{\texttt{rules/08\_aad.md} \S``Key concepts''; deck class-08, frames 4--6 and ``Testing AAD''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{Cost counting: tangent, adjoint and bump-and-revalue (basic).}
+\origem{original exercise on the cost of Jacobians and the cheap-gradient result, built on
+\texttt{rules/08\_aad.md} \S``Key concepts'' (tangent mode, adjoint mode, cost result) and
+\S``Self-check questions'' 2--3 / deck class-08, frames ``Motivation: the cost of risk'' and
+``Matrix view and cost''.}
+A program evaluates $F:\mathbb R^n\to\mathbb R^m$ at cost $W$ (flops). Take as round upper bounds
+that one tangent sweep (primal included) costs $\omega_{\rm tan}W=3W$ and one adjoint sweep (primal,
+recording and reverse sweep) costs $\omega_{\rm adj}W=4W$.
+\begin{enumerate}[label=(\alph*)]
+  \item How many evaluations or sweeps give the full Jacobian by one-sided finite differences,
+    central finite differences, tangent mode and adjoint mode? Which mode do you use when $m\ll n$?
+  \item A 50-asset basket option is priced by Monte Carlo at cost $W$. Count the pricings/sweeps and
+    the cost in units of $W$ for all 50 deltas and 50 vegas by forward FD, central FD, tangent mode
+    and adjoint mode; give the speed-up of adjoint mode over central FD. Repeat when the 1225
+    pairwise correlations are added to the inputs.
+  \item The desk prices $m=3$ products on the same 100 inputs. Compare tangent and adjoint costs and
+    give the general rule (in $m$ and $n$) for preferring adjoint mode under the bounds above.
+  \item Prove a bounded-multiple result in this cost model: every elementary operation $\varphi_i$
+    has at most two arguments and costs $w_i\ge1$ flops; its local partials cost at most $w_i$ extra
+    flops; each reverse update $\bar v_j\mathrel{+}=\bar v_i\,\partial\varphi_i/\partial v_j$ costs 2
+    flops. Show that the gradient of a scalar output costs at most $6W$, whatever $n$, and state
+    the memory cost.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+  \item $J\in\mathbb R^{m\times n}$; $W=\sum_iw_i$: cost of one primal evaluation; $L$: number of
+    elementary operations; $p_i\le2$: number of arguments of $\varphi_i$.
+\end{notacao}
+\passo{1}{(a) One-sided FD: $n+1$ evaluations (base plus one bump per input). Central FD: $2n$.
+Tangent: $n$ sweeps, each giving a column $Je_k$. Adjoint: $m$ sweeps, each giving a row
+$e_l^\top J$. For $m\ll n$ (prices: $m=1$) use adjoint mode.}
+\passo{2}{(b) $n=50+50=100$ inputs, $m=1$. Forward FD: $101$ pricings, $101W$. Central FD: $200$
+pricings, $200W$. Tangent: $100$ sweeps, $300W$ (exact, but not cheaper than FD in flops). Adjoint:
+$1$ sweep, at most $4W$. Speed-up over central FD: $200/4=50$.
+With correlations, $n=100+1225=1325$: forward FD $1326W$, central FD $2650W$, tangent $3975W$,
+adjoint still at most $4W$; speed-up $2650/4=662.5$.}
+\passo{3}{(c) $n=100$, $m=3$. One tangent sweep propagates a direction through all three outputs,
+so $100$ sweeps cost $300W$; adjoint needs one sweep per output, $3\times4W=12W$. In general the
+costs are $3nW$ and $4mW$, so adjoint mode is cheaper iff $4m<3n$.}
+\passo{4}{(d) Adjoint gradient $=$ forward run with recording $+$ reverse sweep. Forward: node $i$
+costs $w_i$ for its value plus at most $w_i$ for its local partials, total $\le2W$. Reverse: node $i$
+does $p_i\le2$ updates of 2 flops each, at most $4\le4w_i$ flops (since $w_i\ge1$), total $\le4W$.
+Hence
+\[
+  W_{\nabla}\le 2W+4W=6W ,
+\]
+and $n$ does not appear: all $n$ input adjoints come out of the same sweep. Memory: each node stores
+$\le2$ parent indices and $\le2$ partials, so memory is $O(L)$, proportional to the number of
+operations of the primal, not to $n$. (Griewank and Walther's finer model, which weights memory
+accesses, gives the constant $\approx4$ quoted in the deck; the point is the same: a constant.)}
+\par\textbf{Answer.} (a) $n+1$, $2n$, $n$, $m$; adjoint for $m\ll n$. (b) $101W$, $200W$, $300W$,
+$\le4W$, speed-up 50; with correlations $1326W$, $2650W$, $3975W$, $\le4W$, speed-up $662.5$.
+(c) $300W$ vs $12W$; adjoint iff $4m<3n$. (d) $W_\nabla\le6W$ independent of $n$; memory $O(L)$.
+\refbib{\texttt{rules/08\_aad.md} \S``Key concepts'' (cost result); deck class-08, ``Matrix view
+and cost'' (Griewank--Walther bound); Capriotti--Giles survey (arXiv:1107.1831), background.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{The adjoint of the Black--Scholes formula: five Greeks in one sweep (medium).}
+\origem{original exercise on the reverse sweep of a closed-form pricer, built on
+\texttt{rules/08\_aad.md} \S``Key concepts'' (computational graph, adjoint mode) / deck class-08,
+frames ``Adjoint (reverse) mode'' and ``Worked example: the adjoint of one Monte Carlo path''.}
+The call price $C=SN(d_1)-K\e^{-rT}N(d_2)$ is coded as
+\[
+\begin{aligned}
+&u=\sqrt T,\quad w_1=\ln(S/K),\quad w_2=\sigma u,\quad w_3=(r+\tfrac12\sigma^2)T,\quad
+w_4=(w_1+w_3)/w_2,\quad w_5=w_4-w_2,\\
+&w_6=N(w_4),\quad w_7=N(w_5),\quad w_8=\e^{-rT},\quad C=Sw_6-Kw_8w_7 .
+\end{aligned}
+\]
+\begin{enumerate}[label=(\alph*)]
+  \item Write the reverse sweep symbolically with seed $\bar C=1$, accumulating
+    $\bar S,\bar K,\bar r,\bar\sigma,\bar T$.
+  \item Prove $S\varphi(d_1)=K\e^{-rT}\varphi(d_2)$ and deduce that $\bar w_4=0$.
+  \item Show that the sweep returns $\partial C/\partial S=N(d_1)$, $\partial C/\partial K=-\e^{-rT}N(d_2)$,
+    $\partial C/\partial r=KT\e^{-rT}N(d_2)$, $\partial C/\partial\sigma=S\varphi(d_1)\sqrt T$ and
+    $\partial C/\partial T=S\varphi(d_1)\sigma/(2\sqrt T)+rK\e^{-rT}N(d_2)$.
+  \item Give all numbers at $S=K=100$, $r=0.03$, $\sigma=0.2$, $T=1$ and compare with central
+    finite differences. How many central-FD pricings would the five sensitivities cost?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+  \item $N,\varphi$: standard normal cdf and pdf, $N'=\varphi$, $\varphi'(x)=-x\varphi(x)$;
+    $d_1=w_4$, $d_2=w_5$, $s=\sigma\sqrt T$; $\bar w=\partial C/\partial w$.
+\end{notacao}
+\passo{1}{(a) Reverse sweep, last operation first.
+From $C=Sw_6-Kw_8w_7$: $\bar S\mathrel{+}=w_6$, $\bar w_6=S$, $\bar K\mathrel{+}=-w_8w_7$,
+$\bar w_8=-Kw_7$, $\bar w_7=-Kw_8$.
+From $w_8=\e^{-rT}$: $\bar r\mathrel{+}=\bar w_8(-T)w_8=KT\e^{-rT}N(d_2)$,
+$\bar T\mathrel{+}=\bar w_8(-r)w_8=rK\e^{-rT}N(d_2)$.
+From $w_7$, $w_6$: $\bar w_5=\bar w_7\varphi(d_2)=-K\e^{-rT}\varphi(d_2)$,
+$\bar w_4=\bar w_6\varphi(d_1)=S\varphi(d_1)$.
+From $w_5=w_4-w_2$: $\bar w_4\mathrel{+}=\bar w_5$, $\bar w_2\mathrel{+}=-\bar w_5$.
+From $w_4=(w_1+w_3)/w_2$: $\bar w_1=\bar w_3=\bar w_4/w_2$, $\bar w_2\mathrel{+}=-\bar w_4w_4/w_2$.
+From $w_3$: $\bar r\mathrel{+}=\bar w_3T$, $\bar\sigma\mathrel{+}=\bar w_3\sigma T$,
+$\bar T\mathrel{+}=\bar w_3(r+\tfrac12\sigma^2)$. From $w_2=\sigma u$: $\bar\sigma\mathrel{+}=\bar w_2u$,
+$\bar u=\bar w_2\sigma$, then $\bar T\mathrel{+}=\bar u/(2\sqrt T)$. From $w_1$:
+$\bar S\mathrel{+}=\bar w_1/S$, $\bar K\mathrel{+}=-\bar w_1/K$.}
+\passo{2}{(b) $d_2=d_1-s$, so $\varphi(d_2)=\varphi(d_1)\exp(d_1s-\tfrac12s^2)$ and
+$d_1s-\tfrac12s^2=\ln(S/K)+(r+\tfrac12\sigma^2)T-\tfrac12\sigma^2T=\ln(S/K)+rT$. Hence
+$K\e^{-rT}\varphi(d_2)=K\e^{-rT}\varphi(d_1)(S/K)\e^{rT}=S\varphi(d_1)$. After the update from $w_5$,
+$\bar w_4=S\varphi(d_1)-K\e^{-rT}\varphi(d_2)=0$.}
+\passo{3}{(c) With $\bar w_4=0$: $\bar w_1=\bar w_3=0$ and the $-\bar w_4w_4/w_2$ term vanishes, so
+$\bar w_2=K\e^{-rT}\varphi(d_2)=S\varphi(d_1)$. Collecting:
+$\bar S=N(d_1)$; $\bar K=-\e^{-rT}N(d_2)$; $\bar r=KT\e^{-rT}N(d_2)$;
+$\bar\sigma=\bar w_2\sqrt T=S\varphi(d_1)\sqrt T$;
+$\bar T=rK\e^{-rT}N(d_2)+\bar w_2\sigma/(2\sqrt T)=rK\e^{-rT}N(d_2)+S\varphi(d_1)\sigma/(2\sqrt T)$.
+These are delta, $\partial C/\partial K$, rho, vega and $\partial C/\partial T=-\Theta$: all five
+from one reverse sweep. The cancellation $\bar w_4=0$ is the adjoint view of the fact that $C$ is
+stationary in $d_1$ (the ``$d_1$ terms'' of every Greek cancel).}
+\passo{4}{(d) Numbers: $d_1=0.25$, $d_2=0.05$, $N(d_1)=0.598706$, $N(d_2)=0.519939$,
+$\e^{-rT}=0.970446$, $C=9.413403$; $\varphi(d_1)=0.386668$, $\varphi(d_2)=0.398444$,
+$S\varphi(d_1)=K\e^{-rT}\varphi(d_2)=38.666812$.
+Delta $=0.598706$; $\partial C/\partial K=-0.504572$; rho $=50.457229$; vega $=38.666812$;
+$\partial C/\partial T=38.666812\times0.2/2+0.03\times97.044553\times0.519939=3.866681+1.513717=5.380398$,
+so $\Theta=-5.380398$ per year. Central FD with $h=10^{-5}$ agrees with all five to better than
+$10^{-5}$ (check script). Central FD would need $2\times5=10$ pricings; AAD needs one forward run and
+one reverse sweep.}
+\par\textbf{Answer.} One sweep gives $\Delta=0.598706$, $\partial C/\partial K=-0.504572$,
+$\rho=50.457229$, $\mathcal V=38.666812$, $\partial C/\partial T=5.380398$ ($\Theta=-5.380398$),
+at $C=9.413403$; $\bar d_1=0$ by $S\varphi(d_1)=K\e^{-rT}\varphi(d_2)$.
+\refbib{\texttt{rules/08\_aad.md} \S``Key concepts''; deck class-08, ``Adjoint (reverse) mode'';
+Capriotti--Giles survey, background.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Tape mechanics and memory in a Monte Carlo pricer (basic).}
+\origem{original exercise on the tape and per-path rewinding, built on \texttt{rules/08\_aad.md}
+\S``Key concepts'' (tape and memory), \S``Code patterns'' and \S``Self-check questions'' 4 / deck
+class-08, frames ``Tape design: operator overloading'', ``C++: a minimal tape and active number'' and
+``AAD inside Monte Carlo''.}
+(a) Record the program $n_2=n_0\cdot n_1$, $n_3=n_2+n_0$, $n_4=\ln n_3$, $n_5=n_4\cdot n_1$
+(inputs $n_0=x_1=3$, $n_1=x_2=2$) on a tape: for each node give its operation, parent indices, local
+partials and value. (b) Sweep the tape backwards from $n_5$ and check the result against the
+derivative of $y=x_2\ln\bigl(x_1(x_2+1)\bigr)$. (c) A node stores two 4-byte parent indices and two
+8-byte partials, and the adjoint array one 8-byte double per node. How many bytes does this tape take?
+(d) An Euler path is taped with the convention: inputs are leaves; an operation between two active
+numbers records one node with two parents; an operation between an active number and a constant
+($h$, $K$, $T$, a normal draw $Z_k$) records one node with one parent.
+\begin{lstlisting}
+a = r*h + 1;  b = sigma*sqrt(h);  D = exp(r*(-T))       # set-up, once
+X = X0
+for k in range(N): X = X*(a + b*Z[k])                    # one path
+P = D*max(X - K, 0)
+\end{lstlisting}
+Count the set-up nodes and the nodes per path; for $N=252$ give the bytes per path, the memory for
+$M=10^5$ paths if the tape is never rewound, and the memory if it is rewound to a mark after the
+set-up. (e) What is accumulated across paths, and why does rewinding give the correct Monte Carlo
+gradient?
+\resolespaco
+\begin{sol}
+\begin{notacao}
+  \item $n_i$: tape node $i$ (value), $\bar n_i$: its adjoint; $\bar\theta$: adjoint of an input;
+    $N$: time steps; $M$: paths.
+\end{notacao}
+\passo{1}{(a) Tape at $(3,2)$:
+\begin{center}\small
+\begin{tabular}{clccc}
+\toprule
+node & operation & parents & local partials & value\\
+\midrule
+0 & leaf $x_1$ & --- & --- & 3\\
+1 & leaf $x_2$ & --- & --- & 2\\
+2 & $n_0\cdot n_1$ & $(0,1)$ & $(n_1,n_0)=(2,3)$ & 6\\
+3 & $n_2+n_0$ & $(2,0)$ & $(1,1)$ & 9\\
+4 & $\ln n_3$ & $(3)$ & $1/n_3=1/9$ & $\ln9=2.197225$\\
+5 & $n_4\cdot n_1$ & $(4,1)$ & $(n_1,n_4)=(2,\ln9)$ & $2\ln9=4.394449$\\
+\bottomrule
+\end{tabular}
+\end{center}}
+\passo{2}{(b) Reverse sweep: $\bar n_5=1$; node 5: $\bar n_4=2$, $\bar n_1\mathrel{+}=\ln9$;
+node 4: $\bar n_3=2/9$; node 3: $\bar n_2=2/9$, $\bar n_0\mathrel{+}=2/9$; node 2:
+$\bar n_0\mathrel{+}=\tfrac29\cdot2$, $\bar n_1\mathrel{+}=\tfrac29\cdot3$. So
+$\bar x_1=\tfrac29+\tfrac49=\tfrac23$ and $\bar x_2=\ln9+\tfrac23=2.863891$. Directly,
+$y=x_2\ln x_1+x_2\ln(x_2+1)$ gives $\partial_{x_1}y=x_2/x_1=\tfrac23$ and
+$\partial_{x_2}y=\ln\bigl(x_1(x_2+1)\bigr)+x_2/(x_2+1)=\ln9+\tfrac23$. Agreement.}
+\passo{3}{(c) $2\cdot4+2\cdot8+8=32$ bytes per node, 6 nodes: $192$ bytes.}
+\passo{4}{(d) Set-up: 3 leaves ($X_0,r,\sigma$) $+$ 2 for $a$ ($r\cdot h$, $+1$) $+$ 1 for $b$ $+$ 2
+for $D$ ($r\cdot(-T)$, $\exp$) $=8$ nodes. Per step: $b\cdot Z_k$, $a+(\cdot)$, $X\cdot(\cdot)$: 3 nodes.
+Payoff: $X-K$, $\max(\cdot,0)$, $D\cdot(\cdot)$: 3 nodes. Per path $3N+3=759$ nodes for $N=252$
+(the check script records this path with the tape class of Question 9 and counts exactly 8 and 759),
+i.e.\ $759\times32=24\,288$ bytes. Never rewound, $10^5$ paths keep $7.59\times10^7$ nodes:
+$2.4288\times10^9$ bytes $\approx2.43$ GB. Rewound: $(8+759)\times32=24\,544$ bytes, whatever $M$.}
+\passo{5}{(e) The MC price is $\hat V=\frac1M\sum_jP(\omega_j;\theta)$, so
+$\nabla_\theta\hat V=\frac1M\sum_j\nabla_\theta P(\omega_j;\theta)$: the gradient of the average is
+the average of the per-path gradients, and the reverse sweep is linear in its seed. Each path is
+therefore recorded, swept back from $\bar P=1$ down to the mark, and discarded. The adjoints of the
+\emph{set-up} nodes ($a$, $b$, $D$ and the leaves $X_0,r,\sigma$) are not reset: they accumulate
+$\sum_j$ across paths. After the last path, one sweep over the set-up segment propagates them to
+$\bar r,\bar\sigma,\bar X_0$, which are divided by $M$. Path nodes' adjoints must start at zero for
+each path (rewinding and re-recording does this).}
+\par\textbf{Answer.} $\nabla y(3,2)=(\tfrac23,\ \ln9+\tfrac23)=(0.666667,\ 2.863891)$; 192 bytes;
+8 set-up nodes and $3N+3=759$ nodes per path, $24\,288$ bytes per path; $2.43$ GB for $10^5$ paths
+without rewinding vs $24\,544$ bytes with it; set-up adjoints accumulate across paths.
+\refbib{\texttt{rules/08\_aad.md} \S``Key concepts'' (tape and memory) and \S``Code patterns'';
+deck class-08, ``Tape design'', ``AAD inside Monte Carlo''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{``Smoking adjoints'': the adjoint of an Euler path (medium).}
+\origem{original exercise on AAD of a time-stepping Monte Carlo scheme, built on
+\texttt{rules/08\_aad.md} \S``Key concepts'' (AAD and pathwise MC) / deck class-08, ``AAD inside
+Monte Carlo'' / GL 7.2, pp.~386--400 [PDF pp.~393--407] (pathwise estimates; Euler and LIBOR
+recursions in 7.2.3).}
+Under the Euler scheme $X_{k+1}=X_k(1+rh+\sigma\sqrt h\,Z_k)$, $k=0,\dots,N-1$, $h=T/N$, the
+discounted call payoff is $P=\e^{-rT}(X_N-K)^+$.
+\begin{enumerate}[label=(\alph*)]
+  \item With seed $\bar P=1$, derive the adjoint recursion for $\bar X_k$, $\bar\sigma$ and $\bar r$.
+    Show $\bar X_k=\e^{-rT}\ind_{\{X_N>K\}}X_N/X_k$ and write the resulting pathwise delta, vega and
+    rho in closed form.
+  \item Take $N=4$, $T=1$, $X_0=K=100$, $r=0.03$, $\sigma=0.2$, $Z=(0.5,-1.0,1.2,0.3)$. Give the
+    path, $P$, every $\bar X_k$, delta, vega and rho.
+  \item For a $d$-dimensional state $X_{k+1}=F_k(X_k)$ with a dense Jacobian
+    $D_k=\partial F_k/\partial X_k$ and payoff $P(X_N)$, show that all $d$ deltas cost $O(d^3)$ per
+    step in tangent mode and $O(d^2)$ per step in adjoint mode. Count the multiply-adds for $d=40$,
+    $N=80$. What must the adjoint store?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+  \item $f_k=1+rh+\sigma\sqrt hZ_k$ (step factor); $\bar X_k=\partial P/\partial X_k$ (holding the
+    $Z$'s fixed); $\ind=\ind_{\{X_N>K\}}$.
+\end{notacao}
+\passo{1}{(a) Payoff: $\bar X_N=\e^{-rT}\ind$ and the discount gives $\bar r\mathrel{+}=-TP$.
+Step $k$ (reversed, $k=N-1,\dots,0$), from $X_{k+1}=X_kf_k$ with
+$\partial f_k/\partial\sigma=\sqrt hZ_k$, $\partial f_k/\partial r=h$:
+\[
+\bar X_k=\bar X_{k+1}f_k,\qquad \bar\sigma\mathrel{+}=\bar X_{k+1}X_k\sqrt hZ_k,\qquad
+\bar r\mathrel{+}=\bar X_{k+1}X_kh .
+\]
+By induction $\bar X_k=\e^{-rT}\ind\prod_{j\ge k}f_j=\e^{-rT}\ind X_N/X_k$, and
+$\bar X_{k+1}X_k=\e^{-rT}\ind X_N/f_k$. Hence
+\[
+\Delta=\bar X_0=\e^{-rT}\ind\frac{X_N}{X_0},\quad
+\mathcal V=\bar\sigma=\e^{-rT}\ind X_N\sum_{k=0}^{N-1}\frac{\sqrt hZ_k}{f_k},\quad
+\rho=\bar r=\e^{-rT}\ind X_N\sum_{k=0}^{N-1}\frac{h}{f_k}-TP ,
+\]
+exactly the pathwise (GL 7.2) estimators of the discretised model.}
+\passo{2}{(b) $f=(1.0575,\allowbreak\,0.9075,\allowbreak\,1.1275,\allowbreak\,1.0375)$;
+$X=(100,\allowbreak\ 105.75,\allowbreak\ 95.968125,\allowbreak\ 108.204061,\allowbreak\ 112.261713)$; $X_4>K$, $P=0.970446\times12.261713=11.899325$.
+Reverse: $\bar X_4=0.970446$, $\bar X_3=1.006837$, $\bar X_2=1.135209$, $\bar X_1=1.030202$,
+$\bar X_0=1.089439$ ($=\e^{-rT}X_4/X_0$). $\sum\sqrt hZ_k/f_k=0.362172$, so
+$\mathcal V=0.970446\times112.261713\times0.362172=39.456370$; $\sum h/f_k=0.974582$, so
+$\rho=108.943878\times0.974582-11.899325=94.275424$. Central bumps of $X_0,\sigma,r$ on the same $Z$
+reproduce all three (check script).}
+\passo{3}{(c) $P$ depends on $X_0$ through $\partial P/\partial X_0=\nabla P(X_N)^\top D_{N-1}\cdots D_0$.
+Tangent mode carries the $d\times d$ matrix $\Delta_k=\partial X_k/\partial X_0$ forward,
+$\Delta_{k+1}=D_k\Delta_k$: a matrix--matrix product, $d^3$ multiply-adds per step. Adjoint mode
+carries the row vector $\bar X_k^\top=\bar X_{k+1}^\top D_k$ backwards: $d^2$ per step, and the final
+$\bar X_0$ holds all $d$ deltas. For $d=40$, $N=80$: tangent $80\times40^3=5.12\times10^6$, adjoint
+$80\times40^2=1.28\times10^5$, a factor $d=40$. The price is memory: the backward pass needs every
+$X_k$ (or $D_k$), $Nd$ numbers per path, stored during the forward pass or recomputed from
+checkpoints. (In the LIBOR market model, Giles and Glasserman exploit the structure of $D_k$ to cut the
+cost further.)}
+\par\textbf{Answer.} $\bar X_k=\e^{-rT}\ind X_N/X_k$; on the given path $P=11.899325$,
+$\Delta=1.089439$, $\mathcal V=39.456370$, $\rho=94.275424$; tangent $O(d^3)$ vs adjoint $O(d^2)$ per
+step ($5.12\times10^6$ vs $1.28\times10^5$ for $d=40$, $N=80$).
+\refbib{\texttt{rules/08\_aad.md} \S``Key concepts'' (AAD and pathwise MC); GL 7.2.3, pp.~396--400;
+Giles and Glasserman, ``Smoking adjoints'', \emph{Risk} (2006), background.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{Adjoint Greeks of an arithmetic Asian call on one path (medium).}
+\origem{original exercise on the adjoints of the average and of $\max$, built on
+\texttt{rules/08\_aad.md} \S``Key concepts'' (adjoint mode; AAD and pathwise MC) / deck class-08,
+``Worked example: the adjoint of one Monte Carlo path'' / GL 7.2.1, Examples 7.2.2--7.2.3,
+pp.~389--390 [PDF pp.~396--397].}
+Under exact GBM steps $S_k=S_{k-1}\exp\bigl((r-\tfrac12\sigma^2)h+\sigma\sqrt hZ_k\bigr)$, $k=1,\dots,N$,
+$t_k=kh$, the arithmetic Asian call pays $P=\e^{-rT}(A-K)^+$ with $A=\frac1N\sum_{k=1}^NS_k$.
+\begin{enumerate}[label=(\alph*)]
+  \item Give the adjoints of $\max(\cdot,0)$ and of the average. What convention do you take at $A=K$,
+    and why does it not matter?
+  \item Write the reverse recursion for $\bar S_k$ (total adjoint of $S_k$) and the accumulations of
+    $\bar\sigma$, $\bar r$, $\bar S_0$. Prove that they give
+    $\Delta=\e^{-rT}\ind_{\{A>K\}}A/S_0$,
+    $\mathcal V=\e^{-rT}\ind_{\{A>K\}}\frac1N\sum_kS_k(W_k-\sigma t_k)$ and
+    $\rho=\e^{-rT}\ind_{\{A>K\}}\frac1N\sum_kt_kS_k-TP$, where $W_k=\sqrt h\sum_{j\le k}Z_j$.
+  \item Compute everything for $N=4$, $T=1$, $S_0=K=100$, $r=0.03$, $\sigma=0.2$,
+    $Z=(0.5,-1.0,1.2,0.3)$.
+  \item Repeat for the antithetic path $-Z$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+  \item $\bar A=\partial P/\partial A$; $\bar S_k$: total adjoint of $S_k$ (direct term from $A$ plus
+    the term through $S_{k+1}$); $\ell_k=(r-\tfrac12\sigma^2)h+\sigma\sqrt hZ_k$: log-increment.
+\end{notacao}
+\passo{1}{(a) $y=\max(x,0)$: $\bar x=\bar y\,\ind_{\{x>0\}}$, so $\bar A=\e^{-rT}\ind_{\{A>K\}}$.
+$A=\frac1N\sum S_k$: $\bar S_k\mathrel{+}=\bar A/N$ for every $k$. At $A=K$ any value in $[0,1]$ is a
+valid subgradient; take 0. Since $A$ has a density, $\{A=K\}$ has probability zero, and the payoff is
+Lipschitz, so the pathwise estimator is unbiased whatever the convention.}
+\passo{2}{(b) Reverse recursion: $\bar S_N=\bar A/N$, and for $k=N-1,\dots,1$
+\[
+\bar S_k=\frac{\bar A}N+\bar S_{k+1}\frac{S_{k+1}}{S_k}\quad(\text{since }\partial S_{k+1}/\partial S_k=\e^{\ell_{k+1}}=S_{k+1}/S_k),
+\]
+then $\bar S_0=\bar S_1S_1/S_0$. Each step also gives $\bar\ell_k=\bar S_kS_k$, hence
+$\bar\sigma\mathrel{+}=\bar S_kS_k(\sqrt hZ_k-\sigma h)$ and $\bar r\mathrel{+}=\bar S_kS_kh$; the discount
+adds $\bar r\mathrel{+}=-TP$. Unrolling, $\bar S_kS_k=\frac{\bar A}N\sum_{j\ge k}S_j$. Then
+$\Delta=\bar S_1S_1/S_0=\frac{\bar A}{N}\sum_{j\ge1}S_j/S_0=\bar AA/S_0$, and
+\[
+\bar\sigma=\frac{\bar A}N\sum_{k}(\sqrt hZ_k-\sigma h)\sum_{j\ge k}S_j
+=\frac{\bar A}N\sum_jS_j\sum_{k\le j}(\sqrt hZ_k-\sigma h)=\frac{\bar A}N\sum_jS_j(W_j-\sigma t_j),
+\]
+by exchanging the sums; the same exchange gives $\bar r=\frac{\bar A}N\sum_jS_jt_j-TP$.}
+\passo{3}{(c) $\ell=(0.0525,\allowbreak-0.0975,\allowbreak0.1225,\allowbreak0.0325)$,
+$S=(105.390256,\allowbreak\ 95.599748,\allowbreak\ 108.058223,\allowbreak\ 111.627807)$, $A=105.169009>K$, $P=5.016241$,
+$\bar A=0.970446$. Reverse: $\bar S_4=0.242611$, $\bar S_3=0.493237$, $\bar S_2=0.800127$,
+$\bar S_1=0.968408$. $\Delta=0.968408\times1.053903=1.020608$ $(=0.970446\times1.051690)$.
+$W-\sigma t=(0.2,-0.35,0.2,0.3)$, $\sum_jS_j(W_j-\sigma t_j)=42.718126$, $\mathcal V=0.970446\times42.718126/4=10.363904$.
+$\rho=59.717064$. Central bumps on the same $Z$ agree (check script).}
+\passo{4}{(d) With $-Z$, $A=96.587383<K$: $P=0$, $\bar A=0$, and every adjoint ($\Delta$, $\mathcal V$,
+$\rho$) is exactly 0 on this path. That is correct: locally the payoff is flat. The MC Greek is the
+average over paths, most of which are in the money for these data.}
+\par\textbf{Answer.} $A=105.169009$, $P=5.016241$, $\Delta=1.020608$, $\mathcal V=10.363904$,
+$\rho=59.717064$; all zero on the antithetic path ($A=96.587383$).
+\refbib{\texttt{rules/08\_aad.md} \S``Key concepts''; deck class-08, ``Worked example''; GL Examples
+7.2.2--7.2.3, pp.~389--390.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{Payoff regularisation: bias $O(\varepsilon^2)$ and variance $O(1/\varepsilon)$ (hard).}
+\origem{original exercise on call-spread smoothing of a digital, built on \texttt{rules/08\_aad.md}
+\S``Key concepts'' (payoff regularisation) and \S``Self-check questions'' 5 / deck class-08,
+``Discontinuous payoffs: smoothing'' / GL 7.2, Example 7.2.6, p.~392 [PDF p.~399].}
+A digital pays $\ind_{\{S_T>K\}}$ under Black--Scholes. Its call-spread smoothing is
+$g_\varepsilon(x)=\bigl[(x-K+\varepsilon)^+-(x-K-\varepsilon)^+\bigr]/(2\varepsilon)$.
+\begin{enumerate}[label=(\alph*)]
+  \item Show that the pathwise (and AAD) delta of the digital is zero almost surely, while the true
+    delta is $\Delta_0=\e^{-rT}\varphi(d_2)/(S_0\sigma\sqrt T)$.
+  \item Show that the smoothed price is $V_\varepsilon=[C(K-\varepsilon)-C(K+\varepsilon)]/(2\varepsilon)$,
+    with $C(k)$ the call price at strike $k$, and derive
+    $V_\varepsilon-V_0=b\,\varepsilon^2+O(\varepsilon^4)$ with
+    $b=\e^{-rT}\varphi(d_2)(\sigma\sqrt T-d_2)/(6K^2\sigma^2T)$. Evaluate $V_0$, $b$ and
+    $(V_\varepsilon-V_0)/\varepsilon^2$ for $\varepsilon=0.5,1,2,5$.
+  \item The pathwise delta of the smoothed payoff is
+    $Y_\varepsilon=\e^{-rT}\ind_{\{|S_T-K|<\varepsilon\}}S_T/(2\varepsilon S_0)$. Find $\mathbb E Y_\varepsilon$
+    and $\operatorname{Var}Y_\varepsilon$ in closed form and show
+    $\operatorname{Var}Y_\varepsilon=c/\varepsilon+O(1)$ with $c=\e^{-2rT}K\varphi(d_2)/(2S_0^2\sigma\sqrt T)$.
+    Tabulate $\varepsilon\operatorname{Var}Y_\varepsilon$ for $\varepsilon=0.01,0.1,1,2,5$.
+  \item The delta bias is $\mathbb EY_\varepsilon-\Delta_0=b_\Delta\varepsilon^2+O(\varepsilon^4)$.
+    Find $b_\Delta$, then the $\varepsilon^*$ minimising $\mathrm{MSE}(\varepsilon)\approx
+    b_\Delta^2\varepsilon^4+c/(M\varepsilon)$ for $M=10^5$ paths, and the resulting RMSE.
+\end{enumerate}
+All numbers at $S_0=K=100$, $r=0.03$, $\sigma=0.2$, $T=1$.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+  \item $s=\sigma\sqrt T$; $d_{1,2}(k)=[\ln(S_0/k)+(r\pm\tfrac12\sigma^2)T]/s$; $d_{1,2}=d_{1,2}(K)$;
+    $f$: risk-neutral density of $S_T$, $f(x)=\varphi(d_2(x))/(xs)$; $C(k)$: call price at strike $k$.
+\end{notacao}
+\passo{1}{(a) $\partial_{S_0}\ind_{\{S_T>K\}}=\delta(S_T-K)\,S_T/S_0$ is zero except on $\{S_T=K\}$,
+a null set: pathwise and AAD both return 0 on every path. But $V_0=\e^{-rT}N(d_2)$ and
+$\partial_{S_0}V_0=\e^{-rT}\varphi(d_2)/(S_0s)=0.019333$. The interchange of $\partial$ and
+$\mathbb E$ fails because the payoff is not Lipschitz.}
+\passo{2}{(b) $g_\varepsilon$ is a portfolio of calls, so by linearity
+$V_\varepsilon=[C(K-\varepsilon)-C(K+\varepsilon)]/(2\varepsilon)$, a closed form. Taylor in $k$:
+$C(K\pm\varepsilon)=C\pm\varepsilon C'+\tfrac12\varepsilon^2C''\pm\tfrac16\varepsilon^3C'''+O(\varepsilon^4)$, so
+$V_\varepsilon=-C'(K)-\tfrac16\varepsilon^2C'''(K)+O(\varepsilon^4)$. Breeden--Litzenberger: $-C'(K)=\e^{-rT}N(d_2)=V_0$
+and $C''(K)=\e^{-rT}f(K)$, hence $V_\varepsilon-V_0=-\tfrac16\varepsilon^2\e^{-rT}f'(K)+O(\varepsilon^4)$.
+With $d_2'(x)=-1/(xs)$ and $\varphi'(u)=-u\varphi(u)$,
+\[
+f'(x)=\frac{\varphi(d_2(x))}{x^2s}\Bigl(\frac{d_2(x)}{s}-1\Bigr)=\frac{\varphi(d_2(x))\,(d_2(x)-s)}{x^2s^2},
+\qquad
+b=\frac{\e^{-rT}\varphi(d_2)(s-d_2)}{6K^2s^2}.
+\]
+Numbers: $d_2=0.05$, $V_0=0.504572$, $b=0.970446\times0.398444\times0.15/(6\times10^4\times0.04)=2.416676\times10^{-5}$.
+$(V_\varepsilon-V_0)/\varepsilon^2=2.416162\times10^{-5}$, $2.414620\times10^{-5}$, $2.408463\times10^{-5}$,
+$2.365782\times10^{-5}$ for $\varepsilon=0.5,1,2,5$: converging to $b$ with an $O(\varepsilon^2)$
+remainder. The bias is positive here because $f$ is decreasing at $K$ ($d_2<s$).}
+\passo{3}{(c) Mean: $\e^{-rT}\mathbb E[S_T\ind_{\{S_T>a\}}]=S_0N(d_1(a))$, so
+$\mathbb EY_\varepsilon=[N(d_1(K-\varepsilon))-N(d_1(K+\varepsilon))]/(2\varepsilon)$.
+Second moment: with $\ln S_T\sim\mathcal N(m,s^2)$, $m=\ln S_0+(r-\tfrac12\sigma^2)T$, completing the
+square gives $\mathbb E[S_T^2\ind_{\{S_T>a\}}]=\e^{2m+2s^2}N\bigl((m+2s^2-\ln a)/s\bigr)$, i.e.
+\[
+\mathbb E[S_T^2\ind_{\{a<S_T<b\}}]=S_0^2\e^{(2r+\sigma^2)T}\bigl[N(h(a))-N(h(b))\bigr],\quad
+h(x)=\frac{\ln(S_0/x)+(r+\tfrac32\sigma^2)T}{s},
+\]
+and $\operatorname{Var}Y_\varepsilon=\frac{\e^{-2rT}}{4\varepsilon^2S_0^2}\mathbb E[S_T^2\ind_{\{|S_T-K|<\varepsilon\}}]-(\mathbb EY_\varepsilon)^2$.
+As $\varepsilon\to0$, $\mathbb E[S_T^2\ind_{\{|S_T-K|<\varepsilon\}}]=2\varepsilon K^2f(K)+O(\varepsilon^3)$ while
+$(\mathbb EY_\varepsilon)^2\to\Delta_0^2$, so
+\[
+\operatorname{Var}Y_\varepsilon=\frac{\e^{-2rT}K^2f(K)}{2\varepsilon S_0^2}+O(1)=\frac c\varepsilon+O(1),\qquad
+c=\frac{\e^{-2rT}K\varphi(d_2)}{2S_0^2s}=0.0093810 .
+\]
+$\varepsilon\operatorname{Var}Y_\varepsilon=0.0093773,\ 0.0093436,\ 0.0090037,\ 0.0086205,\ 0.0074552$ for
+$\varepsilon=0.01,0.1,1,2,5$ (e.g.\ $\operatorname{Var}Y_{0.1}=0.093436$, $\operatorname{Var}Y_1=0.0090037$).}
+\passo{4}{(d) Write $G(k)=N(d_1(k))$, so $\mathbb EY_\varepsilon=[G(K-\varepsilon)-G(K+\varepsilon)]/(2\varepsilon)$,
+$\Delta_0=-G'(K)$ and, as in Step 2, $b_\Delta=-G'''(K)/6$. With $u=d_1(k)$, $u'=-1/(ks)$:
+$G'=-\varphi(u)/(ks)$, $G''=\varphi(u)(s-u)/(k^2s^2)$, and
+\[
+G'''(k)=\frac{\varphi(u)}{k^3s^3}\bigl[1+(s-u)(u-2s)\bigr].
+\]
+At $u=d_1=0.25$, $s=0.2$: $1+(-0.05)(-0.15)=1.0075$, $b_\Delta=-8.1160\times10^{-6}$ (the check script
+confirms $(\mathbb EY_\varepsilon-\Delta_0)/\varepsilon^2\to b_\Delta$). Minimising
+$b_\Delta^2\varepsilon^4+c/(M\varepsilon)$: $4b_\Delta^2\varepsilon^3=c/(M\varepsilon^2)$, so
+$\varepsilon^*=\bigl(c/(4b_\Delta^2M)\bigr)^{1/5}=3.238$ and RMSE $=1.903\times10^{-4}$ (about 1\% of
+$\Delta_0=0.019333$); in general $\varepsilon^*\propto M^{-1/5}$ and RMSE $\propto M^{-2/5}$, slower than
+the $M^{-1/2}$ of an unbiased smooth estimator.}
+\par\textbf{Answer.} Pathwise/AAD digital delta $=0$ a.s.\ vs $\Delta_0=0.019333$;
+$V_\varepsilon-V_0=b\varepsilon^2+O(\varepsilon^4)$, $b=\e^{-rT}\varphi(d_2)(s-d_2)/(6K^2s^2)=2.416676\times10^{-5}$;
+$\operatorname{Var}Y_\varepsilon=c/\varepsilon+O(1)$, $c=0.0093810$; $b_\Delta=-8.1160\times10^{-6}$,
+$\varepsilon^*=3.238$, RMSE $1.903\times10^{-4}$ for $M=10^5$.
+\refbib{\texttt{rules/08\_aad.md} \S``Key concepts'' (payoff regularisation); deck class-08,
+``Discontinuous payoffs: smoothing''; GL Example 7.2.6, p.~392.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{Implicit function theorem: implied volatility and a least-squares calibration (medium).}
+\origem{original exercise on sensitivities through calibration, built on \texttt{rules/08\_aad.md}
+\S``Key concepts'' (calibration and the implicit function theorem), \S``Common pitfalls'' and
+\S``Self-check questions'' 6 / deck class-08, ``Through calibration: the implicit function theorem''.}
+(a) The implied volatility $\sigma_{\rm impl}(C)$ solves $C_{\rm BS}(\sigma)=C$. Show
+$d\sigma_{\rm impl}/dC=1/\mathcal V$ with the implicit function theorem, evaluate it at the
+at-the-money price ($S=K=100$, $r=0.03$, $T=1$, $\sigma=0.2$), and say why one should not differentiate
+the iterations of the root finder.
+
+(b) Three implied-vol quotes $m=(0.22,\,0.20,\,0.19)$ at moneyness $x=(K_i-100)/100=(-0.1,\,0,\,0.1)$
+are fitted by the smile $\sigma(x;\theta)=\theta_1+\theta_2x$ in least squares,
+$\theta^*=\arg\min\tfrac12\sum_i(\theta_1+\theta_2x_i-m_i)^2$. The product to risk-manage is a call
+with $K=105$ ($x=0.05$), $S=100$, $r=0.03$, $T=1$, priced at $V=C_{\rm BS}(\sigma(0.05;\theta^*))$.
+\begin{enumerate}[label=(\roman*)]
+  \item Write the calibration condition $R(\theta,m)=0$ and compute $\theta^*$, $\sigma(0.05;\theta^*)$, $V$.
+  \item Compute $dV/dm$ with one adjoint solve $\lambda^\top\partial_\theta R=\partial_\theta V$.
+  \item Check that $\sum_idV/dm_i$ equals the vega, explain why, and verify $dV/dm$ against
+    re-calibration by central bumping of each quote.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+  \item $\mathcal V=\partial C_{\rm BS}/\partial\sigma$; $A\in\mathbb R^{3\times2}$ with rows $(1,x_i)$;
+    $R(\theta,m)=A^\top(A\theta-m)$ (first-order conditions); $\lambda\in\mathbb R^2$: adjoint of the
+    calibration.
+\end{notacao}
+\passo{1}{(a) $G(\sigma,C)=C_{\rm BS}(\sigma)-C=0$; $\partial_\sigma G=\mathcal V>0$, so by the IFT
+$d\sigma/dC=-\partial_CG/\partial_\sigma G=1/\mathcal V$. At the money $\mathcal V=38.666812$ (Question 3),
+so $d\sigma_{\rm impl}/dC=0.025862$; re-solving the implied vol (Brent, tolerance $10^{-14}$) at
+$C\pm10^{-3}$ gives the same to $10^{-8}$. Taping Newton or bisection differentiates the solver's
+path (and its stopping rule), wastes tape, and is exact only at convergence; the IFT uses only the
+derivative at the solution.}
+\passo{2}{(b)(i) $R(\theta,m)=A^\top(A\theta-m)=0$, $\partial_\theta R=A^\top A=\begin{pmatrix}3&0\\0&0.02\end{pmatrix}$,
+$\partial_mR=-A^\top$. $\theta_1^*=\bar m=0.203333$, $\theta_2^*=\sum x_im_i/\sum x_i^2=-0.003/0.02=-0.15$.
+$\sigma(0.05)=0.203333-0.0075=0.195833$; $V=6.961840$, $\mathcal V=39.894151$ at that vol.}
+\passo{3}{(ii) $\partial_\theta V=\mathcal V\,(1,\,0.05)$, $\partial_mV=0$. Solve
+$(A^\top A)\lambda=\partial_\theta V^\top$: $\lambda=\mathcal V(1/3,\,2.5)=(13.298050,\,99.735378)$.
+Then
+\begin{align*}
+\frac{dV}{dm}&=\partial_mV-\lambda^\top\partial_mR=\lambda^\top A^\top=(A\lambda)^\top
+=\mathcal V\bigl(\tfrac13+2.5x_i\bigr)_{i=1,2,3}\\
+&=\mathcal V\bigl(\tfrac1{12},\tfrac13,\tfrac7{12}\bigr)=(3.324513,\ 13.298050,\ 23.271588)
+\end{align*}
+per unit of vol (divide by 100 for one vol point).}
+\passo{4}{(iii) $\tfrac1{12}+\tfrac13+\tfrac7{12}=1$, so $\sum_idV/dm_i=\mathcal V=39.894151$: a
+parallel shift of all quotes by $\delta$ shifts $\theta_1^*$ by $\delta$ and leaves $\theta_2^*$
+unchanged, i.e.\ moves the product's vol by $\delta$. Re-calibrating with $m_i\pm10^{-5}$ and
+repricing reproduces each component to better than $10^{-5}$ (check script). Cost: one $2\times2$
+solve for $\lambda$, whatever the number of quotes, instead of one recalibration per quote.}
+\par\textbf{Answer.} (a) $d\sigma_{\rm impl}/dC=1/\mathcal V=0.025862$. (b) $\theta^*=(0.203333,-0.15)$,
+$V=6.961840$; $dV/dm=\mathcal V(\tfrac1{12},\tfrac13,\tfrac7{12})=(3.324513,\,13.298050,\,23.271588)$, summing to $\mathcal V=39.894151$.
+\refbib{\texttt{rules/08\_aad.md} \S``Key concepts'' (calibration and the IFT), \S``Common pitfalls'';
+deck class-08, ``Through calibration''.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{A complete pathwise-adjoint Monte Carlo pricer with a minimal tape (hard).}
+\origem{original exercise on operator-overloading AAD inside Monte Carlo, built on
+\texttt{rules/08\_aad.md} \S``Code patterns'' (Python tape), \S``Key concepts'' (tape and memory; AAD
+and pathwise MC) / deck class-08, ``Tape design'', ``Worked example: the adjoint of one Monte Carlo
+path'', ``AAD inside Monte Carlo'' / GL 7.2.1, Example 7.2.1, p.~388 [PDF p.~395].}
+Write a complete Python program that
+(1) implements a reverse-mode tape by operator overloading (\texttt{+}, \texttt{-}, \texttt{*} with
+active numbers and with plain floats, \texttt{exp}, $\max(\cdot,0)$);
+(2) prices a Black--Scholes call ($S_0=K=100$, $r=0.03$, $\sigma=0.2$, $T=1$) by Monte Carlo with
+$M=200\,000$ exact terminal draws from \texttt{numpy.random.default\_rng(2026)}, taping each path,
+sweeping it back to a mark set after the model set-up, rewinding, and sweeping the set-up once at the
+end, to get the price, delta, vega and rho;
+(3) compares the AAD Greeks with the closed-form pathwise estimators on the same normals (they must
+agree to machine precision) and with the analytic Greeks (within Monte Carlo error).
+Run it and report the output and the tape sizes.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+  \item \texttt{Var}: active number (value \texttt{v}, list of \texttt{(parent, partial)}, adjoint
+    \texttt{adj}); \texttt{mark}: tape length after the set-up; s.e.: standard error of the
+    closed-form estimator; $z=(\text{AAD}-\text{exact})/\text{s.e.}$
+\end{notacao}
+\passo{1}{Program (\texttt{Listas/check/L08/aad\_mc.py}):}
+\lstinputlisting{check/L08/aad_mc.py}
+\passo{2}{Observed output of \texttt{python aad\_mc.py} (about 8 s in pure Python):}
+\begin{lstlisting}[language={}]
+set-up nodes = 11, nodes per path = 7
+               AAD  closed-form    |diff|     s.e.     exact      z
+price     9.413501     9.413501   0.0e+00   0.0315    9.4134   0.00
+delta     0.599562     0.599562   7.9e-15   0.0013    0.5987   0.65
+vega     38.632165    38.632165   8.3e-13   0.1671   38.6668  -0.21
+rho      50.542744    50.542744   1.8e-13   0.1084   50.4572   0.79
+\end{lstlisting}
+\passo{3}{Reading. The set-up records 11 nodes (3 leaves; $\sigma\cdot\sigma$, $0.5\cdot$, $r-$, $\cdot T$
+for the drift; $\sigma\sqrt T$; $-r$, $\cdot T$, $\exp$ for the discount); each path records 7
+($\text{vol}\cdot z$, $+$drift, $\exp$, $S_0\cdot$, $-K$, $\max$, disc$\cdot$), so the tape never exceeds
+18 nodes. AAD and the closed-form pathwise estimators
+$\e^{-rT}\ind_{\{S_T>K\}}S_T/S_0$, $\e^{-rT}\ind_{\{S_T>K\}}S_T(\sqrt Tz-\sigma T)$,
+$\e^{-rT}\ind_{\{S_T>K\}}KT$ agree to $10^{-14}$ relative: they are the same numbers, computed in a
+different order (AAD of MC \emph{is} the pathwise method). Against the analytic Greeks
+($0.5987$, $38.6668$, $50.4572$) the $z$-scores are $0.65$, $-0.21$, $0.79$: within Monte Carlo error.}
+\par\textbf{Answer.} Price $9.413501$ (s.e.\ $0.0315$), $\Delta=0.599562$ (s.e.\ $0.0013$),
+$\mathcal V=38.632165$ (s.e.\ $0.1671$), $\rho=50.542744$ (s.e.\ $0.1084$); AAD equals the closed-form
+pathwise estimators to $\le8.3\times10^{-13}$ absolute; all within $0.8$ s.e.\ of the analytic values;
+11 set-up nodes and 7 nodes per path.
+\refbib{\texttt{rules/08\_aad.md} \S``Code patterns'' and \S``Key concepts''; deck class-08, ``AAD
+inside Monte Carlo''; GL Example 7.2.1, p.~388.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{Pitfalls: a branch on the payoff and a cast to double (medium).}
+\origem{original exercise on two AAD pitfalls, built on \texttt{rules/08\_aad.md} \S``Common pitfalls''
+and \S``Self-check questions'' 7 / deck class-08, ``Discontinuous payoffs: smoothing'' and ``Pitfalls''.}
+Use the tape of Question 9 on one path with $z=0.5$ ($S_0=K=100$, $r=0.03$, $\sigma=0.2$, $T=1$,
+$S_T=S_0\e^{(r-\sigma^2/2)T+\sigma\sqrt Tz}$, $P=\e^{-rT}\,\text{payoff}(S_T)$).
+\begin{enumerate}[label=(\alph*)]
+  \item The digital is coded as \texttt{1.0 if ST.v > K else 0.0}. Show with the tape what AAD returns
+    for $\bar S_0,\bar\sigma,\bar r$, and compare with the true digital delta.
+  \item The call is coded as \texttt{pos(Var(float(ST.v)) - K)} (a cast to \texttt{double} and back).
+    Show with the tape where the graph is cut and what AAD returns; compare with the correct
+    adjoints.
+  \item How would you detect both bugs automatically, and how do you fix them?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+  \item Tape rows: index, value, list of \texttt{(parent index, local partial)}; nodes 0, 1, 2 are
+    $S_0,\sigma,r$; node 11 is $S_T$; node 14 is $\e^{-rT}$.
+\end{notacao}
+\passo{1}{Program (\texttt{Listas/check/L08/pitfalls.py}, imports the tape of Question 9):}
+\lstinputlisting{check/L08/pitfalls.py}
+\passo{2}{(a) Observed output (rows 11--15):}
+\begin{lstlisting}[language={}]
+--- digital via if: S0bar=0.000000 sigmabar=0.000000 rbar=-0.970446
+  11 v= 111.62781 parents=[(0, 1.11628), (10, 100.0)]
+  ...
+  14 v=   0.97045 parents=[(13, 0.97045)]
+  15 v=   0.97045 parents=[(14, 1.0)]
+\end{lstlisting}
+\noindent The branch is evaluated on the value \texttt{ST.v}, and the constant \texttt{1.0} enters the product
+as a float: node 15 depends only on the discount (node 14). Node 11 ($S_T$) has no child, so its
+adjoint is 0 and so are $\bar S_0$ and $\bar\sigma$; $\bar r=-T\e^{-rT}=-0.970446$ comes from the
+discount only. The true digital delta is $\e^{-rT}\varphi(d_2)/(S_0\sigma\sqrt T)=0.019333$. No code
+change in the branch can recover it: the pathwise derivative of an indicator is 0 almost everywhere
+(Question 7).
+\passo{3}{(b) Observed output (rows 14--18):}
+\begin{lstlisting}[language={}]
+--- call, cast to double: S0bar=0.000000 sigmabar=0.000000 rbar=-11.284153
+  14 v=   0.97045 parents=[(13, 0.97045)]
+  15 v= 111.62781 parents=[]
+  16 v=  11.62781 parents=[(15, 1.0)]
+  17 v=  11.62781 parents=[(16, 1.0)]
+  18 v=  11.28415 parents=[(14, 11.62781), (17, 0.97045)]
+\end{lstlisting}
+\noindent Node 15 is a new leaf holding the value of $S_T$ with no parent: the cut. Everything upstream of it
+(nodes 0--11) receives no adjoint, so $\bar S_0=\bar\sigma=0$ and $\bar r=-T\e^{-rT}(S_T-K)=-11.284153$,
+the discount's contribution only. The correct run (\texttt{call, active}) gives
+$\bar S_0=\e^{-rT}S_T/S_0=1.083287$, $\bar\sigma=\e^{-rT}S_T(\sqrt Tz-\sigma T)=32.498612$,
+$\bar r=KT\e^{-rT}=97.044553$, with $S_T=100\,\e^{0.11}=111.627807$.
+\passo{4}{(c) Detection: compare every AAD sensitivity with central finite differences on a
+deterministic function (or with common random numbers): here FD gives $1.083287$ for the call while
+AAD gives 0; for the digital, FD of the MC price is noisy but clearly nonzero. A zero adjoint for an
+input that obviously matters is the signature of a cut graph; one can also flag leaves created after
+the inputs (node 15 above). Fixes: keep the payoff in the active type (no \texttt{float()},
+\texttt{.v} only for control flow that does not change the value), make conversions explicit in C++
+(\texttt{explicit operator double}), and smooth discontinuous payoffs (call spread or sigmoid,
+Question 7) or use the likelihood-ratio method near the kink.}
+\par\textbf{Answer.} (a) AAD returns $\bar S_0=\bar\sigma=0$, $\bar r=-0.970446$ vs true delta
+$0.019333$. (b) The cast creates a parentless leaf (node 15): $\bar S_0=\bar\sigma=0$,
+$\bar r=-11.284153$, instead of $1.083287$, $32.498612$, $97.044553$. (c) FD tests and
+zero-adjoint checks catch both; smooth the payoff and never leave the active type.
+\refbib{\texttt{rules/08\_aad.md} \S``Common pitfalls''; deck class-08, ``Discontinuous payoffs'',
+``Testing AAD'', ``Pitfalls''.}
+\end{sol}
+
+\end{document}

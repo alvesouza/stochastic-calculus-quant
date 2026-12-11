@@ -1,0 +1,354 @@
+% L12 --- Yield-curve construction and the risk-free rate: exercise list with answer key (one source, two PDFs).
+% List:  pdflatex lista-L12-yield-curve-risk-free.tex   (run twice)
+% Key:   pdflatex -jobname=lista-L12-yield-curve-risk-free-gabarito "\def\buildkey{}\input{lista-L12-yield-curve-risk-free.tex}"   (run twice)
+% Numbers: python Listas/check/L12-check.py reproduces and asserts every number.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts,mathtools}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,breaklines=true,frame=single,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{black!55}}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List \listanum\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags.
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\resposta}[1]{\par\smallskip\noindent\textbf{Answer.}~#1}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\listanum}{L12}
+\newcommand{\listatema}{L12 --- Yield-curve construction and the risk-free rate}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Class 12 (yield-curve construction and the risk-free rate: compounding,
+bootstrapping, OIS discounting, multi-curve, DI1 and the Pré curve, DV01, key-rate deltas and the par-to-zero
+Jacobian). Six exercises are reproduced verbatim from Hull (9th Global ed.) chs.~4 and 9; Henrard, Nawalkha--Soto--Beliaeva
+and Carreira--Brostowicz print no exercises, so four original exercises cover OIS compounding, the DI1 curve,
+interpolation and forwards, and key-rate deltas. \texttt{Listas/check/L12-check.py} reproduces and asserts every
+number. Show every step.\par}
+
+% ---------------------------------------------------------------- Q1
+\questao{Bootstrapping zero rates from bills and coupon bonds.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~4, Practice Question 4.23, printed p.~123 [PDF p.~123]; answer in the on-disk \textit{Student Solutions Manual}.}
+
+\textbf{4.23.} The cash prices of 6-month and 1-year Treasury bills are 94.0 and 89.0. A 1.5-year bond that will pay
+coupons of \$4 every 6 months currently sells for \$94.84. A 2-year bond that will pay coupons of \$5 every 6 months
+currently sells for \$97.12. Calculate the 6-month, 1-year, 1.5-year, and 2-year zero rates.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $z_t$: continuously compounded zero rate to $t$; discount factor $e^{-z_tt}$; face value 100.
+\end{notacao}
+\passo{1 (bills)}{$94=100e^{-0.5z_{0.5}}\Rightarrow z_{0.5}=2\ln(100/94)=12.3751\%$; $89=100e^{-z_1}\Rightarrow z_1=\ln(100/89)=11.6534\%$.}
+\passo{2 (1.5-year bond)}{$4e^{-0.5z_{0.5}}+4e^{-z_1}+104e^{-1.5z_{1.5}}=94.84$, i.e.\ $3.76+3.56+104e^{-1.5z_{1.5}}=94.84$, so
+$e^{-1.5z_{1.5}}=0.84154$ and $z_{1.5}=11.5016\%$.}
+\passo{3 (2-year bond)}{$5e^{-0.5z_{0.5}}+5e^{-z_1}+5e^{-1.5z_{1.5}}+105e^{-2z_2}=97.12$ gives $z_2=11.2989\%$.}
+\resposta{$12.38\%$, $11.65\%$, $11.50\%$, $11.30\%$ (continuous compounding), as in the Student Solutions Manual. Each bond
+adds one unknown, so the system is triangular: this is the sequential bootstrap.}
+\refbib{\texttt{rules/12\_yield-curve-risk-free.md} (Discount factors; Treasury par curve; Bootstrapping); Hull \S4.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{Forward rates from continuously compounded zeros.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~4, Practice Question 4.14, printed p.~123 [PDF p.~123]; answer in the on-disk \textit{Student Solutions Manual}.}
+
+\textbf{4.14.} Suppose that zero interest rates with continuous compounding are as follows:
+\begin{center}\small
+\begin{tabular}{cc}\toprule Maturity (years) & Rate (\% per annum)\\\midrule
+1&2.0\\2&3.0\\3&3.7\\4&4.2\\5&4.5\\\bottomrule\end{tabular}
+\end{center}
+Calculate forward interest rates for the second, third, fourth, and fifth years.
+\resolespaco
+\begin{sol}
+\passo{1 (formula)}{No arbitrage between investing to $T_2$ and investing to $T_1$ then forward:
+$e^{z_2T_2}=e^{z_1T_1}e^{F(T_2-T_1)}$, so $F=\frac{z_2T_2-z_1T_1}{T_2-T_1}$; for one-year steps $F_n=nz_n-(n-1)z_{n-1}$.}
+\passo{2 (numbers)}{$F_2=2(3.0)-2.0=4.0\%$; $F_3=3(3.7)-2(3.0)=5.1\%$; $F_4=4(4.2)-3(3.7)=5.7\%$; $F_5=5(4.5)-4(4.2)=5.7\%$.}
+\resposta{$4.0\%$, $5.1\%$, $5.7\%$, $5.7\%$ (continuous). Note $F_n=z_n+(n-1)(z_n-z_{n-1})$: the forward lies above the zero
+curve while the curve rises.}
+\refbib{\texttt{rules/12\_yield-curve-risk-free.md} (Discount factors and rates); Hull \S4.6.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{A zero rate from two coupon bonds.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~4, Practice Question 4.16, printed p.~123 [PDF p.~123]; answer in the on-disk \textit{Student Solutions Manual}.}
+
+\textbf{4.16.} A 10-year 8\% coupon bond currently sells for \$90. A 10-year 4\% coupon bond currently sells for \$80. What
+is the 10-year zero rate? (Hint: Consider taking a long position in two of the 4\% coupon bonds and a short position
+in one of the 8\% coupon bonds.)
+\resolespaco
+\begin{sol}
+\passo{1 (replicate a zero)}{Long two 4\% bonds and short one 8\% bond: the coupons cancel ($2\times4-8=0$ each
+period); the principals give $2\times100-100=100$ at year 10. Cost: $2\times80-90=70$.}
+\passo{2 (rate)}{$70=100e^{-10R}\Rightarrow R=\frac1{10}\ln\frac{100}{70}=3.5667\%$ (continuous compounding).}
+\resposta{$3.57\%$ per annum with continuous compounding, as in the Student Solutions Manual (coupons are assumed to be paid
+on the same dates for both bonds).}
+\refbib{\texttt{rules/12\_yield-curve-risk-free.md} (Bootstrapping: one instrument per unknown); Hull \S4.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Duration, a yield shock, and the convexity residual.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~4, Practice Question 4.22, printed p.~123 [PDF p.~123]; answer in the on-disk \textit{Student Solutions Manual}.}
+
+\textbf{4.22.} A 5-year bond with a yield of 11\% (continuously compounded) pays an 8\% coupon at the end of each year.
+\begin{enumerate}[label=(\alph*)]
+\item What is the bond's price?
+\item What is the bond's duration?
+\item Use the duration to calculate the effect on the bond's price of a 0.2\% decrease in its yield.
+\item Recalculate the bond's price on the basis of a 10.8\% per annum yield and verify that the result is in agreement
+with your answer to (c).
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\passo{1 (a)}{$B=\sum_{t=1}^48e^{-0.11t}+108e^{-0.55}=86.80$.}
+\passo{2 (b)}{$D=\frac1B\sum_tt\,c_te^{-0.11t}=4.256$ years.}
+\passo{3 (c)}{$\Delta B=-BD\Delta y=-86.80\times4.256\times(-0.002)=+0.739$.}
+\passo{4 (d)}{$B(10.8\%)=87.543$, a change of $+0.742$. The gap $0.0035$ is the convexity term
+$\frac12BC(\Delta y)^2$ with $C=\frac1B\sum t^2c_te^{-yt}=19.87$: $\frac12\times86.80\times19.87\times0.002^2=0.0034$.}
+\resposta{$B=86.80$, $D=4.256$ years, duration estimate $+0.74$, exact $+0.742$; they agree to first order. DV01 here is
+$BD\times10^{-4}=0.0369$ per 100 face.}
+\refbib{\texttt{rules/12\_yield-curve-risk-free.md} (Risk: DV01); Hull \S4.8--4.9.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{A LIBOR forward under OIS discounting.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~9, Practice Question 9.10, printed p.~234 [PDF p.~234]; answer in the on-disk \textit{Student Solutions Manual}.}
+
+\textbf{9.10.} OIS rates have been estimated as 3.4\% per annum for all maturities. The 3-month LIBOR rate is 3.5\% per
+annum. For a 6-month swap where payments are exchanged every 3 months the swap rate is 3.6\% per annum. All rates are
+expressed with quarterly compounding. What is the LIBOR forward rate for the 3- to 6-month period if OIS discounting
+is used?
+\resolespaco
+\begin{sol}
+\passo{1 (discount factors)}{OIS 3.4\% quarterly: $D_1=1/1.0085$, $D_2=1/1.0085^2$.}
+\passo{2 (par swap)}{Principal 1{,}000, receive fixed $9$ per quarter, pay LIBOR. First exchange: $9-8.75=0.25$ (3-month LIBOR
+is known), worth $0.25/1.0085=0.2479$. Second: $9-1000F/4$, worth $(9-250F)/1.0085^2$. Par swap: $0.2479+(9-250F)D_2=0$.}
+\passo{3 (solve)}{$F=\frac{9+0.2479\times1.0085^2}{250}=3.7008\%$.}
+\resposta{$F=3.701\%$ (quarterly compounding), as in the Student Solutions Manual. With LIBOR discounting the answer would
+differ slightly: the discount curve enters the projected forward once swaps are used to bootstrap it.}
+\refbib{\texttt{rules/12\_yield-curve-risk-free.md} (Risk-free rate; Multi-curve); Hull \S9.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{Projection curve under LIBOR and under OIS discounting.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~9, Further Question 9.12, printed p.~234 [PDF p.~234]; Further Questions are not in the Student Solutions Manual
+(no answer on disk).}
+
+\textbf{9.12.} Suppose that the 1-year LIBOR rate is 4\% and 2-year, 3-year, and 4-year LIBOR-for-fixed swap rates with
+annual payments are 4.2\%, 4.4\%, and 4.5\%. All rates are annually compounded.
+\begin{enumerate}[label=(\alph*)]
+\item If LIBOR is used for discounting, what are the LIBOR/swap zero rates for maturities of 2, 3, and 4 years?
+\item If LIBOR is used for discounting, what are the LIBOR forward rates for the second, third, and fourth years?
+\item If OIS zero rates for maturities of 1, 2, 3, and 4 years are 3.6\%, 3.8\%, 4\%, and 4.1\% per annum with annual
+compounding and OIS discounting is used, what are the LIBOR forward rates for the second, third, and fourth years?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $P_n$: LIBOR discount factors (single curve); $D_n$: OIS discount factors; $F_n$: LIBOR forward for year $n$; $S_n$:
+swap rate; annual accruals $\tau=1$.
+\end{notacao}
+\passo{1 (a)}{Single curve: a par swap is a par bond, $S_n\sum_{i\le n}P_i+P_n=1$, so $P_n=\frac{1-S_n\sum_{i<n}P_i}{1+S_n}$. $P_1=1/1.04$;
+$P_2=0.920936$, $P_3=0.878516$, $P_4=0.838043$. Zero rates $P_n^{-1/n}-1$: $4.2042\%$, $4.4119\%$, $4.5161\%$.}
+\passo{2 (b)}{$F_n=P_{n-1}/P_n-1$: $4.4088\%$, $4.8286\%$, $4.8295\%$.}
+\passo{3 (c)}{Now $D_n=(1+z^{OIS}_n)^{-n}$ and the swap is par with projected forwards: $\sum_{i\le n}D_i(S_n-F_i)=0$, with $F_1=4\%$.
+Solving one year at a time, $F_n=\big(S_n\sum_{i\le n}D_i-\sum_{i<n}D_iF_i\big)/D_n$: $F_2=4.4080\%$, $F_3=4.8260\%$, $F_4=4.8268\%$.}
+\resposta{(a) $4.204\%$, $4.412\%$, $4.516\%$; (b) $4.409\%$, $4.829\%$, $4.830\%$; (c) $4.408\%$, $4.826\%$, $4.827\%$. Switching the
+discount curve moves the projected forwards by a few tenths of a basis point here: small when the curve is flat,
+larger for steep curves and wide LIBOR--OIS spreads (Henrard ch.~2).}
+\refbib{\texttt{rules/12\_yield-curve-risk-free.md} (Multi-curve; Bootstrapping); Hull \S9.3; Henrard ch.~2, ch.~5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{Compounded SOFR, and the OIS par rate by telescoping.}
+\origem{original exercise on overnight compounding and OIS pricing, built on
+\texttt{rules/12\_yield-curve-risk-free.md} (``Compounded overnight rate'', Self-check question 2) and the class-12
+deck; Henrard ch.~6 (OIS, compounded coupons); Hull \S9.2.}
+
+\begin{enumerate}[label=(\alph*)]
+\item SOFR fixings Monday to Friday are $5.30\%$, $5.31\%$, $5.29\%$, $5.32\%$, $5.30\%$; Friday's fixing applies for three
+calendar days. Compute the compounded rate over the 7-day period (ACT/360) and compare with the day-weighted simple average.
+\item In a single-curve setting, show that the floating leg of an OIS paying the compounded overnight rate over
+$[T_{i-1},T_i]$ has value $P(0,T_{i-1})-P(0,T_i)$ per unit notional, and deduce $S_{\text{OIS}}(T_n)=\frac{1-P(0,T_n)}{\sum_i\tau_iP(0,T_i)}$.
+\item With $P(0,t)=e^{-0.045t}$ and annual fixed payments ($\tau_i=1$), compute the 3-year OIS par rate.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\passo{1 (a)}{$\prod(1+r_i\delta_i/360)=(1+\frac{0.053}{360})(1+\frac{0.0531}{360})(1+\frac{0.0529}{360})(1+\frac{0.0532}{360})(1+\frac{3\times0.053}{360})=1.0010315018$.
+$R=(1.0010315018-1)\frac{360}7=5.3049\%$. Simple average $\frac{0.053+0.0531+0.0529+0.0532+3(0.053)}7=5.3029\%$; compounding adds
+$0.2$ bp over a week.}
+\passo{2 (b)}{Investing 1 at $T_{i-1}$ overnight and rolling to $T_i$ returns exactly $\prod_j(1+r_j\delta_j)=1+\tau_iR_i$ at $T_i$, so the
+payoff $\tau_iR_i=(\text{rolled account})-1$ is replicated by: hold $P(0,T_{i-1})$ today (worth 1 at $T_{i-1}$), roll it, and owe 1 at
+$T_i$ (worth $P(0,T_i)$). Value $P(0,T_{i-1})-P(0,T_i)$. Summing over $i$ telescopes to $1-P(0,T_n)$ ($T_0=0$). The fixed leg is
+$S\sum\tau_iP(0,T_i)$; par equates the two.}
+\passo{3 (c)}{$P=e^{-0.045},e^{-0.09},e^{-0.135}=(0.955997,0.913931,0.873716)$; $S=\frac{1-0.873716}{2.743644}=4.6028\%$ (annual),
+i.e.\ $e^{0.045}-1=4.6028\%$, as it must for a flat curve.}
+\resposta{(a) $5.3049\%$ vs $5.3029\%$; (b) floating leg $=1-P(0,T_n)$; (c) $4.6028\%$.}
+\refbib{\texttt{rules/12\_yield-curve-risk-free.md} (Compounded overnight rate; Risk-free rate); Henrard ch.~6; Hull \S9.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{The BRL Pré curve from DI1 futures (252 business-day compounding).}
+\origem{original exercise on DI1 pricing and the B3 flat-forward-252 rule, built on
+\texttt{rules/12\_yield-curve-risk-free.md} (``Discount factors and rates'', ``Interpolation'', BRL flat-forward 252) and
+the class-12 deck; Carreira and Brostowicz, \textit{Brazilian Derivatives and Securities}, ch.~3--4; B3 Curves Manual.}
+
+Two DI1 contracts settle at $14.25\%$ ($du_1=126$ business days to expiry) and $13.80\%$ ($du_2=378$).
+\begin{enumerate}[label=(\alph*)]
+\item Compute the settlement prices $\text{PU}=100{,}000/(1+r)^{du/252}$ and the discount factors.
+\item Using the flat-forward-252 rule, compute the discount factor and the Pré rate for $du=252$, and the forward rate
+between the two vertices. Show that the forward rate is the same on both sub-intervals.
+\item Compute the DV01 of one DI1 contract on the second vertex (BRL per 1 bp of rate) in closed form.
+\item The CDI is $14.15\%$ for three consecutive business days. What is the accrual factor?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $P(du)=(1+r_{du})^{-du/252}$; flat-forward 252: $P(du)=P_1(P_2/P_1)^{(du-du_1)/(du_2-du_1)}$ (log-linear in $du$).
+\end{notacao}
+\passo{1 (a)}{$\text{PU}_1=100{,}000/1.1425^{0.5}=93{,}556.05$, $\text{PU}_2=100{,}000/1.138^{1.5}=82{,}373.33$; $P_1=0.935561$, $P_2=0.823733$.}
+\passo{2 (b)}{$P(252)=P_1(P_2/P_1)^{126/252}=\sqrt{P_1P_2}=0.877868$; $r_{252}=P(252)^{-1}-1=13.9123\%$. Forward between the
+vertices: $(P_1/P_2)^{252/252}-1=13.5757\%$. On $[126,252]$: $(P_1/P(252))^{252/126}-1=(P_1/P_2)^{(1/2)(2)}-1$, the same number;
+log-linear interpolation of $P$ in $du$ means a constant forward rate between vertices (Q9).}
+\passo{3 (c)}{$\frac{\partial\text{PU}}{\partial r}=-\text{PU}\frac{du/252}{1+r}$, so DV01 $=82{,}373.33\times\frac{1.5}{1.138}\times10^{-4}=10.8576$ BRL per bp (a finite
+1 bp bump gives $10.8565$). Rate up, PU down: a long DI1 position (long rate) is short PU.}
+\passo{4 (d)}{$1.1415^{3/252}=1.00157676$.}
+\resposta{PU $93{,}556.05$ and $82{,}373.33$; $P(252)=0.877868$, $r_{252}=13.91\%$, forward $13.58\%$; DV01 $\approx$ BRL 10.86 per bp;
+CDI accrual $1.00157676$.}
+\refbib{\texttt{rules/12\_yield-curve-risk-free.md} (BRL flat-forward 252; Common pitfalls, business days);
+Carreira--Brostowicz ch.~3--4.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{Log-linear discount factors are flat forwards; linear zero rates kink the forwards.}
+\origem{original exercise on curve interpolation, built on \texttt{rules/12\_yield-curve-risk-free.md}
+(``Interpolation (Henrard ch.~4)'', Self-check questions 1 and 3) and the class-12 deck; Henrard ch.~4.}
+
+\begin{enumerate}[label=(\alph*)]
+\item Prove that linear interpolation of $\ln P(0,t)$ between pillars $t_1<t_2$ is equivalent to a constant instantaneous
+forward $f(t)=-\partial_t\ln P(0,t)$ on $(t_1,t_2)$, and give that forward.
+\item Pillars $t=1,2,3$ with continuous zeros $3.0\%$, $3.5\%$, $3.8\%$. Compute the flat forwards on $(1,2)$ and $(2,3)$.
+\item With linear interpolation of the \emph{zero rate} instead, compute $f(2^-)$ and $f(2^+)$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\passo{1 (a)}{If $\ln P(t)=\ln P(t_1)+\frac{t-t_1}{t_2-t_1}[\ln P(t_2)-\ln P(t_1)]$, then $f(t)=-\frac{\ln P(t_2)-\ln P(t_1)}{t_2-t_1}=\frac{z_2t_2-z_1t_1}{t_2-t_1}$,
+constant. Conversely, a constant $f$ on the interval integrates to an affine $\ln P$. The forward curve is piecewise
+flat (saw-tooth when plotted against a smooth view), and each pillar moves only its two neighbouring intervals:
+the scheme is local.}
+\passo{2 (b)}{$f_{12}=2(0.035)-0.03=4.0\%$, $f_{23}=3(0.038)-2(0.035)=4.4\%$.}
+\passo{3 (c)}{With $z(t)$ piecewise linear, $\ln P=-tz(t)$ and $f(t)=z(t)+tz'(t)$. At $t=2$: left slope $0.005$, right slope
+$0.003$: $f(2^-)=0.035+2(0.005)=4.5\%$, $f(2^+)=0.035+2(0.003)=4.1\%$, a jump of $-40$ bp in the forward at the pillar, and
+forwards that are not flat between pillars.}
+\resposta{Log-linear $P$ $\Leftrightarrow$ flat forwards $\frac{z_2t_2-z_1t_1}{t_2-t_1}$; here $4.0\%$ and $4.4\%$. Linear zeros give
+$f(2^-)=4.5\%$, $f(2^+)=4.1\%$.}
+\refbib{\texttt{rules/12\_yield-curve-risk-free.md} (Interpolation); Henrard ch.~4.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{Key-rate deltas by the implicit function theorem, and the hedge.}
+\origem{original exercise on DV01, key-rate deltas and the par-to-zero transform, built on
+\texttt{rules/12\_yield-curve-risk-free.md} (``Risk'', ``Par-to-zero transform'', Self-check questions 4--5) and the
+class-12 deck; Henrard \S5.6 and \S6.7; Nawalkha--Soto--Beliaeva ch.~9 (key rate durations).}
+
+Single-curve OIS quotes with annual fixed payments: $q=(3.0\%,3.5\%,4.0\%)$ for 1, 2, 3 years. Unknowns: continuous zero rates
+$z=(z_1,z_2,z_3)$, $P_k=e^{-kz_k}$; model par rates $S_n(z)=\frac{1-P_n}{A_n}$, $A_n=\sum_{i\le n}P_i$. The position is a zero-coupon
+bond paying 100 at $t=2.5$, valued with log-linear interpolation: $V=100\sqrt{P_2P_3}$.
+\begin{enumerate}[label=(\alph*)]
+\item Bootstrap $z$ and compute $V$.
+\item Compute $\nabla_zV$ and the Jacobian $J_{nk}=\partial S_n/\partial z_k$ (give the analytic formula).
+\item Derive $\nabla_qV=J^{-\top}\nabla_zV$ and compute the key-rate DV01s; compare with bump-and-rebootstrap and check that they
+sum to the parallel par DV01. Compare with the parallel zero-rate DV01.
+\item Find the notionals of the three par swaps (receive fixed) that neutralise all three key-rate deltas.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\passo{1 (a)}{$P_1=1/1.03=0.97087379$; $P_2=(1-0.035P_1)/1.035=0.93335209$; $P_3=(1-0.04(P_1+P_2))/1.04=0.88829900$;
+$z=(2.95588\%,\ 3.44864\%,\ 3.94823\%)$; $V=100\sqrt{P_2P_3}=91.054694$.}
+\passo{2 (b)}{$\ln V=\ln100-z_2-\frac32z_3$, so $\nabla_zV=(0,-V,-1.5V)=(0,-91.0547,-136.5820)$. With $\partial P_k/\partial z_k=-kP_k$,
+\[
+J_{nk}=\frac{\partial S_n}{\partial z_k}=\frac{-\mathbf 1\{k=n\}\,\partial_kP_n\,A_n-(1-P_n)\,\partial_kP_k}{A_n^2}\ (k\le n),\qquad J_{nk}=0\ (k>n),
+\]
+\[
+J=\begin{pmatrix}1.030000&0&0\\0.017845&1.014606&0\\0.013907&0.026739&0.992468\end{pmatrix}
+\]
+(lower triangular: sorted maturities and local interpolation).}
+\passo{3 (c, implicit function theorem)}{The bootstrap solves $R(z,q)=S(z)-q=0$. Differentiating, $J\,\partial z/\partial q-I=0$, so
+$\partial z/\partial q=J^{-1}$ and $\nabla_qV^\top=\nabla_zV^\top J^{-1}$, i.e.\ $\nabla_qV=J^{-\top}\nabla_zV$. Back-substitution with
+$J^\top$ (upper triangular) gives $\nabla_qV=(3.3501,\ -86.1172,\ -137.6185)$; key-rate DV01s $(\times10^{-4})$:
+$(+0.000335,\ -0.008612,\ -0.013762)$ per 100 face. Bump-and-rebootstrap by 1 bp: $(+0.000335,-0.008611,-0.013762)$. Sum
+$-0.022039\approx$ parallel par DV01 $-0.022035$ (they agree to first order). Parallel zero-rate DV01 is $-0.022761$: zero-rate
+and par-rate sensitivities differ.}
+\passo{4 (why the 1-year bucket is positive)}{$V$ does not depend on $z_1$, yet $\partial V/\partial q_1>0$: raising $q_1$ with $q_2,q_3$ fixed
+raises $P_1$'s rate, and to keep the 2- and 3-year swaps at par the bootstrap \emph{lowers} $z_2$, $z_3$ slightly, which raises $V$.}
+\passo{5 (d, hedge)}{A receive-fixed par swap $n$ with notional $N_n$ has $\text{PV}_n=N_nA_n(q_n^0-q_n)$ after the curve is rebuilt from
+the bumped quotes, so $\partial\text{PV}_n/\partial q_m=-N_nA_n\delta_{nm}$: each swap hedges exactly its own bucket. Zero total delta:
+$N_n=\frac{\partial V/\partial q_n}{A_n}$ with $A=(0.970874,1.904226,2.792525)$: $N=(+3.4506,\ -45.2242,\ -49.2810)$, i.e.\ receive
+fixed on 3.45 of 1-year, pay fixed on 45.22 of 2-year and 49.28 of 3-year. After any single 1 bp bump the hedged book
+moves by less than $2\times10^{-6}$ (second order).}
+\resposta{$V=91.0547$; key-rate DV01s $(+0.000335,-0.008612,-0.013762)$, summing to the parallel par DV01 $-0.02204$; hedge
+notionals $(+3.45,-45.22,-49.28)$. One adjoint sweep for $\nabla_zV$ plus one triangular solve with $J^\top$ replaces $n$
+re-bootstraps (AAD $+$ IFT).}
+\refbib{\texttt{rules/12\_yield-curve-risk-free.md} (Risk; Par-to-zero transform; AAD for curve risk; Common pitfalls);
+Henrard \S5.6, \S6.7, App.~C.3; Nawalkha--Soto--Beliaeva ch.~9.}
+\end{sol}
+
+\end{document}

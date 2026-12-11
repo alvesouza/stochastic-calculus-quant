@@ -1,0 +1,431 @@
+Class 07. Monte Carlo pricing, variance reduction and simulation Greeks. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 07 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: the Monte Carlo estimator, its confidence interval and work-normalised efficiency; antithetic variates, control variates, importance sampling and stratified sampling; the architecture of the C plus plus engine; three ways to get Greeks from a simulation, finite differences with common random numbers, the pathwise method and the likelihood-ratio method, with the conditions under which each fails; path-dependent payoffs; Longstaff–Schwartz for American options; a multithreaded run with reproducible streams; the worked numbers, the pitfalls and the self-check questions.
+
+The script has twenty-two parts. Parts one to fifteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts sixteen to twenty-two are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "V hat sub n" is the Monte Carlo estimate from n paths. "S sub T" is the terminal stock price and "Z" a standard normal. "The indicator that S sub T exceeds K" is one when the option finishes in the money and zero otherwise. "h prime" is the derivative of the payoff function h. "The score" is the partial derivative of the log of the density with respect to the parameter. "O of h squared" means "of the order of h squared". After each formula you will hear what it means.
+
+A warning about letters. In this class h is used twice: as the payoff function, and as the bump size in finite differences. Theta, the lower-case letter, is a generic model parameter, not the option Greek. And beta, or b, is the control-variate coefficient. The script says which is meant each time.
+
+Three scope notes from the source. First, upper bounds for American options by duality, Haugh–Kogan and Andersen–Broadie, Glasserman section eight point seven, are named but not developed here. Second, payoff smoothing as a fix for the pathwise method is previewed and taken up in class 08. Third, the deck's figures, an engine diagram and a sketch of call and digital payoffs, are described in words.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous class, class 06: risk-neutral pricing, closed-form Greeks, and the profit and loss of hedging.
+
+This class: prices as the risk-neutral expectation of a discounted payoff, estimated by simulation; error bars; variance reduction; three ways to get Greeks from a simulation; Longstaff–Schwartz for American options; and a multithreaded C plus plus engine.
+
+Next class, class 08: adjoint algorithmic differentiation, the pathwise method made automatic, with all Greeks for the cost of a few prices.
+
+The model courses. Martin Haugh's Columbia IEOR E4703, "Monte-Carlo Simulation": output analysis, variance reduction, basic and advanced, and "Estimating the Greeks", block six. The rules file dates it to Spring 2017 and lists blocks two, output analysis; three, basic variance reduction; four, importance and stratified sampling; and six, Greeks by Monte Carlo. Also Luca Capriotti's NYU FRE 6931, 2022, "risk in MC": finite differences, likelihood ratio and pathwise.
+
+Six learning goals from the deck. One: build a confidence interval for a Monte Carlo price and compare estimators by work-normalised variance. Two: derive the variance of antithetic and control-variate estimators, and set up importance sampling for an out-of-the-money option. Three: explain the bias–variance trade-off of finite-difference Greeks and why common random numbers matter. Four: derive pathwise and likelihood-ratio estimators for delta, vega and gamma under geometric Brownian motion. Five: say when each estimator fails: digital, barrier, small time step. Six: implement Longstaff–Schwartz and explain its bias.
+
+The rules file adds: apply stratification and quantify the variance-reduction factor of each technique; compute delta, gamma and vega by bump-and-revalue with and without common random numbers; and state the bias of Longstaff–Schwartz.
+
+Checklist for part one. You should be able to place this class between closed-form Greeks and adjoint differentiation, and list the six goals.
+
+Part two. Monte Carlo basics, Glasserman section one point one.
+
+The price is V equals the risk-neutral expectation of Y, where Y is e to the minus r T times h of the path: the discounted payoff.
+
+With independent, identically distributed replications Y sub 1 to Y sub n, the estimator is V hat sub n, equal to one over n times the sum from i equal to 1 to n of Y sub i.
+
+The central limit theorem. The square root of n times V hat sub n minus V, divided by the sample standard deviation s sub n, converges in distribution to a standard normal. So a 95 per cent confidence interval is V hat sub n plus or minus 1.96 times s sub n over the square root of n. The rules file writes the same thing as: the square root of n times V hat sub n minus V converges to a normal with mean zero and variance sigma sub Y squared.
+
+Three remarks.
+
+First, the error is of order n to the power minus one half, regardless of dimension. That is why Monte Carlo wins for path-dependent and multi-asset payoffs.
+
+Second, efficiency. With cost c per replication and a computing budget s, the number of replications is s over c, so the error is sigma times the square root of c over s. Compare estimators by sigma squared times c, variance times work, not by variance alone; Glasserman section one point one point three. The rules file defines efficiency as one over sigma squared c, and says to compare root mean squared errors at equal CPU time.
+
+Third, bias enters too: from discretisation, class 05, and from finite-difference Greeks, below. The mean squared error equals bias squared plus variance, and only the variance shrinks with n.
+
+Checklist for part two. You should be able to write the estimator, its confidence interval, the efficiency measure sigma squared c, and the decomposition of mean squared error.
+
+Part three. Antithetic variates and control variates, Glasserman chapter 4.
+
+Antithetic variates. Pair Y equal to f of Z with Y tilde equal to f of minus Z. For the pair mean, the variance of Y plus Y tilde over two equals one half the variance of Y times one plus rho, where rho is the correlation between Y and Y tilde.
+
+The comparison. Two independent draws give one half the variance of Y, at the same cost. So antithetics gain if and only if rho is negative, which is guaranteed when f is monotone. The rules file says: it helps when f is monotone in Z.
+
+Control variates. Take X with a known expectation, for example S sub T, or the geometric Asian option as a control for the arithmetic Asian. The rules file adds the Black–Scholes price of a vanilla as a natural control. Define Y of b equal to Y minus b times X minus the expectation of X. It is unbiased for every b.
+
+Its variance. The variance of Y of b equals the variance of Y, minus two b times the covariance of X and Y, plus b squared times the variance of X. This is a quadratic in b. Set its derivative to zero: the optimal coefficient b star is the covariance of X and Y divided by the variance of X. Substitute back: the variance becomes the variance of Y minus the covariance squared over the variance of X. Divide by the variance of Y: the ratio is one minus rho sub X Y squared, the squared correlation.
+
+What it means. The more correlated the control, the larger the cut. The rules file writes the coefficient as beta star and says variance falls by the factor one minus rho squared.
+
+Two remarks. b star is the ordinary least squares slope of Y on X. Estimating it from the same paths adds a bias of order one over n, usually negligible; the rules file adds, say so if you then report the naive confidence interval.
+
+Checklist for part three. You should be able to derive the antithetic variance, say when it helps, derive b star by minimising the quadratic, and get the variance ratio one minus rho squared.
+
+Part four. Importance and stratified sampling.
+
+Importance sampling. The expectation under f of h of X equals the expectation under g of h of X times f of X over g of X. In words: sample from a different density g, and correct each sample by the likelihood ratio f over g.
+
+For a deep out-of-the-money call driven by a standard normal Z, sample Z from a normal with mean mu and variance one instead, and weight each sample by phi of Z over phi of Z minus mu, which equals e to the power minus mu Z plus mu squared over two. Choose mu so that the payoff is hit about half the time, for example the Z at which S sub T equals K. Girsanov, from class 06, is the path-space version of this weight.
+
+The rules file gives the multivariate form. Sample Z from a normal with mean vector mu and identity covariance, and weight by e to the power minus mu transposed Z plus one half the squared length of mu. Choose mu to push paths into the payoff region: deep out of the money, or barriers.
+
+Stratified sampling. Split the range of Z, or of W sub T, into m equiprobable strata, and draw n over m points in each. With proportional allocation, the stratified variance is one over n times the sum over strata j of p sub j times sigma sub j squared, where p sub j is the stratum's probability and sigma sub j squared its within-stratum variance. The plain variance, sigma squared over n, decomposes as one over n times the bracket: the same within-strata sum, plus the sum over j of p sub j times mu sub j minus mu, squared. So the stratified variance is at most the plain variance.
+
+What it means. Stratification removes the between-strata variance; with proportional allocation it never increases variance. Stratify W sub T and fill in the path by the Brownian bridge of class 03.
+
+Checklist for part four. You should be able to write the importance-sampling identity, derive the one-dimensional weight, say how to choose mu, and show why proportional stratification removes the between-strata term.
+
+Part five. Engine architecture for qlib.
+
+The deck's diagram is a chain of seven boxes. The random-number generator, with seeded streams, passes uniforms U to the path generator, which builds Brownian paths W by increments, by the bridge, or by principal components. The path goes to the model, geometric Brownian motion, Heston and so on, which produces the stock path S. S goes to the payoff, European, digital or barrier. The payoff goes to the estimator, which computes the price and the finite-difference, pathwise or likelihood-ratio Greeks. The estimator feeds the statistics, mean, standard error and confidence interval, and those feed the thread pool, which merges partial results. A dashed arrow runs from the model directly to the estimator, carrying the pathwise derivatives of S with respect to the parameter and the score.
+
+Three points. Each box is a template parameter, static polymorphism, so there is no virtual call inside the path loop. The model exposes, besides the path, what the estimators need: the pathwise derivatives and the score, the partial derivative with respect to the parameter of the log of the density. And the same random numbers can be fed to two parameter sets: that is common random numbers.
+
+The rules file names the header: the qlib Monte Carlo header, a policy-based engine whose payoff, model, path generator and estimator are template parameters.
+
+Checklist for part five. You should be able to list the seven components in order, say what flows between them, and say what the model must expose for the pathwise and likelihood-ratio estimators.
+
+Part six. Greeks by finite differences, Glasserman section seven point one.
+
+The central difference. Delta hat equals V hat at theta plus h, minus V hat at theta minus h, all over two h. Here h is the bump. Its bias is of order h squared; a forward difference has bias of order h.
+
+The variance depends on how the two runs are coupled. The variance of Y at theta plus h minus Y at theta minus h equals the variance of Y plus, plus the variance of Y minus, minus twice their covariance. Positive coupling shrinks it.
+
+The deck's table, read as three cases, giving for each the variance of the delta estimator and the best root mean squared error for the central difference.
+
+First case, independent draws at the two bumps. The variance is of order one over n h squared, and the best root mean squared error is of order n to the power minus one third. As h goes to zero, the variance blows up.
+
+Second case, common random numbers with a discontinuous payoff such as a digital. The variance is of order one over n h, and the best root mean squared error is of order n to the power minus two fifths.
+
+Third case, common random numbers with a Lipschitz payoff such as a call. The variance is of order one over n, and the best root mean squared error is of order n to the power minus one half, for any small h.
+
+The rules file adds the second derivative. Gamma by a second difference has variance of order h to the power minus four without common random numbers, and of order h to the power minus one with them, for a call.
+
+Why common random numbers work. The difference is computed path by path. For a smooth payoff, it is a difference quotient of a smooth function, so it does not explode as h shrinks.
+
+Cost. Two extra pricings per parameter. For d parameters, two d plus one runs. That is the motivation for class 08.
+
+Checklist for part six. You should be able to give the bias of central and forward differences, write the variance of a difference, recite the three cases with their variance and best error, and state the cost for d parameters.
+
+Part seven. The pathwise method, Glasserman section seven point two.
+
+The idea. If theta maps to Y of theta differentiably almost surely, and the interchange of derivative and expectation is justified, then the derivative with respect to theta of the expectation of Y of theta equals the expectation of the derivative of Y with respect to theta. By the chain rule, that equals the expectation of e to the minus r T times h prime of S sub T times the partial of S sub T with respect to theta.
+
+Under geometric Brownian motion, S sub T equals S sub zero times e to the power r minus one half sigma squared, times T, plus sigma times the square root of T times Z. The rules file includes a dividend yield: r minus q minus sigma squared over two.
+
+Two derivatives of the terminal price. The partial of S sub T with respect to S sub zero is S sub T over S sub zero, because S sub zero multiplies the exponential. The partial of S sub T with respect to sigma is S sub T times the quantity minus sigma T plus the square root of T times Z. Since the square root of T times Z equals the log of S sub T over S sub zero, minus r minus one half sigma squared times T, all over sigma, this can be written without Z: S sub T over sigma, times the bracket log of S sub T over S sub zero minus r plus one half sigma squared, times T.
+
+For the European call, h prime of x is the indicator that x exceeds K. So:
+
+The pathwise delta is e to the minus r T times the indicator that S sub T exceeds K, times S sub T over S sub zero.
+
+The pathwise vega is e to the minus r T times the indicator that S sub T exceeds K, times S sub T times minus sigma T plus the square root of T times Z.
+
+Properties. Unbiased; computed on the same paths as the price; the lowest variance of the three methods when it applies. The rules file adds: it is what adjoint differentiation differentiates, in unit 8.
+
+Checklist for part seven. You should be able to state the interchange, differentiate S sub T with respect to S sub zero and sigma, and write the pathwise delta and vega of a call.
+
+Part eight. When the pathwise method fails.
+
+The sufficient condition, Glasserman section seven point two point two. Y of theta is almost surely continuous in theta, differentiable except on a null set, with an integrable Lipschitz bound. The rules file phrases it as almost surely differentiable and Lipschitz in theta, with an integrable constant.
+
+The call. Lipschitz in S sub T: fine.
+
+The digital, the indicator that S sub T exceeds K. Its derivative h prime is zero almost everywhere, so the pathwise delta is identically zero. But the true delta is e to the minus r T times phi of d minus, divided by S sub zero sigma square root of T, which is positive. The mass sits in the jump, and differentiation path by path never sees the jump.
+
+The gamma of a call. The pathwise delta estimator itself jumps at K: the same problem.
+
+Barrier knock-out indicators: the same problem.
+
+The deck's sketch. The payoff against S sub T. The call is zero up to K and then rises linearly: a kink, where the derivative exists almost everywhere and is bounded. The digital is zero up to K and then jumps to a constant level: a jump.
+
+The fixes. The likelihood ratio, next part; a mixed pathwise and likelihood-ratio estimator; or smoothing the payoff, class 08. The rules file warns that a pathwise delta for a digital or barrier option returns zero or a biased number with tiny variance: it looks precise, and it is wrong.
+
+Checklist for part eight. You should be able to state the sufficient condition, explain why the digital's pathwise delta is zero while the true delta is positive, name the other failures, and give three fixes.
+
+Part nine. The likelihood-ratio method, Glasserman section seven point three.
+
+Put the parameter in the density instead of the path. V of theta equals the integral of h of x times g sub theta of x, d x. Differentiate under the integral and multiply and divide by the density: V prime of theta equals the integral of h of x times the partial of g sub theta with respect to theta over g sub theta, times g sub theta of x, d x. That is the expectation of h of X times the score, the partial derivative with respect to theta of the log of g sub theta at X. No smoothness of h is needed, only of the density.
+
+The lognormal density. Define zeta of x as the fraction: numerator, the log of x over S sub zero minus r minus one half sigma squared, times T; denominator, sigma square root of T. On the simulated path, zeta of S sub T equals Z. The log density is: the log of g of x equals minus the log of x sigma square root of T, minus one half zeta of x squared, minus one half the log of two pi.
+
+The delta score. Zeta depends on S sub zero through minus the log of S sub zero, so the partial of zeta with respect to S sub zero is minus one over S sub zero sigma square root of T. The partial of minus one half zeta squared is minus zeta times that, which is zeta over S sub zero sigma square root of T. So the likelihood-ratio delta is e to the minus r T times h of S sub T times Z, divided by S sub zero sigma square root of T.
+
+The vega score. The partial of zeta with respect to sigma equals minus zeta over sigma plus the square root of T. Then the partial of the log density with respect to sigma is minus one over sigma from the first term, minus zeta times the partial of zeta, which is plus zeta squared over sigma minus zeta times the square root of T. Collect: Z squared minus one, over sigma, minus Z times the square root of T. The likelihood-ratio vega is e to the minus r T times h of S sub T times that score.
+
+The gamma. The likelihood-ratio gamma is e to the minus r T times h of S sub T times a fraction: the numerator is Z squared minus Z sigma square root of T minus one; the denominator is S sub zero squared sigma squared T.
+
+The rules file states the method in general: the derivative with respect to theta of the expectation of f of S sub T equals the expectation of f of S sub T times the partial with respect to theta of the log of g sub theta of S sub T, with Z recovered from S sub T. It adds: the method works for any integrable payoff, digitals and barriers included, but the score weights make its variance the largest, and that variance grows as the time step shrinks for path-dependent payoffs. Mixed estimators, likelihood ratio near the discontinuity and pathwise elsewhere, or payoff smoothing, combine the strengths. And a warning: with Euler paths, the score must use the transition density of the scheme actually simulated.
+
+Checklist for part nine. You should be able to derive the likelihood-ratio identity, write the lognormal log density with zeta, derive the delta and vega scores step by step, and write the gamma weight.
+
+Part ten. Comparison of the three methods.
+
+The deck's table compares finite differences with common random numbers, pathwise, and likelihood ratio, in five dimensions.
+
+First, bias. Finite differences: of order h squared, central. Pathwise: none. Likelihood ratio: none.
+
+Second, what the payoff needs. Finite differences: nothing. Pathwise: Lipschitz and almost everywhere differentiable. Likelihood ratio: nothing.
+
+Third, what the model needs. Finite differences: re-simulation. Pathwise: the derivative of S with respect to the parameter along the path. Likelihood ratio: a known density, for the score.
+
+Fourth, variance. Finite differences: low for a smooth payoff, but blowing up as h goes to zero for jumps. Pathwise: usually the lowest. Likelihood ratio: high, and growing as sigma square root of T or the time step goes to zero.
+
+Fifth, cost for d Greeks. Finite differences: two d extra runs. Pathwise: one run, with extra work of order d. Likelihood ratio: one run, with extra work of order d.
+
+The deck's numbers. Inputs: S sub zero equal to K equal to 100, r 5 per cent, sigma 20 per cent, T equal to 1, ten to the power six paths, delta. The pathwise call delta is 0.6370, plus or minus 0.0011, with variance per path 0.33. The likelihood-ratio call delta is 0.6378, plus or minus 0.0029, with variance per path 2.15. The exact delta is 0.6368. For the digital: likelihood ratio gives 0.0188 plus or minus 0.0001; finite differences with common random numbers, with h equal to 0.5, give 0.0188 plus or minus 0.0003; the exact value is 0.01876.
+
+What it means. Both call estimators are unbiased, but the likelihood ratio's variance per path, 2.15, is far above the pathwise 0.33. For the digital, where pathwise gives zero, likelihood ratio and finite differences both find the right number.
+
+The rules file adds a caution about comparisons: variance per path alone ignores that pathwise and likelihood ratio come almost free on the pricing paths, while finite differences need extra revaluations.
+
+Checklist for part ten. You should be able to compare the three methods on bias, requirements, variance and cost, and recall the deck's call and digital numbers.
+
+Part eleven. Path-dependent payoffs.
+
+A discretely monitored path S sub zero, S sub 1, up to S sub m, with S sub j plus one equal to S sub j times e to the power r minus one half sigma squared, times Delta t, plus sigma times the square root of Delta t times Z sub j plus one.
+
+Pathwise propagates derivatives along the recursion. The partial of S sub j plus one with respect to S sub zero equals S sub j plus one over S sub j times the partial of S sub j with respect to S sub zero, which by induction is S sub j plus one over S sub zero. For an Asian call on the average S bar, the delta estimator is e to the minus r T times the indicator that S bar exceeds K, times S bar over S sub zero. In general models, a tangent recursion runs alongside the path: exactly forward-mode algorithmic differentiation.
+
+Likelihood ratio. S sub zero enters only the density of S sub 1, so the score is Z sub 1 over S sub zero sigma square root of Delta t. Its variance grows like one over Delta t as monitoring gets finer. The likelihood ratio deteriorates exactly where barrier options need fine grids.
+
+Barriers, for example down-and-out. Pathwise fails, because of the indicator. Likelihood ratio works but is noisy. Finite differences with common random numbers are biased and noisy. The fix: a smoothed survival probability per step, the bridge crossing probability of class 03, makes the payoff Lipschitz in the path and restores the pathwise method.
+
+Checklist for part eleven. You should be able to derive the tangent recursion for S sub zero, write the Asian pathwise delta, explain why the likelihood-ratio score variance grows like one over Delta t, and state the smoothing fix for barriers.
+
+Part twelve. Python: three delta estimators on the same paths.
+
+The deck's script, and the rules file's longer version, are described in part eighteen. The idea: draw one set of normals, compute the terminal prices once, and evaluate pathwise, likelihood ratio and finite differences with common random numbers on the same draws.
+
+The key remark. Bumping S sub zero under common random numbers rescales every S sub T by S sub zero plus or minus h, over S sub zero. For geometric Brownian motion, no re-simulation is needed.
+
+Checklist for part twelve. You should be able to say why the bumped terminal prices are a rescaling of the base ones.
+
+Part thirteen. Longstaff–Schwartz for American options, Glasserman section eight point six.
+
+Exercise dates t sub 1 less than and so on up to t sub m equal to T. Dynamic programming: V sub j equals the maximum of h sub j, the exercise value, and C sub j, the continuation value, where C sub j is the risk-neutral conditional expectation of e to the minus r Delta t times V sub j plus one, given S at t sub j.
+
+The algorithm, in four steps.
+
+Step one. Simulate N paths forward. Set the cash flow to the payoff at the last date, h sub m of S at t sub m.
+
+Step two. For j from m minus one down to 1: discount the cash flows one step; on in-the-money paths, regress them on basis functions psi sub k of S at t sub j, for example one, S and S squared. The rules file also suggests Laguerre polynomials. The fitted values C hat sub j estimate the conditional expectation: an L two projection, as in class 02.
+
+Step three. Where h sub j exceeds C hat sub j, exercise: replace the cash flow by h sub j.
+
+Step four. The price is the mean of the discounted cash flows.
+
+Three remarks. Regress only on in-the-money paths: the decision is irrelevant elsewhere, and the fit is better. Bias: any exercise policy is sub-optimal, so applying the fitted policy to fresh, independent paths gives a lower bound; reusing the regression paths adds a small upward bias, which the rules file describes as a high bias from foresight. Upper bounds come from duality: Haugh–Kogan and Andersen–Broadie, Glasserman section eight point seven.
+
+Checklist for part thirteen. You should be able to write the dynamic programme, list the four steps, say why regression uses only in-the-money paths, and give the direction of each bias.
+
+Part fourteen. Python: the Longstaff–Schwartz put, and C plus plus: a multithreaded run.
+
+The deck's Longstaff–Schwartz routine and its multithreaded C plus plus engine are described in part eighteen. Here are their results and design points.
+
+The result. With ten to the power five geometric Brownian motion paths, 50 exercise dates, S sub zero equal to K equal to 100, r 5 per cent, sigma 20 per cent, and T equal to 1, the routine gives 6.010. The class 01 tree, with continuous exercise and N equal to 2000 steps, gives 6.090. Part of the gap is the Bermudan versus American difference, part is the sub-optimal policy; the lab separates the two.
+
+The threading design. Each thread takes a disjoint block of one random stream, by skipping ahead. Block splitting works because each normal consumes exactly one uniform, through the inverse distribution function of class 04. Skipping, called discard on the 64-bit Mersenne Twister, is linear in the skip length; a counter-based generator removes that cost when it matters.
+
+The rules file states the requirement differently: split paths into fixed-size chunks, each with its own seeded stream; the result must be bitwise independent of the thread count.
+
+Checklist for part fourteen. You should be able to recall the Longstaff–Schwartz number and the tree number, explain the two sources of the gap, and say why one-uniform-per-normal makes block splitting possible.
+
+Part fifteen. Lab brief.
+
+The lab folder is lab-07-monte-carlo-greeks, inside the Labs directory. The language is C plus plus.
+
+The task. A templated Monte Carlo engine, payoff by model by path generator by estimator, with delta, gamma and vega for European, digital and down-and-out options, computed three ways: finite differences with common random numbers, pathwise, and likelihood ratio. Plus a Longstaff–Schwartz American put. Multithreaded with the standard library's thread class, following Armstrong chapter 20 and Duffy chapters 28 and 29.
+
+Measurable output, three items. One: a table of variance per path and work-normalised root mean squared error for each estimator and payoff. Expect pathwise to fail for the digital, likelihood ratio to have the highest variance, and finite differences without common random numbers to blow up as h goes to zero. Two: the Longstaff–Schwartz put within two standard errors of the unit 5 partial differential equation price. Three: a parallel speed-up of at least 0.7 times the number of cores.
+
+Checklist for part fifteen. You should be able to state the engine's four template dimensions, the three payoffs and three estimators, and the three measurable outputs.
+
+Part sixteen. Pitfalls.
+
+The pitfalls of the deck and the rules file, merged.
+
+The error is reporting a Monte Carlo price without its standard error, or comparing estimators without normalising by cost. The correction: always give the confidence interval, and compare by variance times work, remembering that pathwise and likelihood ratio come almost free on the pricing paths while finite differences need extra revaluations.
+
+The error is finite-difference Greeks with independent random numbers, then shrinking h "for accuracy". The correction: the variance explodes as h goes to zero; use common random numbers.
+
+The error is pathwise estimators on discontinuous payoffs, digital or barrier. The correction: they converge, confidently, to the wrong number, zero for the digital; use likelihood ratio, a mixed estimator, or smoothing.
+
+The error is likelihood ratio on finely monitored paths. The correction: it is unbiased but its variance is proportional to one over Delta t; and with Euler paths, the score must use the transition density of the scheme actually simulated.
+
+The error is antithetics on non-monotone payoffs, such as a straddle. The correction: they can increase variance; check the correlation is negative.
+
+The error is a control variate with beta estimated on the same paths and the naive confidence interval reported. The correction: the bias is small and usually acceptable, but say so.
+
+The error, in Longstaff–Schwartz, is regressing on all paths including out-of-the-money ones, poor basis scaling, with S squared when S is about 100, or reporting the in-sample price as a lower bound. The correction: regress on in-the-money paths, normalise the basis by K, and price on independent paths, stating the bias direction.
+
+The error is threads sharing one random-number generator, or seeding streams 1, 2, 3 and so on without a guarantee of independence. The correction: disjoint blocks of one stream by skip-ahead, or a generator designed for independent streams, and a result that does not depend on the thread count.
+
+Part seventeen. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: the estimator and its interval. Pause. V hat sub n equals one over n times the sum of Y sub i; the 95 per cent interval is V hat sub n plus or minus 1.96 s sub n over the square root of n.
+
+Formula two: efficiency. Pause. The error is sigma times the square root of c over s; compare sigma squared times c.
+
+Formula three: mean squared error. Pause. Bias squared plus variance; only the variance shrinks with n.
+
+Formula four: antithetics. Pause. The variance of the pair mean is one half the variance of Y times one plus rho; it helps if and only if rho is negative.
+
+Formula five: control variate. Pause. Y of b equals Y minus b times X minus its mean; b star equals the covariance of X and Y over the variance of X; the variance ratio is one minus rho squared.
+
+Formula six: importance sampling. Pause. The weight is phi of Z over phi of Z minus mu, equal to e to the minus mu Z plus mu squared over two.
+
+Formula seven: stratification. Pause. The stratified variance is one over n times the sum of p sub j sigma sub j squared; the plain variance adds the sum of p sub j times mu sub j minus mu, squared.
+
+Formula eight: the central difference. Pause. V hat at theta plus h minus V hat at theta minus h, over two h; bias of order h squared.
+
+Formula nine: finite-difference variances. Pause. Independent, one over n h squared; common random numbers with a digital, one over n h; common random numbers with a call, one over n.
+
+Formula ten: the pathwise identity. Pause. The derivative of the expectation of Y equals the expectation of e to the minus r T h prime of S sub T times the partial of S sub T with respect to theta.
+
+Formula eleven: terminal-price derivatives. Pause. With respect to S sub zero, S sub T over S sub zero; with respect to sigma, S sub T times minus sigma T plus the square root of T times Z.
+
+Formula twelve: pathwise delta and vega of a call. Pause. e to the minus r T times the indicator that S sub T exceeds K, times S sub T over S sub zero; and times S sub T times minus sigma T plus root T Z.
+
+Formula thirteen: the true digital delta. Pause. e to the minus r T phi of d minus over S sub zero sigma square root of T.
+
+Formula fourteen: the likelihood-ratio identity. Pause. V prime of theta equals the expectation of h of X times the partial with respect to theta of the log of g sub theta of X.
+
+Formula fifteen: zeta. Pause. The log of x over S sub zero minus r minus one half sigma squared times T, over sigma square root of T.
+
+Formula sixteen: likelihood-ratio delta. Pause. e to the minus r T h of S sub T times Z over S sub zero sigma square root of T.
+
+Formula seventeen: the vega score. Pause. Z squared minus one over sigma, minus Z square root of T.
+
+Formula eighteen: likelihood-ratio gamma. Pause. e to the minus r T h of S sub T times Z squared minus Z sigma root T minus one, over S sub zero squared sigma squared T.
+
+Formula nineteen: the tangent recursion. Pause. The partial of S sub j plus one with respect to S sub zero equals S sub j plus one over S sub j times the partial of S sub j, which is S sub j plus one over S sub zero.
+
+Formula twenty: the path score. Pause. Z sub 1 over S sub zero sigma square root of Delta t; variance growing like one over Delta t.
+
+Formula twenty-one: Longstaff–Schwartz. Pause. V sub j equals the maximum of h sub j and C sub j, with C sub j the conditional expectation of e to the minus r Delta t V sub j plus one given S at t sub j.
+
+Part eighteen. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, the deck's three delta estimators in Python. Parameters: S sub zero and K equal to 100, r 0.05, sigma 0.2, T equal to 1, one million paths, seed 3. Draw one vector of normals, compute every S sub T once, and the discount factor. Compute the call and digital payoffs, and the delta score Z over S sub zero sigma root T. For the finite difference, with h equal to 0.5, rescale each S sub T by S sub zero plus h over S sub zero and by S sub zero minus h over S sub zero, take the digital payoff at each, subtract, discount and divide by two h. Then form four per-path estimators: pathwise call, likelihood-ratio call, likelihood-ratio digital, and finite-difference digital. For each, print the mean, plus or minus 1.96 times the standard deviation over the square root of n, and the variance per path. The trap: drawing fresh normals for the bumped prices, which destroys common random numbers.
+
+Routine two, the rules file's version. Parameters: the same S sub zero and K, but r 0.03, sigma 0.2, T equal to 1, ten to the power six paths, h equal to 0.5, seed 7. It loops over two payoffs, the call and the digital, and for each computes three estimators: finite differences with common random numbers, by re-evaluating S sub T at the bumped spots with the same Z rather than by rescaling; pathwise, which for the digital is set to a vector of zeros, because that is what the method gives; and likelihood ratio. It returns, for each payoff and estimator, the mean and the standard error, the standard deviation over the square root of n. So the two versions differ in the rate, 5 per cent against 3 per cent, in the seed, 3 against 7, in how the bump is applied, rescaling against re-evaluation, which are equivalent under geometric Brownian motion, and in what they report: the deck prints a 95 per cent half-width, 1.96 standard errors, while the rules file reports one standard error. The trap is the same: any new draw for the bumped run.
+
+Routine three, the rules file's templated engine in C plus plus. Template parameters: model, payoff, path generator and statistic. Create the statistic and a normal stream from the seed. Allocate one buffer for normals and one for the path, sized by the generator's dimension. For each of n paths: fill the normals from the stream, build the path from them, evolve it through the model, apply the payoff, and add the result to the statistic. Return the statistic. Threads: chunk c uses seed base plus c, and the statistic objects are merged in chunk order, so the result does not depend on the thread count. The trap: allocating buffers inside the path loop, or a virtual call per path, which the template design exists to avoid.
+
+Routine four, the deck's multithreaded run in C plus plus. Inputs: model, payoff, number of paths, number of threads, seed. Compute the paths per thread as paths divided by the number of threads. For each thread k: construct the generator from the same seed, skip ahead by k times the paths per thread times the normals per path, so each thread reads a disjoint block of one stream; simulate its paths into a local path buffer and add each payoff to its own partial statistic. Join the threads and merge the partials. The deck claims the same result for any thread count. The two designs differ: the deck skips ahead within one stream, the rules file seeds each fixed-size chunk with seed base plus c, while the deck's pitfall slide warns against seeding streams 1, 2, 3 without a guarantee of independence. The traps: integer division drops the remainder when the path count is not a multiple of the thread count; and skip-ahead on the Mersenne Twister costs time linear in the skip.
+
+Routine five, the deck's Longstaff–Schwartz put in Python. Input: a matrix of simulated prices, one row per path and m plus one columns, under the pricing measure; the strike, rate and step. Set the one-step discount factor and the cash flow to the put payoff at expiry. Loop backwards over the interior dates, from the second-to-last column down to the first after time zero. At each date: discount the cash flows one step, so they are values at this date; find the in-the-money paths; regress their cash flows on one, S and S squared by least squares; exercise where the intrinsic value beats the fitted continuation, replacing those cash flows by the intrinsic value. At the end, discount one more step to time zero and average. The trap: regressing on all paths instead of the in-the-money ones; and, as the pitfall slide warns, the raw basis with S squared, when S is about 100, is poorly scaled, so normalise by K, which the slide's routine does not do.
+
+Part nineteen. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Core: Glasserman, chapters 1 and 2, and chapter 4, "Variance Reduction Techniques".
+
+Core: Glasserman, chapter 7, "Estimating Sensitivities": seven point one, finite-difference approximations; seven point two, pathwise derivative estimates; seven point three, the likelihood ratio method.
+
+Core: Glasserman, chapter 8, "Pricing American Options", section eight point six, regression-based methods; and eight point seven for duality upper bounds.
+
+Supporting: Jäckel, "Variance reduction techniques" and "Greeks", which covers finite differences with path recycling, pathwise, and likelihood ratio.
+
+Model course: Haugh's IEOR E4703 notes on basic and advanced variance reduction, "Estimating the Greeks", and output analysis.
+
+Python: Hilpisch, "Monte Carlo Simulation" and "Valuation of American Options by Simulation".
+
+Intuition: Hull, ninth global edition, sections twenty-one point six and twenty-one point seven, and twenty-seven point eight, Monte Carlo simulation and American options.
+
+C plus plus lab: Armstrong, chapter 9, Monte Carlo pricing, and chapter 20, threads; Duffy, chapters 28 and 29, and 31 and 32.
+
+Exercises: the sources name no specific textbook exercise numbers.
+
+Part twenty. Self-test.
+
+Twelve questions from the deck and the rules file; where both ask the same thing, they are merged. Pause after each and answer before moving on.
+
+Question one. Show that antithetic sampling cannot hurt for a monotone payoff. Pause and answer.
+
+Question two. Derive the optimal control-variate coefficient b star and show that it reduces variance by the factor one minus rho squared. Pause and answer.
+
+Question three. Derive the bias and variance of the central finite-difference delta with and without common random numbers. What is the mean-squared-error-optimal h in each case? Pause and answer.
+
+Question four. Why does finite differences with common random numbers have variance of order one over n h for a digital? Pause and answer.
+
+Question five. Derive the pathwise vega of a call under geometric Brownian motion. Pause and answer.
+
+Question six. Why is the pathwise estimator unbiased for the call delta but not usable for the call gamma? Pause and answer.
+
+Question seven. Derive the likelihood-ratio delta score and explain why it does not need h prime. Pause and answer.
+
+Question eight. Derive the likelihood-ratio score for sigma under geometric Brownian motion. Pause and answer.
+
+Question nine. For a digital call, rank finite differences with common random numbers, pathwise, and likelihood ratio, by bias and by variance. Pause and answer.
+
+Question ten. Which estimator would you choose for the gamma of a down-and-out call, and why? Pause and answer.
+
+Question eleven. Why is the Longstaff–Schwartz price on independent, out-of-sample paths a lower bound? What gives an upper bound? Pause and answer.
+
+Question twelve. How do you make a multithreaded Monte Carlo result independent of the number of threads? Pause and answer.
+
+Part twenty-one. Glossary.
+
+Monte Carlo estimator: the sample mean of independent discounted payoffs.
+
+Standard error: the sample standard deviation divided by the square root of the number of paths.
+
+Work-normalised variance: variance per path times cost per path, the right basis for comparing estimators.
+
+Antithetic variates: pairing each normal draw with its negative, to induce negative correlation.
+
+Control variate: a correlated quantity with known mean, subtracted with an optimal coefficient to cut variance.
+
+Importance sampling: sampling from a shifted density and reweighting by the likelihood ratio.
+
+Stratified sampling: forcing equal-probability strata to be sampled in proportion, which removes between-strata variance.
+
+Common random numbers: using the same random draws for the base and bumped runs.
+
+Bump-and-revalue: estimating a Greek by finite differences of re-run prices.
+
+Pathwise method: differentiating the simulated payoff with respect to the parameter, path by path.
+
+Likelihood-ratio method: differentiating the density instead of the payoff, weighting the payoff by the score.
+
+Score: the partial derivative of the log density with respect to the parameter.
+
+Lipschitz payoff: a payoff whose change is at most proportional to the change in its input, like a call but not a digital.
+
+Digital option: a payoff that jumps from zero to a constant at the strike.
+
+Tangent recursion: the derivative of each path state, propagated forward alongside the path; forward-mode differentiation.
+
+Mixed estimator: likelihood ratio near a discontinuity and pathwise elsewhere.
+
+Longstaff–Schwartz: least-squares Monte Carlo, estimating continuation values by regression on in-the-money paths, backwards in time.
+
+Bermudan option: an option exercisable only on a discrete set of dates.
+
+Low bias: the downward bias of pricing with any sub-optimal exercise policy on independent paths.
+
+Duality upper bound: an upper bound on the American price from the dual formulation, by Haugh–Kogan and Andersen–Broadie.
+
+Skip-ahead: advancing a random stream past a block of outputs so threads read disjoint blocks.
+
+Counter-based generator: a generator whose k-th output is computed directly, making skip-ahead free.
+
+Part twenty-two. The whole topic in five lines.
+
+One: a Monte Carlo price comes with its confidence interval, error of order n to the minus one half, and estimators are compared by variance times cost; bias does not average out.
+
+Two: antithetics help when the correlation is negative, control variates cut variance by one minus rho squared, importance sampling reweights by a likelihood ratio, and stratification removes between-strata variance.
+
+Three: finite-difference Greeks are simple but biased and need common random numbers; pathwise Greeks are unbiased with low variance but need a Lipschitz payoff; likelihood-ratio Greeks are unbiased for any payoff but have high variance.
+
+Four: Longstaff–Schwartz estimates continuation values by regression, and pricing on fresh paths gives a lower bound.
+
+Five: the pathwise estimator is the derivative of the simulation code; next class computes it automatically, for all inputs at once, by running the code backwards: adjoint algorithmic differentiation.

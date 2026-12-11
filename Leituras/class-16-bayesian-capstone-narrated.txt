@@ -1,0 +1,511 @@
+Class 16. Capstone: Bayesian calibration and filtering, Markov chain Monte Carlo and particle filters, plus library integration. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 16, the capstone, of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: why a calibrated parameter is an estimate; Bayes' rule and the posterior predictive; likelihoods for discretely observed diffusions, exact, Euler, and with data augmentation; priors; the Metropolis–Hastings algorithm, its acceptance ratio, and the proof that it leaves the posterior invariant by detailed balance; reparameterisation and the Jacobian; the Gibbs sampler for a Vasicek autoregression, with its full conditionals derived; random-walk Metropolis for CIR; convergence diagnostics, split R hat and effective sample size, with their formulas; a stochastic-volatility model and why it needs a filter; the bootstrap particle filter and its unbiased likelihood estimate; particle-marginal Metropolis–Hastings; the No-U-Turn sampler through a pricer; Bayesian Heston and posterior-predictive prices; forecast coverage checks; packaging the C plus plus library for Python; the code; the pitfalls; and the self-check questions.
+
+The script has twenty-five parts. Parts one to eighteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts nineteen to twenty-five are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+This is a capstone, and it reaches back. Class 13, Vasicek and CIR by maximum likelihood and the Kalman filter, supplies the likelihoods and the point estimates that are redone here the Bayesian way. Class 15, Heston calibration and the local-against-stochastic-volatility barrier, supplies the smile, the barrier and the model-risk number. Class 08, algorithmic differentiation, is what the gradients of the No-U-Turn sampler are. Each link is named where it is used.
+
+All mathematics is spoken in words. "p of y given theta" is the density of the data y given the parameters; "the posterior of theta given the data is proportional to the likelihood times the prior" is how Bayes' rule is said. "q of theta prime given theta" is the proposal density for moving from theta to theta prime. "N of m comma v" is a normal distribution with mean m and variance v. "I G of alpha comma delta" is an inverse-gamma distribution with shape alpha and scale delta. A superscript in round brackets, "theta superscript m", or "h sub t superscript i", is the m-th draw or the i-th particle. "y one through T" is the whole data set from date one to date T. "R hat" is the convergence diagnostic and "E S S" the effective sample size. After each formula you will hear what it means.
+
+A warning about letters, because this class reuses many.
+
+Theta. The deck writes the parameter vector as vartheta, a script theta, and keeps plain theta for the long-run mean of Vasicek, CIR and Heston. The rules file writes the parameter vector as plain theta as well. Each time you will hear whether theta is the whole parameter vector or the long-run mean.
+
+Phi and psi. Phi is the log of kappa in the reparameterisation frame; phi is also the persistence of the log-variance in the stochastic-volatility model; and phi, in the CIR code, is the vector of log-parameters. Psi is the inverse hyperbolic tangent of rho in the reparameterisation frame, and psi is also the scalar summary of a chain in the diagnostics frame.
+
+Alpha and delta. Alpha of theta comma theta prime is the acceptance probability; alpha zero and delta zero are the prior shape and scale of the inverse-gamma.
+
+B and K and s. B zero and B one are prior and posterior covariance matrices in the Gibbs sampler; capital B is the between-chain variance in the diagnostics. Capital K of theta comma theta prime is the Markov transition density; K sub i is a strike. Lower-case s squared is the residual variance of the autoregression; in Bayesian Heston, s is the standard deviation of the volatility errors; s sub j squared is the variance within chain j.
+
+Counts. In the diagnostics, m is the number of chains and n the length of each; elsewhere n is the number of observations. Capital N is the number of particles. The rules file writes the total number of draws as capital S.
+
+Mu and sigma. Mu of r semicolon theta is the drift function of a diffusion; mu is also the mean of the log-variance. Sigma is the diffusion coefficient, and sigma sub eta the volatility of the log-variance.
+
+Scope notes from the source. Särkkä's "Bayesian Filtering and Smoothing" and the 2010 paper of Andrieu, Doucet and Holenstein on particle Markov chain Monte Carlo are listed as not on disk; the pseudo-marginal argument is stated, not proved. The Joshi, Denson and Downes interview book is an image-only scan, for the final review. In the CIR sampler, the prior centres are placeholders, to be set from economic reasoning, not from the data. The deck's two diagrams, the state-space graph and the library pipeline, are described in words.
+
+Part one. Where this sits, and the learning goals.
+
+Previous: class 13, Vasicek and CIR by maximum likelihood and the Kalman filter; and class 15, Heston calibration. Both gave point estimates.
+
+This class: posterior distributions for model parameters, by Metropolis–Hastings and Gibbs; latent volatility by particle filtering; particle-marginal Metropolis–Hastings; and pushing parameter uncertainty into price bands. Then the library is packaged.
+
+Next: none. This is the capstone. Use Joshi and co-authors, chapters 3 and 5, for the final review.
+
+The model course. Martin Haugh's IEOR E4703, Spring 2017, block seven, Markov chain Monte Carlo, Metropolis–Hastings and Gibbs, two and a half weeks, and block eight, particle filtering, with his notes "MCMC and Bayesian Modeling" and the SSRN tutorial, abstract 3759243. The rules file adds Capriotti's FRE 6931, "AAD and calibration", for the library-integration side.
+
+Six learning goals from the deck. One: write the likelihood of a discretely observed diffusion, exact or Euler, and a posterior with sensible priors. Two: prove that Metropolis–Hastings leaves the posterior invariant, by detailed balance, and tune a random-walk proposal. Three: derive the Gibbs sampler for a Gaussian AR one and map draws to kappa, theta and sigma. Four: diagnose convergence with split R hat and effective sample size. Five: run a bootstrap particle filter for a stochastic-volatility model and use its likelihood inside particle-marginal Metropolis–Hastings. Six: turn a posterior into a credible interval for an exotic price, and package the C plus plus kernels for Python.
+
+The rules file adds: sample with the No-U-Turn sampler, NUTS, in the NumPyro library as well as by hand; diagnose with bulk and tail effective sample size and with trace and rank plots, and report posteriors honestly; give posterior-predictive rates as well as price intervals; and ship qlib as an installable Python extension whose C plus plus likelihood kernels the samplers call.
+
+Checklist for part one. You should be able to say what classes 13 and 15 left unfinished, and list what this class adds.
+
+Part two. Motivation: a calibrated parameter is an estimate.
+
+Class 13: kappa hat for a short-rate model had a huge standard error. Class 15: Heston has flat directions. A single "calibrated" value hides that.
+
+The Bayesian view. Parameters vartheta are uncertain. Data y update a prior p of vartheta into a posterior. Bayes' rule: p of vartheta given y equals p of y given vartheta times p of vartheta, divided by p of y; and so it is proportional to L of vartheta times p of vartheta. In words: the posterior of the parameters given the data is proportional to the likelihood times the prior. The rules file writes the same with plain theta: p of theta given y is proportional to p of y given theta times p of theta.
+
+Any quantity g of vartheta, a price, a hedge ratio, a forecast, gets a posterior too. Draw vartheta superscript m from the posterior, and report the distribution of g of vartheta superscript m.
+
+The posterior predictive, from the rules file. For a future quantity y tilde, such as a 1-year rate or an option price, p of y tilde given y equals the integral of p of y tilde given theta times p of theta given y, d theta. It is approximated by drawing one y tilde for each posterior draw.
+
+The normalising constant p of y cannot be computed, but Markov chain Monte Carlo only needs the posterior up to a constant.
+
+The key idea. Model risk from class 15, local against stochastic volatility, is uncertainty across models. Bayesian calibration measures uncertainty within one model. Report both.
+
+Checklist for part two. You should be able to state Bayes' rule in words, write the posterior predictive integral, and say why the unknown constant does not matter.
+
+Part three. Likelihoods for discretely observed diffusions.
+
+Observations r zero, r Delta, and so on, up to r at n Delta. The process is Markov, so the likelihood factors: L of vartheta equals the product over t of the transition density p sub vartheta of r sub t plus Delta given r sub t.
+
+Exact, when known: the Vasicek Gaussian AR one, and the CIR non-central chi-squared, both from class 13.
+
+Euler, otherwise. For d r equals mu of r semicolon vartheta d t plus sigma of r semicolon vartheta d W, the transition density is approximately normal with mean r sub t plus mu of r sub t times Delta, and variance sigma squared of r sub t times Delta. The bias is of order Delta: fine for daily data, poor for monthly.
+
+Data augmentation. Insert latent points between the observations, sample them inside the Markov chain, and use the Euler density on the fine grid; the deck credits Eraker, and Elerian, Chib and Shephard. The rules file spells it out: insert M minus one latent points between observations, use the Euler likelihood on the fine grid, and alternate two draws, the latent path given theta and the data, and theta given the full path.
+
+The rules file's caveat. When sigma is a parameter, the fine-grid path pins it down, because the quadratic variation of a finely sampled path reveals sigma almost exactly. So the Gibbs chain mixes ever more slowly as M grows. The remedies: reparametrise, in the non-centred way, or use particle methods.
+
+Priors. Positive parameters, kappa, theta and sigma, get log-normal or gamma priors. Restrict b, equal to e to the power of minus kappa Delta, to the open interval from zero to one, for stationarity.
+
+Checklist for part three. You should be able to write the likelihood as a product of transitions, the Euler density, the data-augmentation scheme and its caveat, and the stationarity restriction on b.
+
+Part four. Metropolis–Hastings.
+
+The target is pi of vartheta, proportional to L of vartheta times p of vartheta. The proposal density is q of vartheta prime given vartheta.
+
+Step one. Propose vartheta prime drawn from q of dot given vartheta.
+
+Step two. Accept with probability alpha of vartheta comma vartheta prime, equal to the minimum of one and a ratio. The numerator of the ratio is pi of vartheta prime times q of vartheta given vartheta prime. The denominator is pi of vartheta times q of vartheta prime given vartheta. Otherwise stay at vartheta.
+
+The rules file writes the ratio with the likelihood and the prior separated: the numerator is p of y given theta prime, times p of theta prime, times q of theta given theta prime; the denominator is p of y given theta, times p of theta, times q of theta prime given theta. In words: the acceptance ratio is the likelihood times the prior times the reverse proposal at the new point, over the same three at the current point. The unknown constant p of y cancels.
+
+Why it works: detailed balance. For vartheta prime different from vartheta, the transition density is K of vartheta comma vartheta prime equals q of vartheta prime given vartheta times alpha of vartheta comma vartheta prime. Multiply by pi of vartheta. Because pi of vartheta times q of vartheta prime given vartheta, times the minimum of one and the ratio, is the minimum of pi of vartheta q of vartheta prime given vartheta and pi of vartheta prime q of vartheta given vartheta prime, we get: pi of vartheta times K of vartheta comma vartheta prime equals that minimum. The minimum is symmetric in vartheta and vartheta prime, so it also equals pi of vartheta prime times K of vartheta prime comma vartheta.
+
+Integrate over vartheta. The integral of pi of vartheta times K of vartheta comma vartheta prime, d vartheta, equals pi of vartheta prime. So pi is invariant: if the chain starts in pi, it stays in pi. With irreducibility and aperiodicity, the chain converges to pi, Greenberg chapters 6 and 7. The rules file adds: ergodic averages converge.
+
+The random-walk proposal. If q is symmetric, the proposal terms cancel, and the ratio reduces to pi of vartheta prime over pi of vartheta. Tune the step for an acceptance rate around 0.2 to 0.4 in a few dimensions; about 0.234 is the classical high-dimensional optimum. The rules file adds: tune the scale adaptively during burn-in only.
+
+Checklist for part four. You should be able to state the two steps, write the acceptance ratio in both forms, prove detailed balance and invariance, and give the target acceptance rates.
+
+Part five. Reparameterise, and remember the Jacobian.
+
+Random-walk proposals work best on an unconstrained scale: phi equals ln kappa, and ln theta, ln sigma, and the inverse hyperbolic tangent of rho.
+
+The change of variables. If the prior is specified on kappa but the chain runs on phi equal to ln kappa, the target density in phi is pi sub phi of phi equals pi sub kappa of e to the power of phi, times the absolute value of d kappa over d phi. Since kappa equals e to the power of phi, d kappa over d phi is e to the power of phi. So pi sub phi of phi equals pi sub kappa of e to the power of phi, times e to the power of phi.
+
+In log form: add phi, which is ln kappa, to the log posterior. For rho equal to the hyperbolic tangent of psi, the derivative of tanh psi is one minus tanh squared psi, so add ln of one minus tanh squared psi.
+
+What forgetting it does. It silently changes the prior; here, towards small kappa.
+
+Compute everything in logs. Ln alpha equals the minimum of zero and ln pi of vartheta prime minus ln pi of vartheta. Accept if ln U is less than ln alpha, with U uniform on zero to one.
+
+The rules file says the same: sample constrained parameters on an unconstrained scale, ln kappa and ln sigma, and add the log-Jacobian.
+
+Checklist for part five. You should be able to derive the Jacobian for the log and the hyperbolic-tangent transforms, say which way forgetting it biases kappa, and write the log-scale acceptance test.
+
+Part six. Gibbs sampling for a Vasicek AR one.
+
+Vasicek in autoregressive form, from class 13. y sub t equals r sub t plus Delta, which equals x sub t transposed times beta plus epsilon sub t. Here x sub t is the column vector one comma r sub t, beta is the column vector a comma b, and epsilon sub t is normal with mean zero and variance s squared.
+
+Conjugate priors. Beta is normal with mean beta zero and covariance B zero. S squared is inverse-gamma with shape alpha zero and scale delta zero.
+
+The full conditionals, Greenberg chapter 7, and Koop, Poirier and Tobias section eleven point three.
+
+Beta given s squared and y is normal with mean beta one and covariance B one. B one equals the inverse of the quantity B zero inverse plus X transposed X over s squared. And beta one equals B one times the quantity B zero inverse beta zero plus X transposed y over s squared. In words: the posterior precision is the prior precision plus the data precision, and the posterior mean is a precision-weighted average of the prior mean and the least-squares information.
+
+S squared given beta and y is inverse-gamma with shape alpha zero plus n over two, and scale delta zero plus one half times y minus X beta, transposed, times y minus X beta. In words: each observation adds one half to the shape, and the residual sum of squares, halved, adds to the scale.
+
+Stationarity. Truncate b to the interval from zero to one by reject-and-redraw in the beta step.
+
+Map each draw. Kappa equals minus ln b over Delta; theta equals a over one minus b; sigma squared equals two kappa s squared over one minus b squared. These are the class 13 inversions, applied draw by draw, which gives a posterior for kappa, theta and sigma at no extra cost.
+
+The rules file states the same example: the exact discretisation is a Gaussian linear regression, so a and b given s squared are normal and s squared given a and b is inverse-gamma, with the prior restricted to b between zero and one. It adds the general rule: cycle through the full conditionals p of theta sub j given all the other parameters and y, and use Metropolis-within-Gibbs for the non-conjugate blocks.
+
+The lab target: posterior means within 2 posterior standard deviations of the class 13 maximum-likelihood estimates.
+
+Checklist for part six. You should be able to write the regression form, both full conditionals with B one, beta one and the inverse-gamma parameters, the truncation, and the map back to kappa, theta and sigma.
+
+Part seven. Code: random-walk Metropolis–Hastings for CIR, with the exact likelihood.
+
+No code is read. The deck's routine has two functions.
+
+The log posterior. It takes phi, the vector of log-parameters, exponentiates it to kappa, theta and sigma, computes the CIR constant c, the degrees of freedom and the non-centralities exactly as in class 13, and sums ln two c plus the non-central chi-squared log-density. The prior is normal on phi, centred at the logs of 0.5, 0.03 and 0.05, with scale 1.0. A normal prior on the log-parameters is a log-normal prior on the parameters, so no Jacobian is needed: the prior is stated directly on the scale the chain runs on.
+
+The sampler. Start from phi zero and its log posterior. For each iteration, propose phi plus the step times three standard normals; compute the proposal's log posterior; accept if the log of a uniform is less than the difference; store the exponentiated parameters. Return the draws and the acceptance rate.
+
+The deck's notes. The prior centres are placeholders; set them from economic reasoning, not from the data. Run 4 chains from dispersed starts.
+
+The rules file's generic random-walk routine is the same algorithm for any log posterior, and it caches the current log posterior: for particle-marginal Metropolis–Hastings the current value is never recomputed.
+
+The trap. Recomputing the current state's log posterior each iteration; harmless for an exact likelihood, fatal for a particle estimate.
+
+Checklist for part seven. You should be able to describe both functions and say why no Jacobian appears.
+
+Part eight. Code: the NumPyro model and NUTS, from the rules file.
+
+The rules file writes a Vasicek model in NumPyro. Priors: kappa half-normal with scale 2.0; theta normal with mean 0.03 and standard deviation 0.03; sigma half-normal with scale 0.05. The likelihood: each next rate is normal with mean theta plus the lagged rate minus theta times e to the power of minus kappa d t, and standard deviation sigma times the square root of one minus e to the power of minus two kappa d t, over two kappa: the exact Vasicek transition.
+
+The run, commented: NUTS with 1,000 warm-up and 1,000 sampling iterations on 4 chains, a random key of zero, and d t equal to one over 252; then a summary through the ArviZ library.
+
+NUTS through a pricer. With the likelihood written in JAX's numerical library, the Heston characteristic function plus a fixed-node Fourier quadrature, JAX differentiates the log posterior, and NUTS samples kappa, theta, xi, rho and v zero from an implied-volatility error likelihood: sigma market sub i equals sigma model sub i of theta plus e sub i, with e sub i normal with mean zero and variance s squared. Here theta is the parameter vector. The same gradients are the algorithmic differentiation of class 08.
+
+The deck's Bayesian Heston, part fifteen below, uses random-walk Metropolis instead; the two sources pick different samplers for the same posterior.
+
+The trap. A Fourier quadrature with adaptive nodes is not differentiable in a stable way; the rules file specifies fixed nodes.
+
+Checklist for part eight. You should be able to state the NumPyro priors and run settings, and explain how NUTS gets its gradients.
+
+Part nine. Convergence diagnostics.
+
+Take m chains of length n, after warm-up, and a scalar summary psi. Split each chain into halves first; that is split R hat.
+
+The within-chain variance. W equals one over m times the sum over chains j of s sub j squared, the variance inside chain j.
+
+The between-chain variance. B equals n over m minus one, times the sum over j of the squared difference between chain j's mean, psi bar sub j, and the overall mean, psi bar.
+
+The pooled estimate. Var hat plus equals n minus one over n times W, plus one over n times B. And R hat equals the square root of Var hat plus over W.
+
+The reading. R hat tends to one when the chains agree. Target R hat less than 1.01, after Vehtari and co-authors, 2021. The rules file adds that the split R hat is rank-normalised, and asks for at least 4 chains from dispersed starts.
+
+Effective sample size. ESS equals m n divided by one plus two times the sum for k from one onward of rho sub k, the autocorrelations, truncated when noisy. Target ESS greater than 400. The rules file writes the numerator as S, the total number of draws, and asks for bulk and tail ESS above 400 per parameter.
+
+The Monte Carlo standard error of a posterior mean is approximately the posterior standard deviation divided by the square root of ESS.
+
+Look at trace plots and pair plots. The rules file adds rank plots. Banana-shaped posteriors, kappa against theta, signal weak identification, not a bug.
+
+Checklist for part nine. You should be able to write W, B, the pooled variance and R hat, the ESS formula, the Monte Carlo standard error, and the targets 1.01 and 400.
+
+Part ten. A stochastic-volatility model needs a filter.
+
+Daily log-returns y sub t, from FRED's SP500 series, with a latent log-variance h sub t.
+
+The model. Y sub t equals e to the power of h sub t over two, times epsilon sub t. H sub t equals mu plus phi times the quantity h sub t minus one minus mu, plus sigma sub eta times eta sub t. Epsilon and eta are independent standard normals, identically distributed over time, and the absolute value of phi is less than one. In words: the log-variance is an AR one with mean mu and persistence phi, and each return is a standard normal scaled by the volatility e to the power of h over two.
+
+The deck's diagram. The same graph as class 13: three circles, h at t minus one, h at t, h at t plus one, labelled "latent log-variance", linked by arrows marked AR one; under each, a shaded square, the returns, reached by an arrow marked e to the power of h over two times epsilon.
+
+Why the Kalman filter is no longer exact. The measurement is non-linear and non-Gaussian in h sub t.
+
+The likelihood. P of y one through T given vartheta equals the integral of the product over t of p of y sub t given h sub t times p of h sub t given h sub t minus one, over h zero through h T. It is a T-dimensional integral.
+
+Checklist for part ten. You should be able to write the stochastic-volatility model, say why the Kalman filter of class 13 does not apply, and write the likelihood as a high-dimensional integral.
+
+Part eleven. The bootstrap particle filter.
+
+N particles h sub t superscript i approximate the filtering density p of h sub t given y one through t.
+
+Step one, initialise. Draw h zero superscript i from the stationary law: normal with mean mu and variance sigma sub eta squared over one minus phi squared.
+
+Step two, propagate. Draw h sub t superscript i from the transition p of h sub t given h sub t minus one superscript i. The transition is the proposal; that is what "bootstrap" means.
+
+Step three, weight. W sub t superscript i equals p of y sub t given h sub t superscript i, which is the normal density at y sub t with mean zero and variance e to the power of h sub t superscript i.
+
+Step four, the likelihood increment. P hat of y sub t given y one through t minus one equals one over N times the sum over i of w sub t superscript i. Why: p of y sub t given the past equals the integral of p of y sub t given h sub t times p of h sub t given the past, d h sub t; the propagated particles are draws from p of h sub t given the past, so the integral is approximately the average of p of y sub t given h sub t superscript i.
+
+Step five, resample. Draw N particles with probabilities proportional to the weights, by systematic resampling. The rules file allows systematic or multinomial.
+
+The likelihood estimate. L hat equals the product over t of p hat of y sub t given the past. It is an unbiased estimator of L, after Del Moral. Its logarithm, ln L hat, is biased downward. The variance grows with T and falls like one over N. The rules file writes the same as: the log of p hat of y one through T given theta equals the sum over t of the log of the average weight.
+
+The filtered mean, from the rules file. The expectation of h sub t given y one through t is approximately the sum over i of w sub t superscript i times h sub t superscript i, divided by the sum of the weights.
+
+Checklist for part eleven. You should be able to list the five steps, justify the likelihood increment, and state which of L hat and ln L hat is unbiased.
+
+Part twelve. Code: the bootstrap particle filter.
+
+No code is read. The deck's routine takes the returns, mu, phi, sigma sub eta, the number of particles and a generator, and returns the log-likelihood estimate.
+
+The order of operations. Draw the initial particles from the stationary law. For each return: propagate every particle through the AR one with a fresh normal; compute the log-weights, minus one half times the quantity log two pi plus h plus y squared times e to the power of minus h, which is the log of the normal density with variance e to the power of h; subtract the largest log-weight and exponentiate, which stabilises the numbers; add the largest log-weight plus the log of the mean stabilised weight to the running log-likelihood; then resample systematically: one uniform, shifted by zero, one, and so on up to N minus one, all divided by N, located in the cumulative normalised weights, with indices capped at N minus one.
+
+The rules file's version is the same, with systematic resampling split into its own function.
+
+The deck's tuning rule, the lab target: choose N so that the variance of ln L hat is about one at a central parameter value, after Doucet and co-authors, 2015. And check the filter against the Kalman filter on a linear-Gaussian toy model.
+
+The trap. Exponentiating raw log-weights: they underflow to zero. Work with log-weights and subtract the maximum.
+
+Checklist for part twelve. You should be able to list the steps of the loop, explain the max-subtraction, and state the tuning rule and the Kalman check.
+
+Part thirteen. Particle-marginal Metropolis–Hastings.
+
+Replace L of vartheta in Metropolis–Hastings by the particle estimate L hat of vartheta. Keep L hat of the current state; do not re-estimate it each iteration.
+
+The acceptance probability. Alpha equals the minimum of one and a ratio. The numerator is L hat of vartheta prime times p of vartheta prime times q of vartheta given vartheta prime. The denominator is L hat of vartheta times p of vartheta times q of vartheta prime given vartheta.
+
+Why it is exact. Because L hat is unbiased, the chain targets the exact posterior, Andrieu, Doucet and Holenstein, 2010. The argument is pseudo-marginal, on an extended space of vartheta together with the random numbers used by the filter. Stated, not proved here; the paper is not on disk.
+
+Tuning N. Too few particles give a noisy L hat, and the chain sticks after a lucky overestimate: the current state carries an inflated likelihood that proposals cannot beat. Too many particles waste compute. A variance of ln L hat of about one balances them. The rules file: tune N so that the variance of ln p hat of y given theta bar is about one at a central theta bar.
+
+The output. A posterior for mu, phi and sigma sub eta, and, by storing one resampled particle path per iteration, posterior bands for h sub t, the filtered volatility.
+
+The cost. Metropolis–Hastings iterations times N times T. This is where a C plus plus kernel pays off.
+
+Checklist for part thirteen. You should be able to write the acceptance ratio, say why the current estimate must be kept, give the tuning rule, and describe the cost.
+
+Part fourteen. Posterior-predictive pricing, from the rules file.
+
+For posterior draws theta superscript s, compute V of theta superscript s, for example a barrier under Heston. Report the 90 per cent credible interval, and compare it with V of the point estimate theta hat.
+
+The reading. The width of the interval is parameter, or model-calibration, risk. It is not a bid–ask spread.
+
+Checklist for part fourteen. You should be able to describe the procedure and say what the width measures.
+
+Part fifteen. Bayesian Heston and posterior-predictive prices, from the deck.
+
+The likelihood on the class 15 smile. Sigma market sub i equals sigma Heston of K sub i, T sub i semicolon vartheta, plus e sub i, with e sub i normal with mean zero and variance s squared, and vartheta equal to kappa, theta, xi, rho and v zero. S is either fixed at a bid–ask-sized value or sampled.
+
+Priors on transformed scales: ln kappa, ln theta, ln xi, ln v zero, and the inverse hyperbolic tangent of rho, with their Jacobians. Random-walk Metropolis–Hastings with a proposal covariance taken from a pilot run.
+
+Each likelihood evaluation is a full Fourier smile, as in class 15. Vectorise across strikes and cache per maturity.
+
+The posterior-predictive price of an exotic g, for example the class 15 barrier. The deck writes p of g given the data equals the integral of g of vartheta times p of vartheta given the data, d vartheta; in practice the set of values g of vartheta superscript m, over the draws m, gives a 90 per cent credible interval.
+
+Compare with the point-calibrated price. Is it inside the interval? How wide is the interval in vega units?
+
+Checklist for part fifteen. You should be able to write the volatility-error likelihood, list the transformed parameters, and describe how draws become a credible interval for a barrier.
+
+Part sixteen. Forecast checks and library integration.
+
+Posterior-predictive coverage. For each draw, simulate the short rate over a hold-out window: p of r new given y equals the integral of p of r new given vartheta times p of vartheta given y, d vartheta. Count how often realised rates fall in the 90 per cent band; the target is about 90 per cent. Policy-rate jumps break diffusion models: coverage failures cluster at meeting dates. The rules file's warning: do not call posterior-predictive coverage "calibrated" without a hold-out window.
+
+The deck's pipeline diagram, five boxes from top to bottom joined by arrows. First, data: SOFR, the euro short-term rate, CDI, the SP500 series, and the SPX smile. Second, the C plus plus qlib kernels: likelihood, particle filter, Fourier. Third, a pybind11 module, installed with "pip install dot". Fourth, Markov chain Monte Carlo and particle-marginal Metropolis–Hastings in Python. Fifth, the outputs: posteriors, R hat, ESS, and price bands.
+
+Checklist for part sixteen. You should be able to describe the coverage check, say where its failures cluster, and walk the five stages of the pipeline.
+
+Part seventeen. Code: exposing a C plus plus likelihood with pybind11.
+
+No code is read. The deck's file includes the pybind11 headers and defines a Vasicek exact log-likelihood.
+
+The order of operations. Take an array of observed rates and kappa, theta, sigma and the spacing d t in years. Get an unchecked one-dimensional view of the array. Compute b equal to e to the power of minus kappa d t and the variance v equal to sigma squared times one minus b squared, over two kappa. Loop over consecutive pairs: the error is the next rate minus theta minus the current rate minus theta times b; add minus one half times the log of two pi v plus the squared error over v. Return the sum. Then register the function in a module named qlib.
+
+Build with CMake plus scikit-build-core so that "pip install dot" works; continuous integration runs the C plus plus tests and a Python test comparing with the NumPy version.
+
+A portability note from the deck: the pi constant it uses may need the use-math-defines macro on the Microsoft compiler.
+
+The rules file's addition is a different kernel: a CIR Euler log-likelihood, added to the bindings file, with the mean equal to the current rate plus kappa times theta minus the current rate times d t, and the variance sigma squared times the current rate times d t, and it takes pi from the C plus plus 20 numbers header instead. So the deck exposes an exact Vasicek kernel and the rules file an Euler CIR kernel; the argument order also differs, with d t last in the deck and second in the rules file.
+
+The trap. Letting the Python and C plus plus versions drift apart; the continuous-integration test that compares them is what catches it.
+
+Checklist for part seventeen. You should be able to describe the kernel's loop, the build route, and the test that ties it to the Python version.
+
+Part eighteen. Lab brief.
+
+The lab folder is lab-16-bayesian-capstone, inside the Labs directory. Python, with C plus plus likelihood kernels through pybind11.
+
+Three tasks. (a) Bayesian Vasicek and CIR on SOFR, the euro short-term rate and CDI: Metropolis–Hastings or Gibbs on kappa, theta and sigma, the posterior predictive of 1-year rates, and comparison with the class 13 maximum-likelihood estimates. (b) A stochastic-volatility model on S and P 500 returns, FRED's SP500 series: a bootstrap particle filter for the latent log-variance, then particle-marginal Metropolis–Hastings for its parameters. (c) Bayesian Heston: a posterior over kappa, theta, xi, rho and v zero from the class 15 smile with a volatility-error likelihood; push the posterior through a barrier price. Packaging: qlib as a pip-installable extension with continuous integration.
+
+Measurable output, five items. R hat below 1.01 and ESS above 400 for all parameters. Posterior means within 2 posterior standard deviations of the class 13 maximum-likelihood estimates. A particle-filter log-likelihood variance of about one at the chosen N. 90 per cent posterior-predictive coverage on a hold-out window. And a barrier-price credible interval set against the point-calibrated price.
+
+Checklist for part eighteen. You should be able to state the three tasks and the five measurable outputs.
+
+Part nineteen. Pitfalls.
+
+The deck's list and the rules file's list, merged.
+
+The error is an Euler likelihood on coarse data: biased posteriors that look precise. The rules file's version: using the Euler likelihood at monthly frequency and comparing it with exact maximum likelihood as if they were equal. The correction: exact transitions, or data augmentation.
+
+The error is forgetting the Jacobian after reparameterisation. The correction: add the log of the absolute derivative of the transform.
+
+The error is declaring convergence from one chain, from the acceptance rate alone, or from R hat alone with a low ESS. The correction: at least 4 chains, R hat below 1.01 and ESS above 400.
+
+The error is weight degeneracy in the particle filter, all the weight on one particle. The correction: resample every step, increase N, or use a better proposal.
+
+The error is weight underflow in the particle filter. The correction: work with log-weights and subtract the maximum.
+
+The error is re-estimating L hat of the current state in particle-marginal Metropolis–Hastings. The chain no longer targets the posterior, and it looks better than it is. The correction: keep the current estimate attached to the current state.
+
+The error is flat priors on kappa or sigma with weak data: improper or prior-dominated posteriors. The correction: state the priors and run prior predictive checks.
+
+The error is priors fitted to the same data, "empirical" priors, which understate uncertainty. The correction: set priors from economic reasoning.
+
+The error is reporting weakly identified directions as if precise: kappa against theta, or Heston's kappa against xi. The correction: show pair plots.
+
+The error is treating the posterior standard deviation of kappa as small because ESS is high. Identification, not Monte Carlo error, dominates. The correction: read the posterior width, not the Monte Carlo standard error.
+
+The error is calling posterior-predictive coverage "calibrated" without a hold-out window. The correction: test coverage out of sample.
+
+Part twenty. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: Bayes' rule. Pause. The posterior of the parameters given the data equals the likelihood times the prior over p of y; it is proportional to the likelihood times the prior.
+
+Formula two: the posterior predictive. Pause. P of y tilde given y equals the integral of p of y tilde given theta times p of theta given y, d theta.
+
+Formula three: the diffusion likelihood. Pause. L of vartheta equals the product over t of p sub vartheta of r sub t plus Delta given r sub t.
+
+Formula four: the Euler density. Pause. Normal with mean r sub t plus mu of r sub t times Delta and variance sigma squared of r sub t times Delta.
+
+Formula five: the acceptance probability. Pause. The minimum of one and pi of vartheta prime q of vartheta given vartheta prime, over pi of vartheta q of vartheta prime given vartheta.
+
+Formula six: the acceptance ratio with likelihood and prior. Pause. p of y given theta prime times p of theta prime times q of theta given theta prime, over p of y given theta times p of theta times q of theta prime given theta.
+
+Formula seven: detailed balance. Pause. Pi of vartheta K of vartheta comma vartheta prime equals the minimum of pi of vartheta q of vartheta prime given vartheta and pi of vartheta prime q of vartheta given vartheta prime, which equals pi of vartheta prime K of vartheta prime comma vartheta.
+
+Formula eight: invariance. Pause. The integral of pi of vartheta K of vartheta comma vartheta prime d vartheta equals pi of vartheta prime.
+
+Formula nine: the log Jacobian. Pause. Pi sub phi of phi equals pi sub kappa of e to the phi times e to the phi; add phi to the log posterior; for rho equal to tanh psi add ln of one minus tanh squared psi.
+
+Formula ten: the log acceptance test. Pause. Ln alpha equals the minimum of zero and ln pi of vartheta prime minus ln pi of vartheta; accept if ln U is less than ln alpha.
+
+Formula eleven: the beta full conditional. Pause. Normal with mean beta one and covariance B one; B one equals the inverse of B zero inverse plus X transposed X over s squared; beta one equals B one times B zero inverse beta zero plus X transposed y over s squared.
+
+Formula twelve: the s squared full conditional. Pause. Inverse-gamma with shape alpha zero plus n over two and scale delta zero plus one half the residual sum of squares, y minus X beta transposed times y minus X beta.
+
+Formula thirteen: the map back. Pause. Kappa equals minus ln b over Delta; theta equals a over one minus b; sigma squared equals two kappa s squared over one minus b squared.
+
+Formula fourteen: R hat. Pause. W is the mean within-chain variance; B equals n over m minus one times the sum of squared deviations of chain means; Var hat plus equals n minus one over n W plus B over n; R hat equals the square root of Var hat plus over W.
+
+Formula fifteen: effective sample size. Pause. ESS equals m n over one plus two times the sum of the autocorrelations rho sub k; Monte Carlo standard error equals posterior standard deviation over root ESS.
+
+Formula sixteen: the stochastic-volatility model. Pause. Y sub t equals e to the power of h sub t over two times epsilon sub t; h sub t equals mu plus phi times h sub t minus one minus mu plus sigma sub eta eta sub t.
+
+Formula seventeen: the stationary law. Pause. Normal with mean mu and variance sigma sub eta squared over one minus phi squared.
+
+Formula eighteen: the log-weight. Pause. Minus one half times ln two pi plus h plus y squared e to the power of minus h.
+
+Formula nineteen: the likelihood increment. Pause. P hat of y sub t given the past equals one over N times the sum of the weights; L hat is the product over t, unbiased, and ln L hat is biased downward.
+
+Formula twenty: the PMMH ratio. Pause. L hat of vartheta prime p of vartheta prime q of vartheta given vartheta prime, over L hat of vartheta p of vartheta q of vartheta prime given vartheta, with L hat of the current state kept.
+
+Formula twenty-one: the tuning rule. Pause. The variance of ln L hat about one at a central parameter value.
+
+Formula twenty-two: the Heston error likelihood. Pause. Sigma market sub i equals sigma Heston of K sub i, T sub i semicolon vartheta plus e sub i, with e sub i normal with mean zero and variance s squared.
+
+Part twenty-one. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, the CIR log posterior and random-walk Metropolis, part seven. Log-parameters, exact non-central chi-squared likelihood, a normal prior on the log scale, symmetric proposals, log-scale acceptance. The trap: a prior stated on the natural scale with the chain on the log scale and no Jacobian.
+
+Routine two, the Gibbs sampler for Vasicek. Build the design matrix of ones and lagged rates and the vector of next rates. Loop: draw beta from its normal full conditional, redrawing until b lies between zero and one; draw s squared from its inverse-gamma full conditional; map to kappa, theta and sigma. The trap: drawing beta with the wrong s squared, the one from before the update, or forgetting the truncation.
+
+Routine three, NumPyro and NUTS, from the rules file. The model with half-normal and normal priors and the exact Vasicek likelihood; NUTS with 1,000 warm-up and 1,000 draws on 4 chains; summarise with ArviZ. The trap: a likelihood that JAX cannot differentiate, such as an adaptive quadrature for Heston.
+
+Routine four, diagnostics. Split each chain, compute W, B, the pooled variance and R hat, the autocorrelations and ESS, and plot traces, ranks and pairs. The trap: two chains, or a high R hat ignored because the acceptance rate looks fine.
+
+Routine five, the bootstrap particle filter, part twelve. Stationary initialisation, propagate, log-weights stabilised by the maximum, accumulate the log of the mean weight, resample systematically. Check against the Kalman filter on a linear-Gaussian toy model. The trap: underflow from raw weights.
+
+Routine six, particle-marginal Metropolis–Hastings. The random-walk routine with the particle filter as the log likelihood, caching the current value and never recomputing it; tune N for a log-likelihood variance of about one. The trap: re-estimating the current state.
+
+Routine seven, Bayesian Heston and the barrier. Volatility-error likelihood over a full Fourier smile, vectorised across strikes and cached per maturity; priors on transformed scales with Jacobians; random-walk Metropolis with a pilot-run covariance, or NUTS with JAX gradients in the rules file's version; then the barrier for each draw, the 90 per cent credible interval, and the point-calibrated price for comparison. The trap: reading the interval as a bid–ask.
+
+Routine eight, the pybind11 kernel and packaging, part seventeen. The deck's exact Vasicek kernel and the rules file's Euler CIR kernel; build with CMake and scikit-build-core; continuous integration compares C plus plus and NumPy. The trap: the pi constant on the Microsoft compiler, and untested drift between the two implementations.
+
+Part twenty-two. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Main: Greenberg, "Introduction to Bayesian Econometrics", Part II: chapter 5, "Classical Simulation"; chapter 6, "Basics of Markov Chains"; chapter 7, "Simulation by MCMC Methods"; and chapter 10, "Time Series".
+
+Exercises and methods: Koop, Poirier and Tobias, "Bayesian Econometric Methods": chapter 11, "Basics of Bayesian Computation", with section eleven point three on Gibbs and Metropolis–Hastings; chapter 14, "Latent Variable Models"; chapter 17, stationary time series. The deck tags this book as the exercise source, but the sources name no specific exercise numbers.
+
+Theory: Øksendal, chapter 6, "The Filtering Problem".
+
+Free: Martin Haugh's E4703 notes, "MCMC and Bayesian Modeling", and the extended SSRN tutorial, abstract 3759243.
+
+Software documentation, from the rules file: the NumPyro documentation and the ArviZ documentation.
+
+Review: Joshi, Denson and Downes, "Quant Job Interview Questions and Answers", chapter 3 and chapter 5, on probability and numerics interview questions; an image-only scan.
+
+Optional, not on disk: Särkkä, "Bayesian Filtering and Smoothing"; and Andrieu, Doucet and Holenstein, 2010, on particle Markov chain Monte Carlo.
+
+Part twenty-three. Self-test.
+
+Eleven questions from the deck and the rules file; where both ask the same thing, they are merged. Pause after each and answer before moving on.
+
+Question one. Show that the Metropolis–Hastings kernel satisfies detailed balance with respect to the posterior, with a non-symmetric proposal. Pause and answer.
+
+Question two. Derive the Gibbs full conditionals for the Vasicek AR one form, in particular the full conditional of s squared, and the map back to kappa, theta and sigma. Pause and answer.
+
+Question three. You sample psi, the inverse hyperbolic tangent of rho, with a uniform prior on rho. What term do you add to the log target? Pause and answer.
+
+Question four. Why does Gibbs with data augmentation mix badly for sigma as the imputation grid gets finer? Pause and answer.
+
+Question five. Why is L hat, the likelihood estimate from the bootstrap particle filter, unbiased while ln L hat is biased downward, and why does particle-marginal Metropolis–Hastings only need the former? Pause and answer.
+
+Question six. In particle-marginal Metropolis–Hastings, what goes wrong if N is too small? Describe the trace plot. Pause and answer.
+
+Question seven. What happens to particle-marginal Metropolis–Hastings mixing if the variance of ln p hat is 5? If it is 0.01? Pause and answer.
+
+Question eight. Two chains give R hat equal to 1.00 but ESS equal to 40. Are you done? Pause and answer.
+
+Question nine. Split R hat equals 1.03 and bulk ESS equals 150 for kappa. What do you change, and what do you not conclude? Pause and answer.
+
+Question ten. A 90 per cent credible interval for a barrier price is wider than the bid–ask. What does that say about hedging with the point-calibrated model? Pause and answer.
+
+Question eleven. How would you combine the Bayesian credible interval for a barrier with the local-against-stochastic-volatility model-risk number from class 15? Pause and answer.
+
+Part twenty-four. Glossary.
+
+Prior: the distribution of the parameters before seeing the data.
+
+Likelihood: the density of the observed data as a function of the parameters.
+
+Posterior: the distribution of the parameters given the data, proportional to the likelihood times the prior.
+
+Posterior predictive: the distribution of a future quantity, averaged over the posterior.
+
+Credible interval: an interval holding a stated posterior probability, here 90 per cent.
+
+Markov chain Monte Carlo: sampling a distribution by running a Markov chain that has it as its invariant law.
+
+Metropolis–Hastings: propose a move, accept it with the minimum of one and the target-and-proposal ratio, otherwise stay.
+
+Detailed balance: the target times the transition density is symmetric in the two states, which makes the target invariant.
+
+Random-walk proposal: a symmetric proposal that adds noise to the current state.
+
+Jacobian adjustment: the log of the absolute derivative of a transform, added to the log target when the chain runs on a transformed scale.
+
+Gibbs sampler: cycling through draws from each block's full conditional distribution.
+
+Full conditional: the distribution of one block of parameters given all the others and the data.
+
+Conjugate prior: a prior whose full conditional stays in the same family, such as normal for regression coefficients and inverse-gamma for a variance.
+
+Data augmentation: adding latent path points between observations and sampling them inside the chain.
+
+Non-centred reparameterisation: rewriting latent variables in terms of standardised noise so the parameters and the path decouple.
+
+Split R hat: the ratio comparing pooled and within-chain variance across split chains, close to one at convergence.
+
+Effective sample size: the number of independent draws worth the same as the correlated chain.
+
+Monte Carlo standard error: the posterior standard deviation over the square root of the effective sample size.
+
+Stochastic-volatility model: returns scaled by a latent log-variance that follows an AR one.
+
+Particle filter: a set of weighted samples that tracks the distribution of a latent state through time.
+
+Bootstrap filter: a particle filter whose proposal is the state transition itself.
+
+Systematic resampling: resampling with one uniform and evenly spaced points, which keeps the variance low.
+
+Weight degeneracy: almost all the weight on a single particle.
+
+Particle-marginal Metropolis–Hastings: Metropolis–Hastings with the particle-filter likelihood estimate in place of the exact likelihood.
+
+Pseudo-marginal argument: the proof that an unbiased likelihood estimate leaves the exact posterior invariant, on an extended space including the random numbers.
+
+No-U-Turn sampler: a gradient-based Hamiltonian Monte Carlo sampler that tunes its own path length.
+
+pybind11: the library that exposes C plus plus functions to Python.
+
+Parameter risk: the spread of a price over the posterior of the parameters within one model.
+
+Model risk: the spread of a price across models that fit the same instruments.
+
+Part twenty-five. The whole topic in five lines.
+
+One: a calibrated parameter is an estimate; the posterior of the parameters given the data is proportional to the likelihood times the prior, with exact transition densities from class 13 when available and Euler or data augmentation otherwise.
+
+Two: Metropolis–Hastings works by detailed balance and needs the posterior only up to a constant; Gibbs uses conjugate full conditionals, as for the Vasicek autoregression; reparameterise and keep the Jacobian.
+
+Three: converged means R hat below 1.01 and effective sample size above 400, from several chains, plus trace and pair plots; banana shapes are weak identification, not bugs.
+
+Four: the bootstrap particle filter propagates, weights, averages and resamples; its likelihood estimate is unbiased, so particle-marginal Metropolis–Hastings is exact, with N tuned for a log-likelihood variance of about one.
+
+Five: push posteriors through prices, so the credible interval for a barrier sits next to the class 15 model-risk number; and the course ends with one library: C plus plus kernels, a Python research layer, and tests in continuous integration.

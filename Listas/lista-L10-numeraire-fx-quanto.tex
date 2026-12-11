@@ -1,0 +1,477 @@
+% L10 --- Change of numeraire, FX and quantos: exercise list with answer key (one source, two PDFs).
+% List:  pdflatex lista-L10-numeraire-fx-quanto.tex   (run twice)
+% Key:   pdflatex -jobname=lista-L10-numeraire-fx-quanto-gabarito "\def\buildkey{}\input{lista-L10-numeraire-fx-quanto.tex}"   (run twice)
+% Numbers: python Listas/check/L10-check.py reproduces and asserts every number.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts,mathtools}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,breaklines=true,frame=single,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{black!55}}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quantitative Finance and Derivatives}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List \listanum\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags.
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\resposta}[1]{\par\smallskip\noindent\textbf{Answer.}~#1}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\listanum}{L10}
+\newcommand{\listatema}{L10 --- Change of numeraire, FX and quantos}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Class 10 (change of numeraire, domestic and foreign measures,
+covered interest parity, Garman--Kohlhagen, quantos, the Brazilian cupom cambial). Eight exercises are reproduced
+verbatim from Shreve II ch.~9, Hull (9th Global ed.) chs.~5, 17 and 30, and Wystup \S1.7.11; two original
+exercises cover the Siegel effect with the foreign rho, and the onshore cupom (Carreira--Brostowicz print no
+exercises). \texttt{Listas/check/L10-check.py} reproduces and asserts every number, with Monte Carlo checks of
+the closed forms. Show every step.\par}
+
+% ---------------------------------------------------------------- Q1
+\questao{Covered interest parity and the arbitrage when it fails.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~5, Practice Question 5.14, printed p.~151 [PDF p.~151]; answer in the on-disk \textit{Student Solutions Manual}.}
+
+\textbf{5.14.} The 2-month interest rates in Switzerland and the United States are, respectively, 1\% and 2\% per
+annum with continuous compounding. The spot price of the Swiss franc is \$1.0500. The futures price for a contract
+deliverable in 2 months is also \$1.0500. What arbitrage opportunities does this create?
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $S_0$: USD per CHF; $r=2\%$ (USD), $r_f=1\%$ (CHF), $T=2/12$; $F_0$: theoretical forward/futures price.
+\end{notacao}
+\passo{1 (CIP)}{Replication: borrow $e^{-r_fT}$ CHF, convert, and you hold 1 CHF at $T$ after the CHF interest.
+Equivalently, $F_0=S_0e^{(r-r_f)T}=1.05\,e^{0.01\times2/12}=1.051751$.}
+\passo{2 (direction)}{The quoted $1.0500<1.051751$: CHF for delivery is too cheap, so buy CHF forward
+(long futures) and sell CHF spot (short the synthetic forward).}
+\passo{3 (cash flows per CHF borrowed)}{Today: borrow 1 CHF at 1\%, sell it for \$1.0500, invest at 2\%. In two
+months: receive $1.05e^{0.02/6}=\$1.053506$; owe $e^{0.01/6}=1.001668$ CHF, bought through the futures at
+$1.0500$: cost $\$1.051751$. Profit $\$0.001754$ per CHF, riskless (ignoring the daily settlement of futures,
+which Hull treats as negligible here).}
+\resposta{The futures is underpriced by $0.001751$ USD/CHF; a Swiss arbitrageur sells CHF spot for USD, invests the
+USD at 2\%, and buys CHF back in the futures market, locking in $0.001754$ USD per CHF borrowed. The Student
+Solutions Manual gives the same theoretical price $1.0518$ and the same strategy.}
+\refbib{\texttt{rules/10\_numeraire-fx-quanto.md} (Covered interest parity); class-10 deck; Hull \S5.10.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{A Garman--Kohlhagen put.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~17, Practice Question 17.7, printed p.~402 [PDF p.~402]; answer in the on-disk \textit{Student Solutions Manual}.}
+
+\textbf{17.7.} Calculate the value of an eight-month European put option on a currency with a strike price of 0.50.
+The current exchange rate is 0.52, the volatility of the exchange rate is 12\%, the domestic risk-free interest rate
+is 4\% per annum, and the foreign risk-free interest rate is 8\% per annum.
+\begin{refmaterial}
+Hull eq.~(17.12), printed p.~399: $p=Ke^{-rT}N(-d_2)-S_0e^{-r_fT}N(-d_1)$, with
+$d_1=\dfrac{\ln(S_0/K)+(r-r_f+\sigma^2/2)T}{\sigma\sqrt T}$, $d_2=d_1-\sigma\sqrt T$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\passo{1 (inputs)}{$S_0=0.52$, $K=0.50$, $r=0.04$, $r_f=0.08$, $\sigma=0.12$, $T=0.6667$; $\sigma\sqrt T=0.09798$.}
+\passo{2 ($d$'s)}{$d_1=\frac{\ln1.04+(0.04-0.08+0.0072)\times0.6667}{0.09798}=\frac{0.039221-0.021867}{0.09798}=0.1771$,
+$d_2=0.1771-0.0980=0.0791$.}
+\passo{3 (price)}{$N(-d_2)=0.4685$, $N(-d_1)=0.4297$, so
+\[p=0.50e^{-0.02667}(0.4685)-0.52e^{-0.05333}(0.4297)=0.016224 .\]}
+\passo{4 (check)}{The call with the same inputs is $0.022374$ and $c-p=S_0e^{-r_fT}-Ke^{-rT}$ holds to machine precision.}
+\resposta{$p=0.0162$ (domestic currency per unit of foreign currency), as in the Student Solutions Manual.}
+\refbib{\texttt{rules/10\_numeraire-fx-quanto.md} (Garman--Kohlhagen); Hull \S17.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{Put--call symmetry between two currencies.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~17, Practice Question 17.8, printed p.~402 [PDF p.~402]; answer in the on-disk \textit{Student Solutions Manual}.}
+
+\textbf{17.8.} Show that the formula in equation (17.12) for a put option to sell one unit of currency A for currency B
+at strike price $K$ gives the same value as equation (17.11) for a call option to buy $K$ units of currency B for
+currency A at strike price $1/K$.
+\begin{refmaterial}
+Hull, printed p.~399: (17.11) $c=S_0e^{-r_fT}N(d_1)-Ke^{-rT}N(d_2)$; (17.12) $p=Ke^{-rT}N(-d_2)-S_0e^{-r_fT}N(-d_1)$;
+$d_1=\frac{\ln(S_0/K)+(r-r_f+\sigma^2/2)T}{\sigma\sqrt T}$, $d_2=d_1-\sigma\sqrt T$. $S_0$ is the value of one unit of the
+foreign currency in domestic currency, $r$ and $r_f$ the domestic and foreign rates for maturity $T$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $S_0$: units of B per unit of A; $r_A,r_B$: rates; $1/S_0$: units of A per unit of B; same $\sigma$ for both
+quotes (Itô: $\ln(1/S)=-\ln S$).
+\end{notacao}
+\passo{1 (put in B)}{Viewed from B (domestic B, foreign A), (17.12) gives the value in B of the right to sell 1 A for $K$ B:
+$p_B=Ke^{-r_BT}N(-d_2)-S_0e^{-r_AT}N(-d_1)$, $d_{1,2}=\frac{\ln(S_0/K)+(r_B-r_A\pm\sigma^2/2)T}{\sigma\sqrt T}$.}
+\passo{2 (call in A)}{Viewed from A (domestic A, foreign B), spot $1/S_0$, strike $1/K$: one call to buy 1 B for $1/K$ A
+is worth, in A, $c_A=\frac1{S_0}e^{-r_BT}N(d_1')-\frac1Ke^{-r_AT}N(d_2')$ with
+$d_1'=\frac{\ln(K/S_0)+(r_A-r_B+\sigma^2/2)T}{\sigma\sqrt T}=-d_2$ and $d_2'=d_1'-\sigma\sqrt T=-d_1$.}
+\passo{3 (match)}{$K$ such calls (to buy $K$ units of B for 1 unit of A) are worth $Kc_A$ in A, i.e.\ $S_0Kc_A$ in B:
+$S_0Kc_A=Ke^{-r_BT}N(-d_2)-S_0e^{-r_AT}N(-d_1)=p_B$. Both contracts exchange 1 A for $K$ B at $T$ when that is
+favourable, so they must have the same value; numerically ($S_0=1.30$, $K=1.25$, $r_A=3\%$, $r_B=5\%$, $\sigma=11\%$,
+$T=0.75$) both equal $0.02088035$ B.}
+\resposta{Using $d_1'=-d_2$, $d_2'=-d_1$, $S_0K\,c_A(1/S_0,1/K)=p_B(S_0,K)$; the two formulas agree.}
+\refbib{\texttt{rules/10\_numeraire-fx-quanto.md} (Garman--Kohlhagen, put--call symmetry); Hull \S17.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{Volatility of a ratio of assets under a change of numeraire.}
+\fonte{S.~E.~Shreve, \textit{Stochastic Calculus for Finance II: Continuous-Time Models}, Springer (2004), Ch.~9,
+Exercise 9.3, printed p.~400 [PDF p.~420]; solution in the on-disk solution manual.}
+
+\textbf{Exercise 9.3 (Change in volatility caused by change of numéraire).} Let $S(t)$ and $N(t)$ be the prices of two
+assets, denominated in a common currency, and let $\sigma$ and $\nu$ denote their volatilities, which we assume are
+constant. We assume also that the interest rate $r$ is constant. Then
+\[
+dS(t)=rS(t)\,dt+\sigma S(t)\,d\widetilde W_1(t),\qquad dN(t)=rN(t)\,dt+\nu N(t)\,d\widetilde W_3(t),
+\]
+where $\widetilde W_1(t)$ and $\widetilde W_3(t)$ are Brownian motions under the risk-neutral measure $\widetilde{\mathbb P}$. We
+assume these Brownian motions are correlated, with $d\widetilde W_1(t)\,d\widetilde W_3(t)=\rho\,dt$ for some constant $\rho$.
+\begin{enumerate}[label=(\roman*)]
+\item Show that $S^{(N)}(t)=\frac{S(t)}{N(t)}$ has volatility $\gamma=\sqrt{\sigma^2-2\rho\sigma\nu+\nu^2}$. In other words,
+show that there exists a Brownian motion $\widetilde W_4$ under $\widetilde{\mathbb P}$ such that
+\[
+\frac{dS^{(N)}(t)}{S^{(N)}(t)}=(\text{Something})\,dt+\gamma\,d\widetilde W_4(t).
+\]
+\item Show how to construct a Brownian motion $\widetilde W_2(t)$ under $\widetilde{\mathbb P}$ that is independent of
+$\widetilde W_1(t)$ such that $dN(t)$ may be written as
+\[
+dN(t)=rN(t)\,dt+\nu N(t)\big[\rho\,d\widetilde W_1(t)+\sqrt{1-\rho^2}\,d\widetilde W_2(t)\big].
+\]
+\item Using Theorem 9.2.2, determine the volatility vector of $S^{(N)}(t)$. In other words, find a vector $(v_1,v_2)$ such
+that
+\[
+dS^{(N)}(t)=S^{(N)}(t)\big[v_1\,d\widetilde W_1^{(N)}(t)+v_2\,d\widetilde W_2^{(N)}(t)\big],
+\]
+where $\widetilde W_1(t)$ and $\widetilde W_2(t)$ are independent Brownian motions under $\widetilde{\mathbb P}^{(N)}$. Show that
+\[
+\sqrt{v_1^2+v_2^2}=\sqrt{\sigma^2-2\rho\sigma\nu+\nu^2}.
+\]
+\end{enumerate}
+\begin{refmaterial}
+Shreve II, (9.2.5), printed p.~378: $\widetilde W_j^{(N)}(t)=-\int_0^t\nu_j(u)\,du+\widetilde W_j(t)$, $j=1,\dots,d$.
+Theorem 9.2.2 (Change of risk-neutral measure), printed p.~379: ``Let $S(t)$ and $N(t)$ be the prices of two assets
+denominated in a common currency, and let $\sigma(t)=(\sigma_1(t),\dots,\sigma_d(t))$ and $\nu(t)=(\nu_1(t),\dots,\nu_d(t))$ denote
+their respective volatility vector processes: $d(D(t)S(t))=D(t)S(t)\sigma(t)\cdot d\widetilde W(t)$,
+$d(D(t)N(t))=D(t)N(t)\nu(t)\cdot d\widetilde W(t)$. Take $N(t)$ as the numéraire, so the price of $S(t)$ becomes
+$S^{(N)}(t)=\frac{S(t)}{N(t)}$. Under the measure $\widetilde{\mathbb P}^{(N)}$, the process $S^{(N)}(t)$ is a martingale. Moreover,
+$dS^{(N)}(t)=S^{(N)}(t)[\sigma(t)-\nu(t)]\cdot d\widetilde W^{(N)}(t)$.'' (9.2.9)
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\passo{1 (i)}{$N(t)=N(0)\exp\{\nu\widetilde W_3(t)+(r-\frac12\nu^2)t\}$, so Itô on $1/N$ gives
+$d(N^{-1})=N^{-1}[-\nu\,d\widetilde W_3-(r-\nu^2)\,dt]$. The product rule:
+\[
+dS^{(N)}=N^{-1}dS+S\,d(N^{-1})+dS\,d(N^{-1})=S^{(N)}\big[(\nu^2-\rho\sigma\nu)\,dt+\sigma\,d\widetilde W_1-\nu\,d\widetilde W_3\big].
+\]
+Let $\widetilde W_4=(\sigma\widetilde W_1-\nu\widetilde W_3)/\gamma$: a continuous martingale with
+$d\widetilde W_4\,d\widetilde W_4=(\sigma^2-2\rho\sigma\nu+\nu^2)\,dt/\gamma^2=dt$, hence a Brownian motion by Lévy's theorem,
+and $dS^{(N)}/S^{(N)}=(\nu^2-\rho\sigma\nu)\,dt+\gamma\,d\widetilde W_4$.}
+\passo{2 (ii)}{For $-1<\rho<1$ set $\widetilde W_2=(\widetilde W_3-\rho\widetilde W_1)/\sqrt{1-\rho^2}$. Then
+$d\widetilde W_2\,d\widetilde W_2=(1-2\rho^2+\rho^2)\,dt/(1-\rho^2)=dt$ and $d\widetilde W_2\,d\widetilde W_1=(\rho-\rho)\,dt/\sqrt{1-\rho^2}=0$,
+so $(\widetilde W_1,\widetilde W_2)$ is a two-dimensional Brownian motion (Lévy), and $\widetilde W_3=\rho\widetilde W_1+\sqrt{1-\rho^2}\widetilde W_2$
+gives the stated $dN$.}
+\passo{3 (iii)}{With $r$ constant, $D(t)S(t)$ and $D(t)N(t)$ have volatility vectors $\sigma(t)=(\sigma,0)$ and
+$\nu(t)=(\rho\nu,\sqrt{1-\rho^2}\nu)$. By (9.2.9), $(v_1,v_2)=\sigma-\nu=(\sigma-\rho\nu,\,-\sqrt{1-\rho^2}\,\nu)$, with
+$\widetilde W^{(N)}_j$ independent under $\widetilde{\mathbb P}^{(N)}$, and
+$v_1^2+v_2^2=\sigma^2-2\rho\sigma\nu+\rho^2\nu^2+(1-\rho^2)\nu^2=\sigma^2-2\rho\sigma\nu+\nu^2$.}
+\resposta{$\gamma=\sqrt{\sigma^2-2\rho\sigma\nu+\nu^2}$ under both measures; only the drift changes (from $\nu^2-\rho\sigma\nu$
+under $\widetilde{\mathbb P}$ to $0$ under $\widetilde{\mathbb P}^{(N)}$). Agrees with the solution manual.}
+\refbib{\texttt{rules/10\_numeraire-fx-quanto.md} (Numeraire change); Shreve II \S9.2; Hull ch.~28 (Problem 28.13 is
+the same volatility rule).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{The quanto call in Shreve's foreign-exchange model.}
+\fonte{S.~E.~Shreve, \textit{Stochastic Calculus for Finance II: Continuous-Time Models}, Springer (2004), Ch.~9,
+Exercise 9.5, printed pp.~401--402 [PDF pp.~421--422]; solution in the on-disk solution manual.}
+
+\textbf{Exercise 9.5 (Quanto option).} A \emph{quanto option} pays off in one currency the price in another currency of
+an underlying asset without taking the currency conversion into account. For example, a quanto call on a British
+asset struck at \$25 would pay \$5 if the price of the asset upon expiration of the option is £30. To compute the payoff
+of the option, the price 30 is treated as if it were dollars, even though it is pounds sterling.
+
+In this problem we consider a quanto option in the foreign exchange model of Section 9.3. We take the domestic and
+foreign interest rates to be constants $r$ and $r^f$, respectively, and we assume that $\sigma_1>0$, $\sigma_2>0$, and
+$\rho\in(-1,1)$ are likewise constant.
+\begin{enumerate}[label=(\roman*)]
+\item From (9.3.14), show that $S(t)=S(0)\exp\{\sigma_1\widetilde W_1(t)+(r-\frac12\sigma_1^2)t\}$.
+\item From (9.3.16), show that
+$Q(t)=Q(0)\exp\{\sigma_2\rho\widetilde W_1(t)+\sigma_2\sqrt{1-\rho^2}\,\widetilde W_2(t)+(r-r^f-\frac12\sigma_2^2)t\}$.
+\item Show that
+\[
+\frac{S(t)}{Q(t)}=\frac{S(0)}{Q(0)}\exp\Big\{\sigma_4\widetilde W_4(t)+\big(r-a-\tfrac12\sigma_4^2\big)t\Big\},
+\]
+where $\sigma_4=\sqrt{\sigma_1^2-2\rho\sigma_1\sigma_2+\sigma_2^2}$, $a=r-r^f+\rho\sigma_1\sigma_2-\sigma_2^2$, and
+$\widetilde W_4(t)=\frac{\sigma_1-\sigma_2\rho}{\sigma_4}\widetilde W_1(t)-\frac{\sigma_2\sqrt{1-\rho^2}}{\sigma_4}\widetilde W_2(t)$ is a
+Brownian motion.
+\item Consider a quanto call that pays off $\big(\frac{S(T)}{Q(T)}-K\big)^+$ units of domestic currency at time $T$. (Note that
+$\frac{S(T)}{Q(T)}$ is denominated in units of foreign currency, but in this payoff it is treated as if it is a number of
+units of domestic currency.) Show that if at time $t\in[0,T]$ we have $\frac{S(t)}{Q(t)}=x$, then the price of the quanto
+call at this time is
+\[
+q(t,x)=xe^{-a\tau}N(d_+(\tau,x))-e^{-r\tau}KN(d_-(\tau,x)),
+\]
+where $\tau=T-t$ and $d_\pm(\tau,x)=\frac1{\sigma_4\sqrt\tau}\big[\log\frac xK+\big(r-a\pm\frac12\sigma_4^2\big)\tau\big]$.
+(Hint: Argue that this is a case of formula (5.5.12).)
+\end{enumerate}
+\begin{refmaterial}
+Shreve II \S9.3 (printed pp.~382--385): $W=(W_1,W_2)$ is a two-dimensional Brownian motion; $S(t)$ is a stock
+price in domestic currency; $Q(t)$ is the exchange rate, units of domestic currency per unit of foreign currency;
+$\widetilde W_3(t)=\int_0^t\rho\,d\widetilde W_1+\int_0^t\sqrt{1-\rho^2}\,d\widetilde W_2$ (9.3.11). Under the domestic
+risk-neutral measure $\widetilde{\mathbb P}$, with $R(t)\equiv r$, $R^f(t)\equiv r^f$:
+(9.3.14) $dS(t)=S(t)[R(t)\,dt+\sigma_1(t)\,d\widetilde W_1(t)]$;
+(9.3.16) $dQ(t)=Q(t)[(R(t)-R^f(t))\,dt+\sigma_2(t)\rho(t)\,d\widetilde W_1(t)+\sigma_2(t)\sqrt{1-\rho^2(t)}\,d\widetilde W_2(t)]
+=Q(t)[(R(t)-R^f(t))\,dt+\sigma_2(t)\,d\widetilde W_3(t)]$.
+\S5.5.2 (printed pp.~237--238): for $S(t)=S(0)\exp\{\sigma\widetilde W(t)+(r-a-\frac12\sigma^2)t\}$ (5.5.8) with constant dividend
+rate $a$, the call price is $c(t,x)=xe^{-a\tau}N(d_+(\tau,x))-e^{-r\tau}KN(d_-(\tau,x))$ (5.5.12), with
+$d_\pm(\tau,x)=\frac1{\sigma\sqrt\tau}\big[\log\frac xK+(r-a\pm\frac12\sigma^2)\tau\big]$ (5.5.11).
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\passo{1 (i)}{$d\ln S=dS/S-\frac12(dS/S)^2=(r-\frac12\sigma_1^2)\,dt+\sigma_1\,d\widetilde W_1$; integrate.}
+\passo{2 (ii)}{$(dQ/Q)^2=\sigma_2^2(\rho^2+1-\rho^2)\,dt=\sigma_2^2\,dt$, so
+$d\ln Q=(r-r^f-\frac12\sigma_2^2)\,dt+\sigma_2\rho\,d\widetilde W_1+\sigma_2\sqrt{1-\rho^2}\,d\widetilde W_2$; integrate.}
+\passo{3 (iii)}{Subtract: $\ln\frac{S(t)}{Q(t)}-\ln\frac{S(0)}{Q(0)}=(\sigma_1-\sigma_2\rho)\widetilde W_1-\sigma_2\sqrt{1-\rho^2}\widetilde W_2
++(r^f-\frac12\sigma_1^2+\frac12\sigma_2^2)t$. The martingale part is $\sigma_4\widetilde W_4$; $\widetilde W_4$ is a continuous
+martingale with quadratic variation $[(\sigma_1-\sigma_2\rho)^2+\sigma_2^2(1-\rho^2)]t/\sigma_4^2=t$, a Brownian motion by
+Lévy's theorem. For the drift: $r-a-\frac12\sigma_4^2=r^f-\rho\sigma_1\sigma_2+\sigma_2^2-\frac12\sigma_1^2+\rho\sigma_1\sigma_2-\frac12\sigma_2^2
+=r^f-\frac12\sigma_1^2+\frac12\sigma_2^2$. \checkmark}
+\passo{4 (iv)}{By (iii), under $\widetilde{\mathbb P}$ the process $X=S/Q$ is a geometric Brownian motion with volatility
+$\sigma_4$ and drift $r-a$: exactly (5.5.8) with dividend rate $a$. The payoff $(X(T)-K)^+$ is paid in domestic
+currency and priced by $\widetilde{\mathbb E}[e^{-r\tau}(X(T)-K)^+\mid\mathcal F(t)]$, which (5.5.9)--(5.5.12) evaluate as
+$q(t,x)=xe^{-a\tau}N(d_+)-e^{-r\tau}KN(d_-)$ with $\sigma=\sigma_4$.}
+\passo{5 (numerical check)}{With $r=4\%$, $r^f=2\%$, $\sigma_1=25\%$, $\sigma_2=10\%$, $\rho=0.3$, $S/Q=100/1.2$, $K=80$,
+$T=1$: $\sigma_4=0.239792$, $a=0.0175$, $q=10.3486$; a $2\times10^6$-path simulation of $(S,Q)$ gives $10.338$
+(within 4 standard errors).}
+\resposta{$S/Q$ behaves like a stock paying dividend yield $a=r-r^f+\rho\sigma_1\sigma_2-\sigma_2^2$ with volatility $\sigma_4$; the
+quanto call is the Black--Scholes call with that yield. Agrees with the solution manual.}
+\refbib{\texttt{rules/10\_numeraire-fx-quanto.md} (Quanto); Shreve II \S9.3, \S5.5.2; Hull ch.~30.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{A gold call paid in yen.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~30, Practice Question 30.8, printed p.~725 [PDF p.~725]; answer in the on-disk \textit{Student Solutions Manual}.}
+
+\textbf{30.8.} A call option provides a payoff at time $T$ of $\max(S_T-K,0)$ yen, where $S_T$ is the dollar price of
+gold at time $T$ and $K$ is the strike price. Assuming that the storage costs of gold are zero and defining other
+variables as necessary, calculate the value of the contract.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $P(t,T)$: yen price of a yen zero-coupon bond; $P_{\mathrm{USD}}(t,T)$: dollar zero-coupon bond.
+\item $F_t$: dollar forward price of gold for maturity $T$ ($F_T=S_T$), volatility $\sigma_F$.
+\item $G_t$: forward exchange rate, dollars per yen, for maturity $T$, volatility $\sigma_G$; $\rho$: correlation of $F$ and $G$.
+\item $\Q^{\mathrm{USD}}_T,\Q^{\mathrm{JPY}}_T$: forward measures with numeraires $P_{\mathrm{USD}}(t,T)$ and (in dollars) $X_tP(t,T)$, $X$ = dollars per yen.
+\end{notacao}
+\passo{1 (pricing measure)}{The payoff is in yen, so use the yen numeraire $P(t,T)$: value in yen
+$=P(0,T)\,\E^{\mathrm{JPY}}_T[\max(S_T-K,0)]$.}
+\passo{2 (density)}{Expressed in dollars both numeraires are traded: $P_{\mathrm{USD}}(t,T)$ and $X_tP(t,T)$. Their ratio
+$X_tP(t,T)/P_{\mathrm{USD}}(t,T)=G_t$ (CIP), so $\frac{d\Q^{\mathrm{JPY}}_T}{d\Q^{\mathrm{USD}}_T}=\frac{G_T}{G_0}$.}
+\passo{3 (drift of $F$)}{Under $\Q^{\mathrm{USD}}_T$, $F$ and $G$ are martingales: $dF/F=\sigma_F\,dW_F$, $dG/G=\sigma_G\,dW_G$,
+$dW_FdW_G=\rho\,dt$. The density $G_T/G_0$ has volatility $\sigma_G$, so by Girsanov $dW_F=dW^{\mathrm{JPY}}_F+\rho\sigma_G\,dt$ and
+$dF/F=\rho\sigma_F\sigma_G\,dt+\sigma_F\,dW_F^{\mathrm{JPY}}$. Hence $\E^{\mathrm{JPY}}_T[S_T]=F_0e^{\rho\sigma_F\sigma_GT}$, and $S_T$ is lognormal
+with log-variance $\sigma_F^2T$.}
+\passo{4 (Black formula)}{
+\[
+c=P(0,T)\big[F_0e^{\rho\sigma_F\sigma_GT}N(d_1)-KN(d_2)\big]\ \text{yen},\qquad
+d_{1,2}=\frac{\ln(F_0e^{\rho\sigma_F\sigma_GT}/K)\pm\sigma_F^2T/2}{\sigma_F\sqrt T};
+\]
+with zero storage costs and no income, $F_0=S_0/P_{\mathrm{USD}}(0,T)$.}
+\resposta{$c=P(0,T)[\E_T(S_T)N(d_1)-KN(d_2)]$ yen with $\E_T(S_T)=F_0e^{\rho\sigma_F\sigma_GT}$. The Student Solutions Manual
+writes the same Black formula with Hull's quanto adjustment; $e^{\rho\sigma_F\sigma_GT}\approx1+\rho\sigma_F\sigma_GT$ is
+its first-order version. The sign: if gold (in USD) is high when the yen is strong ($\rho>0$ with $G$ in USD per
+yen), receiving the gold price \emph{in yen} is worth more.}
+\refbib{\texttt{rules/10\_numeraire-fx-quanto.md} (Numeraire change; Quanto); Hull \S28.4, \S30.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{A Nikkei quanto paid in dollars: value and hedge.}
+\fonte{J.~C.~Hull, \textit{Options, Futures, and Other Derivatives}, 9th ed.\ (Global Edition), Pearson (2018),
+Ch.~30, Further Question 30.10, printed p.~726 [PDF p.~726]; Further Questions are not in the Student Solutions
+Manual (no answer on disk).}
+
+\textbf{30.10.} Consider an instrument that will pay off $S$ dollars in 2 years, where $S$ is the value of the Nikkei
+index. The index is currently 20,000. The yen/dollar exchange rate is 100 (yen per dollar). The correlation between
+the exchange rate and the index is 0.3 and the dividend yield on the index is 1\% per annum. The volatility of the
+Nikkei index is 20\% and the volatility of the yen/dollar exchange rate is 12\%. The interest rates (assumed constant)
+in the US and Japan are 4\% and 2\%, respectively.
+\begin{enumerate}[label=(\alph*)]
+\item What is the value of the instrument?
+\item Suppose that the exchange rate at some point during the life of the instrument is $Q$ and the level of the index
+is $S$. Show that a US investor can create a portfolio that changes in value by approximately $\Delta S$ dollar when
+the index changes in value by $\Delta S$ yen by investing $S$ dollars in the Nikkei and shorting $SQ$ yen.
+\item Confirm that this is correct by supposing that the index changes from 20,000 to 20,050 and the exchange rate
+changes from 100 to 99.7.
+\item How would you delta hedge the instrument under consideration?
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $Q$: yen per dollar; $X=1/Q$: dollars per yen; $\rho_{SQ}=0.3$, so $\rho_{SX}=-0.3$; $r_{\mathrm{USD}}=4\%$, $r_{\mathrm{JPY}}=2\%$, $q=1\%$.
+\end{notacao}
+\passo{1 (drift under the dollar measure)}{Under $\Q^{\mathrm{JPY}}$: $dS/S=(r_{\mathrm{JPY}}-q)\,dt+\sigma_SdW_S$. The dollar money-market
+measure has density (relative to $\Q^{\mathrm{JPY}}$) driven by the volatility of $Q$ (yen value of the dollar account), so
+$dW_S=dW_S^{\mathrm{USD}}+\rho_{SQ}\sigma_Q\,dt$ and $dS/S=(r_{\mathrm{JPY}}-q+\rho_{SQ}\sigma_S\sigma_Q)\,dt+\sigma_S\,dW_S^{\mathrm{USD}}$; equivalently
+$r_{\mathrm{JPY}}-q-\rho_{SX}\sigma_S\sigma_X$, the rules-file formula with $X$ in dollars per yen.}
+\passo{2 (a)}{Quanto forward $\E^{\mathrm{USD}}[S_T]=20{,}000\,e^{(0.02-0.01+0.3\times0.2\times0.12)\times2}=20{,}000\,e^{0.0344}=20{,}699.97$.
+Value $V=e^{-0.04\times2}\times20{,}699.97=20{,}000\,e^{-0.0456}=\$19{,}108.48$. (A Monte Carlo under $\Q^{\mathrm{JPY}}$ reweighted by
+the density confirms the forward.)}
+\passo{3 (b)}{Invest $S$ dollars: they buy $SQ$ yen of index, i.e.\ $Q$ index units; short $SQ$ yen. The net yen
+position is $Q\,S_{\text{new}}-SQ=Q\,\Delta S$ yen, worth $Q\Delta S/Q_{\text{new}}\approx\Delta S$ dollars. The initial value is
+$S-SQ/Q=0$ and the net yen exposure is zero, so exchange-rate moves have no first-order effect.}
+\passo{4 (c)}{$100$ units; index value $100\times20{,}050=2{,}005{,}000$ yen; minus $2{,}000{,}000$ yen owed: $5{,}000$ yen,
+i.e.\ $5{,}000/99.7=\$50.15\approx\Delta S=50$.}
+\passo{5 (d)}{$V_t=e^{-r_{\mathrm{USD}}(T-t)}S_te^{(r_{\mathrm{JPY}}-q+\rho_{SQ}\sigma_S\sigma_Q)(T-t)}$, so $\partial V/\partial S=V/S$ dollars per index point
+($0.955424$ at $t=0$). Hold $\partial V/\partial S$ units of the (b) portfolio: invest $S\,\partial V/\partial S$ dollars in the Nikkei
+and short $SQ\,\partial V/\partial S$ yen, rebalancing as $S$, $Q$ and $t$ change.}
+\resposta{(a) \$19,108.48; (c) gain \$50.15 against $\Delta S=50$; (d) hedge with $0.9554\times$ the (b) portfolio, rebalanced.
+The quanto adjustment is $+\rho_{SQ}\sigma_S\sigma_Q=+0.72\%$ a year because $Q$ is quoted in yen per dollar.}
+\refbib{\texttt{rules/10\_numeraire-fx-quanto.md} (Quanto, sign check; Common pitfalls, sign flips with the quote);
+Hull \S30.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{The foreign-paying digital by a change of measure.}
+\fonte{U.~Wystup, \textit{FX Options and Structured Products}, 2nd ed., Wiley (2017), \S1.7.11 Exercises,
+``Foreign Digital Value via Change of Measure'', printed p.~152 [PDF p.~175]; no answer given (the book states that
+solutions to the exercises are not part of the book).}
+
+\textbf{Foreign Digital Value via Change of Measure} Derive Equation (168) by calculating the expected value of the
+payoff (166) and a change of measure.
+\begin{refmaterial}
+Wystup \S1.7.2, printed p.~77: digital options pay off $v(T;S_T)=\mathbb I_{\{\phi S_T\ge\phi K\}}$ domestic paying (165),
+$w(T;S_T)=S_T\mathbb I_{\{\phi S_T\ge\phi K\}}$ foreign paying (166), with values $v(t;x)=e^{-r_d\tau}\N(\phi d_-)$ (167) and
+$w(t;x)=xe^{-r_f\tau}\N(\phi d_+)$ (168). Model (\S1.4.1): $S_t=S_0\exp\{(r_d-r_f-\frac12\sigma^2)t+\sigma W_t\}$ under the
+domestic risk-neutral measure; $\tau=T-t$; $d_\pm=\frac{\ln(x/K)+(r_d-r_f\pm\frac12\sigma^2)\tau}{\sigma\sqrt\tau}$; $\phi=\pm1$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\passo{1 (expectation)}{$w(t;x)=e^{-r_d\tau}\E^d\big[S_T\mathbb I_{\{\phi S_T\ge\phi K\}}\mid S_t=x\big]$.}
+\passo{2 (change of measure)}{$Z=\frac{S_Te^{-(r_d-r_f)\tau}}x=\exp\{\sigma(W_T-W_t)-\frac12\sigma^2\tau\}$ has $\E^dZ=1$; it is the
+density $d\Q^f/d\Q^d$ of the foreign measure (numeraire: foreign account converted to domestic). So
+$w=e^{-r_d\tau}xe^{(r_d-r_f)\tau}\E^d[Z\mathbb I]=xe^{-r_f\tau}\,\Q^f(\phi S_T\ge\phi K)$.}
+\passo{3 (law under $\Q^f$)}{By Girsanov $W^f_s=W_s-\sigma s$ is a $\Q^f$-Brownian motion, so
+$\ln S_T=\ln x+(r_d-r_f+\frac12\sigma^2)\tau+\sigma(W^f_T-W^f_t)$. Then
+$\Q^f(\phi S_T\ge\phi K)=\Q^f\big(\phi\,\varepsilon\ge-\phi d_+\big)=\N(\phi d_+)$, $\varepsilon\sim N(0,1)$.}
+\resposta{$w(t;x)=xe^{-r_f\tau}\N(\phi d_+)$, i.e.\ (168). Check: $x=1.10$, $K=1.12$, $r_d=4\%$, $r_f=2.5\%$, $\sigma=8\%$,
+$\tau=0.5$, call: $w=0.475123$; Monte Carlo $0.4746$. Note $w-Kv$ is the vanilla call, consistent with (167).}
+\refbib{\texttt{rules/10\_numeraire-fx-quanto.md} (Domestic and foreign measures); Shreve II \S9.3.3; Wystup \S1.7.2.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{Siegel's effect, the foreign measure and the foreign rho.}
+\origem{original exercise on domestic/foreign measures and Garman--Kohlhagen Greeks, built on
+\texttt{rules/10\_numeraire-fx-quanto.md} (``Domestic and foreign measures'', ``Garman--Kohlhagen'', Self-check
+questions 1--3) and the class-10 deck; Shreve II \S9.3.3.}
+
+Let $X_t$ (USD per EUR) satisfy $dX/X=(r_d-r_f)\,dt+\sigma\,dW^d$ under $\Q^d$, with $X_0=1.10$, $r_d=4\%$, $r_f=2.5\%$,
+$\sigma=8\%$, $T=1$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that $\frac{d\Q^f}{d\Q^d}\big|_{\mathcal F_T}=\frac{X_TB^f_T}{X_0B^d_T}$ defines the EUR risk-neutral measure, and that under
+$\Q^f$ the drift of $X$ is $r_d-r_f+\sigma^2$ while $Y=1/X$ has drift $r_f-r_d$.
+\item Compute $F=\E^d[X_T]$, $1/F$, and $\E^d[1/X_T]$. Why is $\E^d[1/X_T]\ne1/F$ not an arbitrage?
+\item Prove that the foreign rho of a Garman--Kohlhagen call and put is $\rho_f=-TX_0\Delta_S$, with $\Delta_S$ the spot delta.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\passo{1 (a)}{$X_tB^f_t/B^d_t$ (EUR account in USD, discounted) is a $\Q^d$-martingale, positive, with mean $X_0$:
+$Z_T=\frac{X_TB^f_T}{X_0B^d_T}=\exp\{\sigma W^d_T-\frac12\sigma^2T\}$ is a density. Prices in EUR divided by $B^f$ are
+$\Q^f$-martingales because $\E^f[V_T/(X_TB^f_T)]=\E^d[V_T/(X_0B^d_T)]=V_0/X_0$ for any USD price $V$. Girsanov:
+$W^f=W^d-\sigma t$, so $dX/X=(r_d-r_f+\sigma^2)\,dt+\sigma\,dW^f$. Itô on $Y=1/X$:
+$dY/Y=-dX/X+(dX/X)^2=(r_f-r_d)\,dt-\sigma\,dW^f$.}
+\passo{2 (b)}{$F=1.10e^{0.015}=1.116624$, $1/F=0.895556$. $1/X_T=X_0^{-1}\exp\{-\sigma W^d_T-(r_d-r_f-\frac12\sigma^2)T\}$, so
+$\E^d[1/X_T]=X_0^{-1}e^{-(r_d-r_f)T+\sigma^2T}=e^{\sigma^2T}/F=0.901306$ (Jensen, factor $e^{0.0064}=1.006421$). No arbitrage:
+the EUR-per-USD forward $1/F$ equals $\E^f[1/X_T]$, the expectation under the measure whose numeraire is the EUR
+account; $\Q^d$ is the wrong measure for a EUR-denominated payoff.}
+\passo{3 (c)}{$V=\phi[X_0e^{-r_fT}N(\phi d_1)-Ke^{-r_dT}N(\phi d_2)]$, $\partial d_1/\partial r_f=\partial d_2/\partial r_f=-\sqrt T/\sigma$.
+\[
+\frac{\partial V}{\partial r_f}=\phi\big[-TX_0e^{-r_fT}N(\phi d_1)\big]+\big[X_0e^{-r_fT}n(d_1)-Ke^{-r_dT}n(d_2)\big]\Big(-\frac{\sqrt T}{\sigma}\Big);
+\]
+the second bracket vanishes ($X_0e^{-r_fT}n(d_1)=Ke^{-r_dT}n(d_2)$). Hence $\rho_f=-TX_0\,\phi e^{-r_fT}N(\phi d_1)=-TX_0\Delta_S$ for both
+$\phi=\pm1$ (checked by finite differences at $K=1.12$).}
+\resposta{$F=1.116624$, $1/F=0.895556$, $\E^d[1/X_T]=0.901306$; $\rho_f=-TX_0\Delta_S$.}
+\refbib{\texttt{rules/10\_numeraire-fx-quanto.md}; Shreve II \S9.3.3 and Exercise 9.4; Wystup \S1.4.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{The onshore dollar rate (cupom cambial) from DOL, DI1 and PTAX.}
+\origem{original exercise on onshore covered interest parity in Brazil, built on
+\texttt{rules/10\_numeraire-fx-quanto.md} (``Brazil: the cupom cambial'') and the class-10 deck; Carreira and
+Brostowicz, \textit{Brazilian Derivatives and Securities}, chs.~5--6; B3 Curves Manual.}
+
+On a trade date the PTAX is $5.4000$ BRL/USD. The DOL futures for the next expiry, $du=21$ business days and
+$dc=30$ calendar days ahead, settles at $5.4270$. The DI1 (Pré) rate for that date is $11.50\%$ per year, business/252
+compounded. Term SOFR for the same period is $4.30\%$ (linear ACT/360).
+\begin{enumerate}[label=(\alph*)]
+\item Derive $F_{\text{DOL}}=S\,\frac{(1+r_{\text{pre}})^{du/252}}{1+c\,dc/360}$ by replication, stating each leg's convention.
+\item Compute the cupom $c$ and its spread over SOFR.
+\item Compute $\partial c/\partial F_{\text{DOL}}$ for a $+0.0010$ move in the futures, and the DOL level at which $c$ would equal SOFR.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\passo{1 (a)}{At $t=0$ borrow USD 1 onshore at the cupom (linear 360), sell it at $S$ for $S$ BRL, invest at the Pré
+rate (exponential, 252 business days): at $T$ hold $S(1+r_{\text{pre}})^{du/252}$ BRL and owe $1+c\,dc/360$ USD.
+Selling DOL forward for that USD amount locks the BRL cost $F(1+c\,dc/360)$. No arbitrage gives the formula.}
+\passo{2 (b)}{$(1.115)^{21/252}=1.009112$; $c=\big(\frac{5.4\times1.009112}{5.4270}-1\big)\frac{360}{30}=4.9104\%$; spread over SOFR
+$=61.0$ bp.}
+\passo{3 (c)}{$\partial c/\partial F=-\frac{S(1+r_{\text{pre}})^{du/252}}{F^2}\frac{360}{dc}$, so $+0.0010$ in the futures moves $c$ by
+$-22.2$ bp: short tenors magnify basis noise by $360/dc=12$. $c=\text{SOFR}$ requires
+$F=5.4\times1.009112/(1+0.043/12)=5.429751$.}
+\resposta{$c=4.91\%$ (ACT/360 linear), $61$ bp over SOFR: a price of onshore dollar funding, convertibility and
+country risk, not an arbitrage. Sensitivity $-22.2$ bp per $0.0010$ BRL/USD.}
+\refbib{\texttt{rules/10\_numeraire-fx-quanto.md} (Brazil: the cupom cambial; Common pitfalls); Carreira--Brostowicz
+chs.~5--6.}
+\end{sol}
+
+\end{document}

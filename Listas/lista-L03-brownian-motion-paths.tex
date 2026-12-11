@@ -1,0 +1,735 @@
+% =============================================================================
+% L03 --- Brownian motion and path construction: exercise list with answer key (one source, two PDFs).
+%
+%   List:        pdflatex -interaction=nonstopmode -halt-on-error lista-L03-brownian-motion-paths.tex   (2x)
+%   Answer key:  pdflatex -interaction=nonstopmode -halt-on-error -jobname=lista-L03-brownian-motion-paths-gabarito
+%                         "\def\buildkey{}\input{lista-L03-brownian-motion-paths.tex}"                    (2x)
+%   Check:       pdffonts <pdf>  (Type 1, uni = yes);  python check/L03-check.py (every number)
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}   % Type 1 vector fonts (replaces PK bitmaps)
+\usepackage{cmap}      % ToUnicode CMap -> copyable text and accents
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{comment}
+% One cut file per job: parallel builds in one folder would otherwise share comment.cut and
+% swap solutions. Redefine DefaultCutFileName; overriding CommentCutFile alone is reset by comment.sty.
+\def\DefaultCutFileName{\def\CommentCutFile{\jobname.cut}}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{black!30},showstringspaces=false}
+
+% ====================== CONFIGURATION ======================
+\newif\ifsolucoes
+\ifdefined\buildkey\solucoestrue\else\solucoesfalse\fi
+
+\newcommand{\disciplina}{Stochastic Calculus for Quant Finance and Derivatives}
+\newcommand{\listatema}{L03 --- Brownian motion and path construction}
+\newcommand{\espacoresol}{4.5cm}   % height of the solving space in the blank list
+
+% ====================== MACHINERY ======================
+\ifsolucoes\includecomment{sol}\else\excludecomment{sol}\fi
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize\disciplina}
+\rhead{\footnotesize List L03\ifsolucoes{} --- Solutions\fi}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+
+\setlist{topsep=2pt,itemsep=2pt}
+\newcounter{questao}
+% Equations are numbered per question, (Q<question>.<n>), so they never collide with the
+% books' own numbers, which keep their printed tags, e.g. (3.6.9).
+\renewcommand{\theequation}{Q\thequestao.\arabic{equation}}
+
+\newcommand{\questao}[1]{\refstepcounter{questao}\setcounter{equation}{0}\medskip\needspace{5\baselineskip}\noindent
+  \textbf{Question \thequestao.}~#1\par}
+\newcommand{\fonte}[1]{\par\noindent{\small\textit{Source:} #1}\par\smallskip}
+\newcommand{\origem}[1]{\par\noindent{\small\sloppy\textit{Origin:} #1\par}\smallskip}
+\newenvironment{refmaterial}{\par\smallskip\noindent\begingroup\small\textbf{Referenced material.}~}{\endgroup\par\smallskip}
+\newenvironment{notacao}{\par\smallskip\noindent\textbf{Notation.}\begin{itemize}[leftmargin=1.4em,topsep=1pt,itemsep=0pt]\small}{\end{itemize}}
+\allowdisplaybreaks
+\emergencystretch=2em
+
+\newcommand{\resolespaco}{\ifsolucoes\else\par\textit{Solution:}\vspace{\espacoresol}\par\fi}
+\newcommand{\passo}[2]{\par\smallskip\noindent\textbf{Step #1.}~#2}
+\newcommand{\refbib}[1]{\par\smallskip\noindent{\footnotesize\color{black!60}\textbf{Ref:} #1}}
+
+% Course macros
+\newcommand{\E}{\mathbb E}
+\newcommand{\tE}{\widetilde{\mathbb E}}
+\newcommand{\PP}{\mathbb P}
+\newcommand{\tP}{\widetilde{\mathbb P}}
+\newcommand{\F}{\mathcal F}
+\newcommand{\ind}{\mathbb 1}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+
+% =============================================================================
+\begin{document}
+\begin{center}
+  {\Large\bfseries \disciplina}\\[2pt]
+  {\large Exercise list: \listatema}\ifsolucoes\\[2pt]\textit{Solutions}\fi
+\end{center}
+\vspace{2pt}
+
+{\footnotesize\noindent\textbf{Instructions.} Eleven exercises on Class 03 (\texttt{rules/03\_brownian-motion-paths.md}, deck
+\texttt{Aula/class-03/}\allowbreak\texttt{class-03-brownian-motion-paths.tex}): Gaussian structure and moments, the Cholesky
+(incremental) construction, martingales of Brownian motion, variations of a path, the Markov property, the
+Brownian bridge, PCA and bridge path builders, the reflection principle, first-passage times with and without
+drift, and exit times. Ten are book exercises (Shreve~II, Klebaner, Arguin, Steele), reproduced verbatim after a
+source line; anything a statement refers to follows it in a \emph{Referenced material} block. One exercise
+(Question~7) is original and is marked as such. Difficulty: Questions 1--3 basic, 4--8 medium, 9--11 hard
+(Question~9 is medium--hard). Every number in the answer key is reproduced and asserted by
+\texttt{Listas/check/L03-check.py}. Show every step.\par}
+
+% ---------------------------------------------------------------- Q1
+\questao{Brownian moments.}
+\fonte{L.-P. Arguin, \textit{A First Course in Stochastic Calculus}, AMS 2021, Ch.~3, Exercise 3.1,
+printed p.~64 [PDF p.~81]; no answer given in the book. Basic.}
+\textbf{3.1. Brownian moments.} Use the definition of Brownian motion to compute the following moments:
+\begin{enumerate}[label=(\alph*)]
+\item $\E[B_t^6]$.
+\item $\E[(B_{t_2}-B_{t_1})(B_{t_3}-B_{t_2})]$ if $t_1<t_2<t_3$.
+\item $\E[B_s^2B_t^2]$ if $s<t$.
+\item $\E[B_sB_t^3]$ if $s<t$.
+\item $\E[B_s^{100}B_t^{101}]$.
+\end{enumerate}
+\begin{refmaterial}
+Arguin, Definition 2.25 (printed p.~37 [PDF p.~54]): ``A process $(B_t,t\ge0)$ has the distribution of a
+standard Brownian motion if and only if the following hold: (1) It is a Gaussian process. (2) It has mean 0
+and covariance $\E[B_tB_s]=s\wedge t$. (3) Its paths $t\mapsto B_t(\omega)$ are continuous for $\omega$ in a set
+of probability one.''
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $B$: standard Brownian motion; $0\le s<t$; $Y:=B_t-B_s$.
+\item $Z\sim N(0,1)$; $(2k-1)!!=1\cdot3\cdots(2k-1)$.
+\end{notacao}
+\passo{1 --- Gaussian moments}{For $Z\sim N(0,1)$, integration by parts with $z\varphi(z)=-\varphi'(z)$ gives
+$\E Z^{2k}=\int z^{2k-1}\,z\varphi(z)\,dz=(2k-1)\int z^{2k-2}\varphi(z)\,dz=(2k-1)\E Z^{2k-2}$, so
+$\E Z^{2k}=(2k-1)!!$ and odd moments vanish by symmetry. For $X\sim N(0,v)$, $X\overset{d}{=}\sqrt v Z$, hence
+\begin{equation}
+\E X^2=v,\qquad \E X^4=3v^2,\qquad \E X^6=15v^3,\qquad \E X^{2k+1}=0.\label{q1:mom}
+\end{equation}}
+\passo{2 --- independent increments from the definition}{$(B_s,Y)$ is a linear image of the Gaussian vector
+$(B_s,B_t)$, hence Gaussian with mean $0$ and
+$\Cov(B_s,Y)=\E[B_sB_t]-\E[B_s^2]=s\wedge t-s=0$. Jointly Gaussian and uncorrelated means independent, so
+$Y\sim N(0,t-s)$ is independent of $B_s\sim N(0,s)$. The same computation for $t_1<t_2<t_3$ gives
+$\Cov(B_{t_2}-B_{t_1},B_{t_3}-B_{t_2})=(t_2-t_2)-(t_1-t_1)=0$.}
+\passo{3 --- (a)}{$B_t\sim N(0,t)$, so by \eqref{q1:mom} $\E[B_t^6]=15t^3$.}
+\passo{4 --- (b)}{By Step 2 the two increments are independent with mean $0$:
+$\E[(B_{t_2}-B_{t_1})(B_{t_3}-B_{t_2})]=\E[B_{t_2}-B_{t_1}]\,\E[B_{t_3}-B_{t_2}]=0$.}
+\passo{5 --- (c)}{Expand $B_t^2=(B_s+Y)^2$ and use independence and \eqref{q1:mom}:
+\[
+\E[B_s^2B_t^2]=\E B_s^4+2\E B_s^3\,\E Y+\E B_s^2\,\E Y^2=3s^2+0+s(t-s)=2s^2+st.
+\]}
+\passo{6 --- (d)}{Likewise
+\[
+\E[B_sB_t^3]=\E B_s^4+3\E B_s^3\,\E Y+3\E B_s^2\,\E Y^2+\E B_s\,\E Y^3=3s^2+3s(t-s)=3st.
+\]}
+\passo{7 --- (e)}{$(-B_s,-B_t)$ is Gaussian with the same mean $0$ and covariance as $(B_s,B_t)$, hence has the
+same law. The moment is finite (polynomial moments of Gaussians are finite), and
+$\E[B_s^{100}B_t^{101}]=\E[(-B_s)^{100}(-B_t)^{101}]=-\E[B_s^{100}B_t^{101}]$, so it equals $0$, for every
+$s,t\ge0$.}
+\par\textbf{Answer.} (a) $15t^3$; (b) $0$; (c) $2s^2+st$; (d) $3st$; (e) $0$. (Check script: exact
+Gauss--Hermite quadrature at $s=0.7$, $t=1.9$.)
+\refbib{rules/03\_brownian-motion-paths.md, ``Definition''; deck class-03, ``Definition and three sample paths'';
+Arguin \S2.3--3.1; Shreve~II \S3.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q2
+\questao{The incremental construction is a Cholesky factorisation.}
+\fonte{F.~C. Klebaner, \textit{Introduction to Stochastic Calculus with Applications}, 3rd ed., Imperial College
+Press 2012, Ch.~3, Exercise 3.7, printed p.~89 [PDF p.~104]; no answer given in the book. Basic.}
+\textbf{Exercise 3.7:} Let $B(t)$ be a Brownian motion and $0\le t_1,\ldots\le t_n$. Give a matrix $A$, such that
+$(B(t_1),B(t_2),\ldots,B(t_n))^T=A(Z_1,\ldots,Z_n)^T$, where $Z_i$'s are standard normal variables. Hence give the
+covariance matrix of $(B(t_1),B(t_2),\ldots,B(t_n))$. Here $^T$ stands for transpose, and the vectors are column
+vectors.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $t_0:=0\le t_1\le\dots\le t_n$; $\delta_j:=t_j-t_{j-1}\ge0$; $D_j:=B(t_j)-B(t_{j-1})$.
+\item $A=(A_{ij})_{i,j=1}^n$; $C_{ik}:=\Cov(B(t_i),B(t_k))$.
+\end{notacao}
+\passo{1 --- telescoping}{$B(t_0)=B(0)=0$, so $B(t_i)=\sum_{j=1}^iD_j$. By the definition of Brownian motion the
+$D_j$ are independent, $D_j\sim N(0,\delta_j)$.}
+\passo{2 --- normalising}{For $\delta_j>0$ put $Z_j:=D_j/\sqrt{\delta_j}$; for $\delta_j=0$ ($D_j=0$) let $Z_j$ be
+any $N(0,1)$ variable independent of everything else. Then $Z_1,\dots,Z_n$ are i.i.d.\ $N(0,1)$ and
+$D_j=\sqrt{\delta_j}\,Z_j$ in both cases.}
+\passo{3 --- the matrix}{Hence $B(t_i)=\sum_{j\le i}\sqrt{\delta_j}\,Z_j$, i.e.
+\begin{equation}
+A_{ij}=\begin{cases}\sqrt{t_j-t_{j-1}}, & j\le i,\\ 0,& j>i,\end{cases}\qquad
+A=\begin{pmatrix}\sqrt{\delta_1}&0&\cdots&0\\ \sqrt{\delta_1}&\sqrt{\delta_2}&\cdots&0\\ \vdots&&\ddots&\\
+\sqrt{\delta_1}&\sqrt{\delta_2}&\cdots&\sqrt{\delta_n}\end{pmatrix}.\label{q2:A}
+\end{equation}}
+\passo{4 --- covariance}{With $\Cov(Z)=I$, $C=\Cov(AZ)=AA^T$, and
+\[
+C_{ik}=\sum_{j=1}^{n}A_{ij}A_{kj}=\sum_{j\le\min(i,k)}\delta_j=t_{\min(i,k)}=\min(t_i,t_k).
+\]}
+\passo{5 --- Cholesky}{$A$ is lower triangular with diagonal $\sqrt{\delta_i}$; when $0<t_1<\dots<t_n$ the diagonal
+is positive and $C$ is positive definite, so by uniqueness \eqref{q2:A} \emph{is} the Cholesky factor of $C$. Multiplying
+by $A$ is a cumulative sum, $O(n)$ work, which is why the incremental builder is the cheap one.
+Example (check script): $t=(0.5,1,2,4)$ gives $\sqrt\delta=(0.7071,0.7071,1,1.4142)$ and
+$AA^T=\bigl(\min(t_i,t_k)\bigr)$, equal to \texttt{numpy.linalg.cholesky} of $C$.}
+\par\textbf{Answer.} $A_{ij}=\sqrt{t_j-t_{j-1}}\,\ind_{\{j\le i\}}$ ($t_0=0$); covariance matrix
+$\bigl(\min(t_i,t_k)\bigr)_{i,k}$.
+\refbib{rules/03\_brownian-motion-paths.md, ``PCA construction'' and code patterns (\texttt{incremental});
+deck class-03, ``Three path builders, one law''; Glasserman \S3.1; Arguin \S2.2 (Cholesky).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q3
+\questao{$W^2(t)-t$ is a martingale.}
+\fonte{S.~E. Shreve, \textit{Stochastic Calculus for Finance II: Continuous-Time Models}, Springer 2004, Ch.~3,
+Exercise 3.2, printed p.~117 [PDF p.~137]; solution in the on-disk S-II solution manual. Basic.}
+\textbf{Exercise 3.2.} Let $W(t)$, $t\ge0$, be a Brownian motion, and let $\F(t)$, $t\ge0$, be a filtration for
+this Brownian motion. Show that $W^2(t)-t$ is a martingale. (Hint: For $0\le s\le t$, write $W^2(t)$ as
+$(W(t)-W(s))^2+2W(t)W(s)-W^2(s)$.)
+\begin{refmaterial}
+Shreve~II, Definition 3.3.3 (printed p.~97 [PDF p.~117]): Let $(\Omega,\F,\PP)$ be a probability space on which is
+defined a Brownian motion $W(t)$, $t\ge0$. A \emph{filtration for the Brownian motion} is a collection of
+$\sigma$-algebras $\F(t)$, $t\ge0$, satisfying: (i) (Information accumulates) For $0\le s<t$, every set in $\F(s)$ is
+also in $\F(t)$. In other words, there is at least as much information available at the later time $\F(t)$ as there
+is at the earlier time $\F(s)$. (ii) (Adaptivity) For each $t\ge0$, the Brownian motion $W(t)$ at time $t$ is
+$\F(t)$-measurable. In other words, the information available at time $t$ is sufficient to evaluate the Brownian
+motion $W(t)$ at that time. (iii) (Independence of future increments) For $0\le t<u$, the increment $W(u)-W(t)$ is
+independent of $\F(t)$. In other words, any increment of the Brownian motion after time $t$ is independent of the
+information available at time $t$.
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $M(t):=W^2(t)-t$; $0\le s\le t$; $\E_s[\cdot]:=\E[\cdot\mid\F(s)]$.
+\end{notacao}
+\passo{1 --- adapted and integrable}{$M(t)$ is a Borel function of the $\F(t)$-measurable $W(t)$, hence
+$\F(t)$-measurable; $\E|M(t)|\le\E W^2(t)+t=2t<\infty$.}
+\passo{2 --- decomposition}{The hint is the identity $W^2(t)=(W(t)-W(s))^2+2W(t)W(s)-W^2(s)$ (expand the square).
+Take $\E_s$ of each term:
+\begin{itemize}[leftmargin=1.4em]
+\item $(W(t)-W(s))^2$ is independent of $\F(s)$ (Def.~3.3.3(iii)), so
+$\E_s[(W(t)-W(s))^2]=\E[(W(t)-W(s))^2]=t-s$.
+\item $W(s)$ is $\F(s)$-measurable (taking out what is known), and $W(t)=W(s)+(W(t)-W(s))$ with the increment
+independent of $\F(s)$ and of mean $0$: $\E_s[2W(t)W(s)]=2W(s)\bigl(W(s)+0\bigr)=2W^2(s)$.
+\item $\E_s[W^2(s)]=W^2(s)$.
+\end{itemize}}
+\passo{3 --- conclusion}{Summing, $\E_s[W^2(t)]=t-s+2W^2(s)-W^2(s)=W^2(s)+t-s$, so
+$\E_s[W^2(t)-t]=W^2(s)-s$, i.e.\ $\E_s M(t)=M(s)$.}
+\par\textbf{Answer.} $\E[W^2(t)-t\mid\F(s)]=W^2(s)-s$ for $0\le s\le t$; with Step~1, $W^2-t$ is a martingale.
+The on-disk S-II solution manual gives the same argument. (Check script: $\E[W_t^2-t\mid W_s=x]=x^2-s$ by quadrature.)
+\refbib{rules/03\_brownian-motion-paths.md, ``Martingales''; deck class-03, ``Markov property and the exponential
+martingale''; Shreve~II \S3.3, Theorem 3.3.4.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q4
+\questao{First and cubic variation of a Brownian path.}
+\fonte{S.~E. Shreve, \textit{Stochastic Calculus for Finance II}, Springer 2004, Ch.~3, Exercise 3.4, printed
+pp.~117--118 [PDF pp.~137--138]; solution in the on-disk S-II solution manual. Medium.}
+\textbf{Exercise 3.4 (Other variations of Brownian motion).} Theorem 3.4.3 asserts that if $T$ is a positive number
+and we choose a partition $\Pi$ with points $0=t_0<t_1<t_2<\dots<t_n=T$, then as the number $n$ of partition points
+approaches infinity and the length of the longest subinterval $\|\Pi\|$ approaches zero, the sample quadratic variation
+\[
+\sum_{j=0}^{n-1}\bigl(W(t_{j+1})-W(t_j)\bigr)^2
+\]
+approaches $T$ for almost every path of the Brownian motion $W$. In Remark 3.4.5, we further showed that
+$\sum_{j=0}^{n-1}\bigl(W(t_{j+1})-W(t_j)\bigr)(t_{j+1}-t_j)$ and $\sum_{j=0}^{n-1}(t_{j+1}-t_j)^2$ have limit zero. We
+summarize these facts by the multiplication rules
+\[
+dW(t)\,dW(t)=dt,\qquad dW(t)\,dt=0,\qquad dt\,dt=0. \tag{3.10.1}
+\]
+\begin{enumerate}[label=(\roman*)]
+\item Show that as the number $m$ of partition points approaches infinity and the length of the longest subinterval
+approaches zero, the sample first variation
+\[
+\sum_{j=0}^{n-1}\bigl|W(t_{j+1})-W(t_j)\bigr|
+\]
+approaches $\infty$ for almost every path of the Brownian motion $W$. (Hint:
+\[
+\sum_{j=0}^{n-1}\bigl(W(t_{j+1})-W(t_j)\bigr)^2\le\max_{0\le k\le n-1}\bigl|W(t_{k+1})-W(t_k)\bigr|\cdot
+\sum_{j=0}^{n-1}\bigl|W(t_{j+1})-W(t_j)\bigr|.)
+\]
+\item Show that as the number $n$ of partition points approaches infinity and the length of the longest subinterval
+approaches zero, the sample cubic variation
+\[
+\sum_{j=0}^{n-1}\bigl|W(t_{j+1})-W(t_j)\bigr|^3
+\]
+approaches zero for almost every path of the Brownian motion $W$.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $D_j:=W(t_{j+1})-W(t_j)$, $\delta_j:=t_{j+1}-t_j$; $Q_\Pi:=\sum_jD_j^2$, $V_\Pi:=\sum_j|D_j|$,
+$K_\Pi:=\sum_j|D_j|^3$, $m_\Pi:=\max_k|D_k|$.
+\item $\Omega_0$: the event of probability one on which $Q_\Pi\to T$ (Theorem 3.4.3, as stated).
+\end{notacao}
+\passo{1 --- the maximal increment vanishes}{Fix a path $\omega$ with $t\mapsto W(t,\omega)$ continuous. A continuous
+function on the compact $[0,T]$ is uniformly continuous: for $\varepsilon>0$ there is $\eta>0$ with
+$|W(u)-W(v)|<\varepsilon$ whenever $|u-v|<\eta$. If $\|\Pi\|<\eta$ then $m_\Pi<\varepsilon$. Hence
+$m_\Pi\to0$ as $\|\Pi\|\to0$, for every path.}
+\passo{2 --- (i)}{Each $D_j^2=|D_j|\,|D_j|\le m_\Pi|D_j|$, so $Q_\Pi\le m_\Pi V_\Pi$ (the hint). On $\Omega_0$,
+$m_\Pi>0$ eventually (otherwise $Q_\Pi=0$), and
+\[
+V_\Pi\ \ge\ \frac{Q_\Pi}{m_\Pi}\ \longrightarrow\ \frac{T}{0^+}=+\infty .
+\]
+Equivalently: if $V_\Pi$ stayed bounded by $L$ along the partitions on a set of positive probability, then
+$Q_\Pi\le Lm_\Pi\to0$ there, contradicting $Q_\Pi\to T>0$ a.s.}
+\passo{3 --- (ii)}{$|D_j|^3=|D_j|\,D_j^2\le m_\Pi D_j^2$, so $0\le K_\Pi\le m_\Pi Q_\Pi\to0\cdot T=0$ on $\Omega_0$.}
+\passo{4 --- the rates (expectations)}{With $D_j=\sqrt{\delta_j}Z_j$, $Z_j$ i.i.d.\ $N(0,1)$:
+$\E|Z|=2\int_0^\infty z\varphi(z)dz=\sqrt{2/\pi}$ and $\E|Z|^3=2\int_0^\infty z^3\varphi(z)dz=2\sqrt{2/\pi}$
+(since $\int_0^\infty z^3e^{-z^2/2}dz=2$). Therefore
+\[
+\E V_\Pi=\sqrt{\tfrac2\pi}\sum_j\sqrt{\delta_j},\quad \Var V_\Pi=\Bigl(1-\tfrac2\pi\Bigr)T,\quad
+\E K_\Pi=2\sqrt{\tfrac2\pi}\sum_j\delta_j^{3/2}\le2\sqrt{\tfrac2\pi}\,T\sqrt{\|\Pi\|}.
+\]
+On a uniform grid $\delta_j=T/n$: $\E V_\Pi=\sqrt{2nT/\pi}\uparrow\infty$ with bounded variance (so $V_\Pi\to\infty$ in
+probability by Chebyshev), and $\E K_\Pi=2\sqrt{2/\pi}\,T^{3/2}n^{-1/2}\to0$. For $T=1$, $n=10^4$:
+$\E V_\Pi=79.79$, $\Var V_\Pi=0.3634$, $\E K_\Pi=0.01596$, while $\E Q_\Pi=1$. Variation of order $p$ scales
+like $n^{1-p/2}$: only $p=2$ gives a finite non-zero limit.}
+\par\textbf{Answer.} (i) $V_\Pi\ge Q_\Pi/m_\Pi\to\infty$ a.s.; (ii) $K_\Pi\le m_\Pi Q_\Pi\to0$ a.s. The
+on-disk S-II solution manual uses the same bounds. A 200-path, seed-3 simulation in the check script reproduces the
+three expectations above. (Rigour note: for arbitrary partition sequences $Q_\Pi\to T$ holds in $L^2$, and a.s.\ along
+sequences with $\sum\|\Pi_n\|<\infty$; the argument is unchanged on that event.)
+\refbib{rules/03\_brownian-motion-paths.md, ``Quadratic variation''; deck class-03, ``Consequences of nonzero
+quadratic variation''; Shreve~II \S3.4, Theorem 3.4.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q5
+\questao{Markov property and transition densities of drifted BM and of GBM.}
+\fonte{S.~E. Shreve, \textit{Stochastic Calculus for Finance II}, Springer 2004, Ch.~3, Exercise 3.6, printed
+pp.~118--119 [PDF pp.~138--139]; solution in the on-disk S-II solution manual. Medium.}
+\textbf{Exercise 3.6.} Let $W(t)$ be a Brownian motion and let $\F(t)$, $t\ge0$, be an associated filtration.
+\begin{enumerate}[label=(\roman*)]
+\item For $\mu\in\mathbb R$, consider the \emph{Brownian motion with drift} $\mu$:
+\[ X(t)=\mu t+W(t). \]
+Show that for any Borel-measurable function $f(y)$, and for any $0\le s<t$, the function
+\[
+g(x)=\frac{1}{\sqrt{2\pi(t-s)}}\int_{-\infty}^{\infty}f(y)\exp\Bigl\{-\frac{(y-x-\mu(t-s))^2}{2(t-s)}\Bigr\}dy
+\]
+satisfies $\E\bigl[f(X(t))\big|\F(s)\bigr]=g(X(s))$, and hence $X$ has the Markov property. We may rewrite $g(x)$ as
+$g(x)=\int_{-\infty}^\infty f(y)p(\tau,x,y)\,dy$, where $\tau=t-s$ and
+\[
+p(\tau,x,y)=\frac{1}{\sqrt{2\pi\tau}}\exp\Bigl\{-\frac{(y-x-\mu\tau)^2}{2\tau}\Bigr\}
+\]
+is the \emph{transition density} for Brownian motion with drift $\mu$.
+\item For $\nu\in\mathbb R$ and $\sigma>0$, consider the \emph{geometric Brownian motion}
+\[ S(t)=S(0)e^{\sigma W(t)+\nu t}. \]
+Set $\tau=t-s$ and
+\[
+p(\tau,x,y)=\frac{1}{\sigma y\sqrt{2\pi\tau}}\exp\Bigl\{-\frac{\bigl(\log\frac yx-\nu\tau\bigr)^2}{2\sigma^2\tau}\Bigr\}.
+\]
+Show that for any Borel-measurable function $f(y)$ and for any $0\le s<t$ the function
+$g(x)=\int_0^\infty h(y)p(\tau,x,y)\,dy$ satisfies $\E\bigl[f(S(t))\big|\F(s)\bigr]=g(S(s))$ and hence $S$ has the
+Markov property and $p(\tau,x,y)$ is its transition density.
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\tau=t-s>0$; $Y:=W(t)-W(s)\sim N(0,\tau)$, independent of $\F(s)$; $\varphi_\tau(u)=e^{-u^2/(2\tau)}/\sqrt{2\pi\tau}$.
+\item $f$ Borel with $\E|f(X(t))|<\infty$ (resp.\ $\E|f(S(t))|<\infty$), or $f\ge0$.
+\item Independence Lemma (Shreve~II, Lemma 2.3.4, printed p.~73 [PDF p.~93]): if $X$ is $\mathcal G$-measurable and $Y$
+is independent of $\mathcal G$, then $\E[h(X,Y)\mid\mathcal G]=H(X)$ with $H(x)=\E h(x,Y)$.
+\end{notacao}
+\passo{1 --- (i) split present and future}{$X(t)=X(s)+\mu\tau+Y$, with $X(s)$ $\F(s)$-measurable and $Y$ independent
+of $\F(s)$. Apply the Independence Lemma with $\mathcal G=\F(s)$ and the function $(x,y)\mapsto f(x+\mu\tau+y)$:
+\[
+\E[f(X(t))\mid\F(s)]=g(X(s)),\qquad g(x)=\E f(x+\mu\tau+Y)=\int_{-\infty}^{\infty}f(x+\mu\tau+u)\varphi_\tau(u)\,du .
+\]}
+\passo{2 --- (i) change of variable}{Put $y=x+\mu\tau+u$ ($dy=du$): $g(x)=\int f(y)\varphi_\tau(y-x-\mu\tau)\,dy$, which is
+the stated formula, i.e.\ $p(\tau,x,y)=\varphi_\tau(y-x-\mu\tau)$. Since the conditional expectation given the whole
+past $\F(s)$ is a function of $X(s)$ alone, $X$ is Markov.}
+\passo{3 --- (ii) split present and future}{$S(t)=S(0)e^{\sigma W(s)+\nu s}\,e^{\sigma Y+\nu\tau}=S(s)\,e^{\sigma Y+\nu\tau}$.
+By the Independence Lemma, $\E[f(S(t))\mid\F(s)]=g(S(s))$ with
+$g(x)=\E f\bigl(xe^{\sigma Y+\nu\tau}\bigr)=\int_{-\infty}^\infty f(xe^{\sigma u+\nu\tau})\varphi_\tau(u)\,du$, $x>0$.}
+\passo{4 --- (ii) change of variable}{$y=xe^{\sigma u+\nu\tau}$ maps $\mathbb R$ onto $(0,\infty)$ increasingly, with
+$u=(\log\frac yx-\nu\tau)/\sigma$ and $du=dy/(\sigma y)$. Hence
+\[
+g(x)=\int_0^\infty f(y)\,\frac{1}{\sigma y\sqrt{2\pi\tau}}\exp\Bigl\{-\frac{(\log\frac yx-\nu\tau)^2}{2\sigma^2\tau}\Bigr\}dy
+=\int_0^\infty f(y)p(\tau,x,y)\,dy .
+\]
+The statement's ``$h(y)$'' must be read as $f(y)$ (a misprint, also flagged in the on-disk solution manual).}
+\passo{5 --- sanity check}{For $f(y)=y$: $\E[S(t)\mid\F(s)]=S(s)\E e^{\sigma Y+\nu\tau}=S(s)e^{(\nu+\sigma^2/2)\tau}$. The
+check script integrates $p$ numerically ($\nu=0.03$, $\sigma=0.4$, $\tau=0.75$, $x=1.7$): $\int p\,dy=1$ and
+$\int y\,p\,dy=xe^{(\nu+\sigma^2/2)\tau}$.}
+\par\textbf{Answer.} (i) $p(\tau,x,y)=\frac{1}{\sqrt{2\pi\tau}}e^{-(y-x-\mu\tau)^2/(2\tau)}$; (ii)
+$p(\tau,x,y)=\frac{1}{\sigma y\sqrt{2\pi\tau}}e^{-(\log(y/x)-\nu\tau)^2/(2\sigma^2\tau)}$ (lognormal); both processes
+are Markov. Agrees with the on-disk S-II solution manual.
+\refbib{rules/03\_brownian-motion-paths.md, ``Markov property''; deck class-03, ``Markov property and the exponential
+martingale''; Shreve~II \S2.3 (Lemma 2.3.4), \S3.5.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q6
+\questao{Conditional law of $B(s)$ given $B(t)$: the Brownian bridge.}
+\fonte{F.~C. Klebaner, \textit{Introduction to Stochastic Calculus with Applications}, 3rd ed., 2012, Ch.~3,
+Exercise 3.8, printed p.~89 [PDF p.~104]; no answer given in the book. Medium.}
+\textbf{Exercise 3.8:} Let $B(t)$ be a Brownian motion and $0\le s<t$. Show that the conditional distribution of
+$B(s)$ given $B(t)=b$ is normal and give its mean and variance.
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $R:=B(s)-\frac stB(t)$ (the bridge residual); $\Phi$: standard normal CDF.
+\end{notacao}
+\passo{1 --- joint law}{$(B(s),B(t))$ is Gaussian, mean $0$, covariance
+$\begin{pmatrix}s&s\\s&t\end{pmatrix}$ ($\Cov=s\wedge t=s$).}
+\passo{2 --- orthogonal decomposition}{$(R,B(t))$ is a linear image of $(B(s),B(t))$, hence Gaussian, with
+$\Cov(R,B(t))=s-\frac st\,t=0$. So $R$ is independent of $B(t)$, and
+\[
+\Var R=s-2\frac sts+\frac{s^2}{t^2}t=s-\frac{s^2}{t}=\frac{s(t-s)}{t}.
+\]}
+\passo{3 --- conditioning}{$B(s)=\frac stB(t)+R$. By independence,
+$\PP(B(s)\le x\mid B(t)=b)=\PP\bigl(R\le x-\frac{s}{t}b\bigr)$, i.e.
+\begin{equation}
+B(s)\mid\{B(t)=b\}\ \sim\ N\!\Bigl(\frac{s}{t}\,b,\ \frac{s(t-s)}{t}\Bigr).\label{q6:law}
+\end{equation}
+The mean is the linear interpolation between $(0,0)$ and $(t,b)$; the variance does not depend on $b$ and is
+largest, $t/4$, at $s=t/2$. Example: $s=1$, $t=4$, $b=2$ gives $N(0.5,\,0.75)$.}
+\passo{4 --- three-point version (used in Question 7)}{For $r<v<u$, condition on $W_r=x$, $W_u=y$. By the Markov
+property, $\widetilde W(h)=W(r+h)-W(r)$ is a Brownian motion independent of $\F(r)$, so \eqref{q6:law} applies with
+$(s,t,b)\to(v-r,u-r,y-x)$:
+\[
+W_v\mid\{W_r=x,W_u=y\}\sim N\!\Bigl(\frac{(u-v)x+(v-r)y}{u-r},\ \frac{(v-r)(u-v)}{u-r}\Bigr),
+\]
+and conditioning additionally on values before $r$ changes nothing. At the midpoint ($v-r=u-v=h/2$) the variance is
+$h/4$.}
+\par\textbf{Answer.} Normal with mean $sb/t$ and variance $s(t-s)/t$.
+\refbib{rules/03\_brownian-motion-paths.md, ``Brownian bridge''; deck class-03, ``The Brownian bridge''; Shreve~II
+\S4.7; Arguin Example 2.27 and Exercise 2.14.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q7
+\questao{PCA and Brownian-bridge path builders: eigenpairs and variance shares.}
+\origem{original exercise on path construction (PCA and bridge), built on rules/03\_brownian-motion-paths.md
+``PCA construction'' and ``Brownian bridge''; deck class-03, ``Bridge construction by bisection'' and ``Three
+path builders, one law''; Glasserman, \textit{Monte Carlo Methods in Financial Engineering}, \S3.1. Glasserman has
+no end-of-chapter exercises and none of the course books has an exercise on these constructions. Medium.}
+Let $T=1$, $n=64$, $\Delta t=T/n$, $t_i=i\Delta t$ ($i=1,\dots,n$) and $C_{ij}=\min(t_i,t_j)$, the covariance of
+$W=(W_{t_1},\dots,W_{t_n})^T$. A \emph{path builder} is a matrix $A$ with $AA^T=C$, used as $W=AZ$,
+$Z\sim N(0,I_n)$; the \emph{variance share of the first $k$ normals} is
+$s_k(A)=\sum_{j\le k}\|Ae_j\|^2/\operatorname{tr}C$.
+\begin{enumerate}[label=(\alph*)]
+\item Show that $C=\Delta t\,LL^T$, with $L$ the lower-triangular matrix of ones, and that $C^{-1}=\Delta t^{-1}K$,
+where $K$ is tridiagonal with $K_{ii}=2$ for $i<n$, $K_{nn}=1$ and $K_{i,i\pm1}=-1$.
+\item Show that $v_k(i)=\frac{2}{\sqrt{2n+1}}\sin\frac{(2k-1)i\pi}{2n+1}$, $k=1,\dots,n$, are orthonormal eigenvectors
+of $C$ with eigenvalues $\lambda_k=\frac{\Delta t}{4}\sin^{-2}\frac{(2k-1)\pi}{2(2n+1)}$.
+\item Compute $\operatorname{tr}C$, $\lambda_1,\dots,\lambda_4$ and the PCA shares $s_k$, $k=1,\dots,4$; find
+$\lim_{n\to\infty}s_1$. Why does no builder beat PCA?
+\item The bridge builder fills $W_1$, then $W_{1/2}$, then $W_{1/4},W_{3/4}$, \dots, each new point from its two
+neighbours. Show that $s_k(\text{bridge})=1-\sum_i\Var(W_{t_i}\mid\mathcal G_k)/\operatorname{tr}C$, where
+$\mathcal G_k$ is generated by the first $k$ bridge points, and compute it for $k=1,\dots,4$. Compare with (c).
+\end{enumerate}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $S$: the down-shift matrix ($Se_j=e_{j+1}$, $Se_n=0$); $\theta_k=\frac{(2k-1)\pi}{2n+1}$.
+\item $\mathcal G_k$: $\sigma$-algebra of the first $k$ bridge points (plus $W_0=0$).
+\end{notacao}
+\passo{1 --- (a)}{By Question~2 with $\delta_j=\Delta t$: $W=\sqrt{\Delta t}\,LZ$, so $C=\Delta t\,LL^T$. $L^{-1}=I-S$
+(first differences), hence $C^{-1}=\Delta t^{-1}(I-S)^T(I-S)=\Delta t^{-1}(I-S-S^T+S^TS)$. Since $S^TSe_j=e_j$ for
+$j<n$ and $S^TSe_n=0$, $S^TS=\operatorname{diag}(1,\dots,1,0)$, which gives $K$.}
+\passo{2 --- (b) interior rows}{Let $u(i)=\sin(i\theta)$, $\theta=\theta_k$ (so $u(0)=0$). For $1\le i\le n-1$,
+$\sin((i-1)\theta)+\sin((i+1)\theta)=2\sin(i\theta)\cos\theta$ gives
+\[
+(Ku)(i)=-u(i-1)+2u(i)-u(i+1)=(2-2\cos\theta)u(i)=4\sin^2(\theta/2)\,u(i).
+\]}
+\passo{3 --- (b) last row}{$(Ku)(n)=-u(n-1)+u(n)$, and this equals $4\sin^2(\theta/2)u(n)=2u(n)-u(n-1)-u(n+1)$ iff
+$u(n+1)=u(n)$. Indeed $\sin((n+1)\theta)-\sin(n\theta)=2\cos\bigl(\tfrac{(2n+1)\theta}{2}\bigr)\sin\tfrac\theta2
+=2\cos\bigl(\tfrac{(2k-1)\pi}{2}\bigr)\sin\tfrac\theta2=0$. So $Cu=\lambda_ku$ with
+$\lambda_k=\Delta t/(4\sin^2(\theta_k/2))$, the stated value.}
+\passo{4 --- (b) orthonormality}{The $\theta_k/2\in(0,\pi/2)$ are distinct, so the $\lambda_k$ are $n$ distinct
+eigenvalues of a symmetric matrix and the eigenvectors are orthogonal. Norm: with the Dirichlet sum
+$\sum_{i=1}^n\cos(2i\theta)=\frac{\sin((2n+1)\theta)-\sin\theta}{2\sin\theta}=-\frac12$ (as $\sin((2n+1)\theta)=0$),
+$\sum_{i=1}^n\sin^2(i\theta)=\frac n2-\frac12\sum_i\cos(2i\theta)=\frac{2n+1}{4}$, so the factor is $2/\sqrt{2n+1}$.}
+\passo{5 --- (c) numbers}{$\operatorname{tr}C=\sum_it_i=\Delta t\,\frac{n(n+1)}{2}=\frac{n+1}{2}=32.5=\sum_k\lambda_k$. With
+$\Delta t=1/64$: $\lambda_1=26.34639$, $\lambda_2=2.92853$, $\lambda_3=1.05511$, $\lambda_4=0.53896$, and
+\[
+s_1=0.81066,\quad s_2=0.90077,\quad s_3=0.93323,\quad s_4=0.94982 .
+\]
+As $n\to\infty$, $\sin x\sim x$ gives $\lambda_1\sim\frac{\Delta t}{4}\frac{4(2n+1)^2}{\pi^2}\sim\frac{4n}{\pi^2}$ while
+$\operatorname{tr}C\sim n/2$, so $s_1\to8/\pi^2=0.8106$ (the Karhunen--Lo\`eve weight of the first sine mode).}
+\passo{6 --- (c) optimality}{Every builder is $A=C^{1/2}Q$ with $Q$ orthogonal, so
+$\sum_{j\le k}\|Ae_j\|^2=\sum_{j\le k}q_j^TCq_j\le\sum_{j\le k}\lambda_j$ by Ky Fan's maximum principle, with equality
+for $Q$ = eigenvectors in decreasing order. PCA maximises $s_k$ for every $k$.}
+\passo{7 --- (d) share = explained variance}{The first $k$ bridge points are an invertible linear function of
+$Z_1,\dots,Z_k$, so $\mathcal G_k=\sigma(Z_1,\dots,Z_k)$; since $Z_{k+1},\dots$ are independent of $\mathcal G_k$ with
+mean $0$, $\E[W\mid\mathcal G_k]=\sum_{j\le k}Ae_jZ_j$, whence $\sum_{j\le k}\|Ae_j\|^2=\sum_i\Var\E[W_{t_i}\mid\mathcal G_k]$.
+Total variance, with Gaussian (non-random) conditional variances, gives
+$\Var\E[W_{t_i}\mid\mathcal G_k]=t_i-\Var(W_{t_i}\mid\mathcal G_k)$; sum over $i$ and divide by $\operatorname{tr}C$.
+Each new point is the midpoint of an interval of length $h$ with known ends, drawn as
+$\frac12(W_{\rm left}+W_{\rm right})+\sqrt{h/4}\,Z$ (Question~6, Step~4).}
+\passo{8 --- (d) numbers}{Between known points $a<b$ the conditional variance at $t$ is $(t-a)(b-t)/(b-a)$.
+\begin{itemize}[leftmargin=1.4em]
+\item $k=1$ (known $0,1$): $\sum_it_i(1-t_i)=32.5-\frac{65\cdot129}{6\cdot64}=10.6640625$, so
+$s_1=1-\frac{10.6640625}{32.5}=\frac{2n+1}{3n}=\frac{129}{192}=0.671875$.
+\item $k=2$ (known $0,\frac12,1$): each half contributes $\frac{2}{64^2}\sum_{j=1}^{32}j(32-j)=\frac{2\cdot5456}{4096}=2.6640625$;
+total $5.328125$, $s_2=0.836058$.
+\item $k=3$ (adds $\frac14$): $2\times\frac{4\cdot680}{4096}+2.6640625=3.9921875$ (using $\sum_{j=1}^{16}j(16-j)=680$), $s_3=0.877163$.
+\item $k=4$ (all quarters): $4\times0.6640625=2.65625$, $s_4=0.918269$.
+\end{itemize}}
+\par\textbf{Answer.} $\operatorname{tr}C=32.5$; $\lambda_1,\dots,\lambda_4=26.34639$, $2.92853$, $1.05511$, $0.53896$;
+PCA shares $0.81066$, $0.90077$, $0.93323$, $0.94982$ ($s_1\to8/\pi^2$); bridge shares $0.671875$, $0.836058$,
+$0.877163$, $0.918269$.
+PCA is optimal; the bridge comes within about 3 points by $k=4$ at $O(n)$ cost per path versus $O(n^2)$ for the dense
+PCA product. The check script verifies the eigenpairs against \texttt{numpy.linalg.eigh}, builds the bridge matrix by
+bisection and recomputes every share.
+\refbib{rules/03\_brownian-motion-paths.md, ``PCA construction'', ``Brownian bridge''; deck class-03, ``Bridge
+construction by bisection'', ``Three path builders, one law''; Glasserman \S3.1.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q8
+\questao{Reflection principle: $M(t)$, $|B(t)|$ and $M(t)-B(t)$ have the same law.}
+\fonte{F.~C. Klebaner, \textit{Introduction to Stochastic Calculus with Applications}, 3rd ed., 2012, Ch.~3,
+Exercise 3.13 (with Exercise 3.9), printed p.~89 [PDF p.~104]; answers in the book's ``Solutions to Selected
+Exercises'', printed pp.~411--412 [PDF pp.~425--426]. Medium.}
+\textbf{Exercise 3.13:} Show that the random variables $M(t)$, $|B(t)|$, and $M(t)-B(t)$ have the same distributions,
+cf.\ Exercise 3.9.
+\begin{refmaterial}
+Klebaner, Exercise 3.9 (p.~89): ``Show that the random variables $M(t)$ and $|B(t)|$ have the same distribution.''
+Section 3.6 (p.~71 [PDF p.~86]): $M(t)=\max_{0\le s\le t}B(s)$ and $m(t)=\min_{0\le s\le t}B(s)$. Theorem 3.21 (p.~75
+[PDF p.~90]): \emph{The joint distribution of $(B(t),M(t))$ has the density}
+\[
+f_{B,M}(x,y)=\sqrt{\frac2\pi}\,\frac{(2y-x)}{t^{3/2}}\,e^{\frac{-(2y-x)^2}{2t}},\qquad\text{for }y\ge0,\ x\le y. \tag{3.16}
+\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $t>0$, $a\ge0$; $\varphi_t(u)=e^{-u^2/(2t)}/\sqrt{2\pi t}$; $\Phi$: standard normal CDF; $w:=2y-x$.
+\end{notacao}
+\passo{1 --- $|B(t)|$}{By symmetry of $N(0,t)$: $\PP(|B(t)|\ge a)=2\PP(B(t)\ge a)=2\bigl(1-\Phi(a/\sqrt t)\bigr)$.}
+\passo{2 --- the inner integral}{For any $c\le y$, substituting $w=2y-x$ ($x\le c\iff w\ge2y-c$, $dx=-dw$):
+\begin{equation}
+\int_{-\infty}^{c}(2y-x)e^{-(2y-x)^2/(2t)}\,dx=\int_{2y-c}^{\infty}we^{-w^2/(2t)}\,dw=t\,e^{-(2y-c)^2/(2t)} .\label{q8:inner}
+\end{equation}}
+\passo{3 --- $M(t)$}{Taking $c=y$ in \eqref{q8:inner} gives the marginal density of $M(t)$ (Klebaner's Exercise 3.11):
+\[
+f_M(y)=\sqrt{2/\pi}\;t^{-3/2}\,t\,e^{-y^2/(2t)}=2\varphi_t(y),\qquad y\ge0 .
+\]
+Hence
+$\PP(M(t)\ge a)=2\int_a^\infty\varphi_t=2\bigl(1-\Phi(a/\sqrt t)\bigr)$, equal to Step~1: this settles Exercise 3.9.}
+\passo{4 --- $M(t)-B(t)$}{$\{M-B\ge a\}=\{y\ge0,\ x\le y-a\}$ in the $(x,y)$ plane. With $c=y-a$ in \eqref{q8:inner}:
+\[
+\PP(M(t)-B(t)\ge a)=\sqrt{\tfrac2\pi}\,t^{-1/2}\int_0^\infty e^{-(y+a)^2/(2t)}dy=2\int_a^\infty\varphi_t(u)\,du
+=2\bigl(1-\Phi(a/\sqrt t)\bigr).
+\]}
+\passo{5 --- conclusion}{All three variables are non-negative with the same tail function, hence the same CDF
+$2\Phi(a/\sqrt t)-1$, $a\ge0$ (the half-normal law). Example $t=1$, $a=0.7$: $2(1-\Phi(0.7))=0.48393$; the check script
+gets the same number by integrating (3.16) over both regions numerically.}
+\par\textbf{Answer.} $\PP(M(t)\ge a)=\PP(|B(t)|\ge a)=\PP(M(t)-B(t)\ge a)=2\bigl(1-\Phi(a/\sqrt t)\bigr)$. Agrees with
+Klebaner's answers to Exercises 3.9, 3.11 and 3.13 (the stronger, process-level statement is Klebaner's Theorem 3.22, L\'evy).
+\refbib{rules/03\_brownian-motion-paths.md, ``Reflection principle''; deck class-03, ``Reflection principle''; Shreve~II
+\S3.7 (Theorem 3.7.3, joint density of $(M(t),W(t))$); Klebaner \S3.6--3.8.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q9
+\questao{Which moments of the hitting time $T_x$ are finite?}
+\fonte{F.~C. Klebaner, \textit{Introduction to Stochastic Calculus with Applications}, 3rd ed., 2012, Ch.~3,
+Exercise 3.10, printed p.~89 [PDF p.~104]; answer in the book's ``Solutions to Selected Exercises'', printed p.~411
+[PDF p.~425]. Hard (medium--hard).}
+\textbf{Exercise 3.10:} Show that the moments of order $r$ of the hitting time $T_x$ are finite $\E(T_x^r)<\infty$ if,
+and only if, $r<1/2$.
+\begin{refmaterial}
+Klebaner, \S3.6 (p.~71 [PDF p.~86]): the first hitting (passage) time of $x$ is $T_x=\inf\{t>0:B(t)=x\}$.
+Theorem 3.18 (p.~73 [PDF p.~88]): \emph{The probability density of $T_x$ is given by}
+\[
+f_{T_x}(t)=\frac{|x|}{\sqrt{2\pi}}\,t^{-\frac32}e^{-\frac{x^2}{2t}},
+\]
+\emph{which is the inverse gamma density with parameters $\frac12$ and $\frac{x^2}{2}$. $\E_0T_x=+\infty$.}
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $x\ne0$, $r\in\mathbb R$; $\Gamma$: the gamma function; $Z\sim N(0,1)$.
+\end{notacao}
+\passo{1 --- set-up}{$T_x<\infty$ a.s.\ (the density integrates to one), and $T_x^r\ge0$, so
+$\E T_x^r=\int_0^\infty t^rf_{T_x}(t)\,dt\in[0,\infty]$ is well defined (Tonelli).}
+\passo{2 --- behaviour at the ends}{Near $t=0$, $e^{-x^2/(2t)}$ vanishes faster than any power of $t$, so the integral
+converges there for every $r$. As $t\to\infty$, $e^{-x^2/(2t)}\to1$ and $t^rf_{T_x}(t)\sim\frac{|x|}{\sqrt{2\pi}}t^{r-3/2}$,
+integrable at $\infty$ iff $r-\frac32<-1$, i.e.\ iff $r<\frac12$. This proves the equivalence.}
+\passo{3 --- closed form}{For $r<\frac12$ substitute $u=x^2/(2t)$, $t=x^2/(2u)$, $dt=-\frac{x^2}{2u^2}du$:
+\[
+\E T_x^r=\frac{|x|}{\sqrt{2\pi}}\Bigl(\frac{x^2}{2}\Bigr)^{r-\frac12}\int_0^\infty u^{-r-\frac12}e^{-u}\,du
+=\frac{1}{\sqrt\pi}\Bigl(\frac{x^2}{2}\Bigr)^{r}\Gamma\bigl(\tfrac12-r\bigr),
+\]
+finite exactly when $\frac12-r>0$ and $\to\infty$ as $r\uparrow\frac12$.}
+\passo{4 --- a second proof}{$\PP(T_x\le t)=\PP(M(t)\ge|x|)=\PP(|B(t)|\ge|x|)=\PP(x^2/Z^2\le t)$ (Question~8), so
+$T_x\overset d=x^2/Z^2$ and $\E T_x^r=|x|^{2r}\E|Z|^{-2r}$; $\E|Z|^{-2r}=2\int_0^\infty z^{-2r}\varphi(z)dz<\infty$ iff
+$-2r>-1$. The two forms agree because $\E|Z|^p=2^{p/2}\Gamma(\frac{p+1}{2})/\sqrt\pi$.}
+\passo{5 --- numbers}{$x=1.5$: $\E T_x^{1/4}=(1.125)^{1/4}\Gamma(\frac14)/\sqrt\pi=2.106659$;
+$\E[T_x^{-1}]=\frac{2}{x^2}\frac{\Gamma(3/2)}{\sqrt\pi}=\frac1{x^2}=0.4444$; $r=0$ gives $1$; $r=\frac12$ diverges,
+consistent with $\E T_x=\infty$. The check script integrates the density numerically for $(r,x)=(0.25,1.5)$,
+$(-1,1.5)$, $(0.4,0.8)$.}
+\par\textbf{Answer.} $\E T_x^r=\pi^{-1/2}(x^2/2)^r\Gamma(\frac12-r)<\infty$ iff $r<\frac12$; in particular $\E T_x=\infty$
+although $T_x<\infty$ a.s. Agrees with Klebaner's answer (same substitution).
+\refbib{rules/03\_brownian-motion-paths.md, ``Reflection principle'' (first-passage density); deck class-03, ``First
+passage times''; Shreve~II \S3.7.2 (3.7.3), Remark 3.6.3.}
+\end{sol}
+
+% ---------------------------------------------------------------- Q10
+\questao{First passage of Brownian motion with drift.}
+\fonte{S.~E. Shreve, \textit{Stochastic Calculus for Finance II}, Springer 2004, Ch.~3, Exercise 3.7, printed
+pp.~119--120 [PDF pp.~139--140]; solution in the on-disk S-II solution manual. Hard.}
+\textbf{Exercise 3.7.} Theorem 3.6.2 provides the Laplace transform of the density of the first passage time for
+Brownian motion. This problem derives the analogous formula for Brownian motions with drift. Let $W$ be a Brownian
+motion. Fix $m>0$ and $\mu\in\mathbb R$. For $0\le t<\infty$, define
+\[
+X(t)=\mu t+W(t),\qquad \tau_m=\min\{t\ge0;\,X(t)=m\}.
+\]
+As usual, we set $\tau_m=\infty$ if $X(t)$ never reaches the level $m$. Let $\sigma$ be a positive number and set
+\[
+Z(t)=\exp\Bigl\{\sigma X(t)-\Bigl(\sigma\mu+\frac12\sigma^2\Bigr)t\Bigr\}.
+\]
+\begin{enumerate}[label=(\roman*)]
+\item Show that $Z(t)$, $t\ge0$, is a martingale.
+\item Use (i) to conclude that
+\[
+\E\Bigl[\exp\Bigl\{\sigma X(t\wedge\tau_m)-\Bigl(\sigma\mu+\frac12\sigma^2\Bigr)(t\wedge\tau_m)\Bigr\}\Bigr]=1,\quad t\ge0.
+\]
+\item Now suppose $\mu\ge0$. Show that, for $\sigma>0$,
+\[
+\E\Bigl[\exp\Bigl\{\sigma m-\Bigl(\sigma\mu+\frac12\sigma^2\Bigr)\tau_m\Bigr\}\ind_{\{\tau_m<\infty\}}\Bigr]=1.
+\]
+Use this fact to show $\PP\{\tau_m<\infty\}=1$ and to obtain the Laplace transform
+\[
+\E e^{-\alpha\tau_m}=e^{m\mu-m\sqrt{2\alpha+\mu^2}}\ \text{for all }\alpha>0.
+\]
+\item Show that if $\mu>0$, then $\E\tau_m<\infty$. Obtain a formula for $\E\tau_m$. (Hint: Differentiate the formula
+in (iii) with respect to $\alpha$.)
+\item Now suppose $\mu<0$. Show that, for $\sigma>-2\mu$,
+\[
+\E\Bigl[\exp\Bigl\{\sigma m-\Bigl(\sigma\mu+\frac12\sigma^2\Bigr)\tau_m\Bigr\}\ind_{\{\tau_m<\infty\}}\Bigr]=1.
+\]
+Use this fact to show that $\PP\{\tau_m<\infty\}=e^{-2x|\mu|}$, which is strictly less than one, and to obtain the
+Laplace transform
+\[
+\E e^{-\alpha\tau_m}=e^{m\mu-m\sqrt{2\alpha+\mu^2}}\ \text{for all }\alpha>0.
+\]
+\end{enumerate}
+\begin{refmaterial}
+Shreve~II, Theorem 3.6.2 (p.~111 [PDF p.~131]): \emph{For $m\in\mathbb R$, the first passage time of Brownian motion
+to level $m$ is finite almost surely, and the Laplace transform of its distribution is given by}
+\[
+\E e^{-\alpha\tau_m}=e^{-|m|\sqrt{2\alpha}}\ \text{\emph{for all} }\alpha>0. \tag{3.6.9}
+\]
+\end{refmaterial}
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $\tau:=\tau_m$; $\kappa(\sigma):=\sigma\mu+\frac12\sigma^2$, so $Z(t)=e^{\sigma X(t)-\kappa(\sigma)t}$.
+\item Convention $e^{-\alpha\tau}=0$ on $\{\tau=\infty\}$, so $\E e^{-\alpha\tau}=\E[e^{-\alpha\tau}\ind_{\{\tau<\infty\}}]$.
+\end{notacao}
+\passo{1 --- (i)}{$Z(t)$ is $\F(t)$-measurable and positive. For $s<t$, with $Y=W(t)-W(s)\sim N(0,t-s)$ independent of
+$\F(s)$, $Z(t)=Z(s)\exp\{\sigma Y+\sigma\mu(t-s)-\kappa(\sigma)(t-s)\}=Z(s)\exp\{\sigma Y-\frac12\sigma^2(t-s)\}$. Since
+$\E e^{\sigma Y}=e^{\sigma^2(t-s)/2}$, $\E[Z(t)\mid\F(s)]=Z(s)$; in particular $\E Z(t)=1<\infty$.}
+\passo{2 --- (ii)}{$\tau$ is a stopping time (first hitting time of a closed set by a continuous adapted process). A
+martingale stopped at a stopping time is a martingale (optional sampling, Shreve~II Theorem 8.2.4), so $\E Z(t\wedge\tau)=Z(0)=1$: the displayed
+identity.}
+\passo{3 --- (iii) letting $t\to\infty$}{Let $\mu\ge0$, $\sigma>0$; then $\kappa(\sigma)>0$. Since $X(t\wedge\tau)\le m$,
+$0\le Z(t\wedge\tau)\le e^{\sigma m}$. On $\{\tau<\infty\}$, $Z(t\wedge\tau)\to e^{\sigma m-\kappa(\sigma)\tau}$ (as
+$X(\tau)=m$ by continuity). On $\{\tau=\infty\}$, $Z(t)\le e^{\sigma m-\kappa(\sigma)t}\to0$. Bounded convergence in (ii):
+\begin{equation}
+\E\bigl[e^{\sigma m-\kappa(\sigma)\tau}\ind_{\{\tau<\infty\}}\bigr]=1.\label{q10:id}
+\end{equation}}
+\passo{4 --- (iii) $\PP(\tau<\infty)=1$ and the transform}{Let $\sigma\downarrow0$ in \eqref{q10:id}: the integrand is
+dominated by $e^{m}$ ($\sigma\le1$) and tends to $\ind_{\{\tau<\infty\}}$ because $\kappa(\sigma)\to0$; so
+$\PP(\tau<\infty)=1$. Given $\alpha>0$, solve $\kappa(\sigma)=\alpha$: $\sigma^2+2\mu\sigma-2\alpha=0$, positive root
+$\sigma=-\mu+\sqrt{\mu^2+2\alpha}$. Then \eqref{q10:id} reads $e^{\sigma m}\E e^{-\alpha\tau}=1$:
+\[
+\E e^{-\alpha\tau_m}=e^{-\sigma m}=e^{m\mu-m\sqrt{2\alpha+\mu^2}} .
+\]
+For $\mu=0$ this is (3.6.9).}
+\passo{5 --- (iv)}{Let $\mu>0$. For $\alpha\ge\alpha_0>0$, $|\partial_\alpha e^{-\alpha\tau}|=\tau e^{-\alpha\tau}\le(e\alpha_0)^{-1}$,
+so we may differentiate under $\E$:
+\[
+\E\bigl[\tau e^{-\alpha\tau}\bigr]=-\frac{d}{d\alpha}e^{m\mu-m\sqrt{2\alpha+\mu^2}}=\frac{m}{\sqrt{2\alpha+\mu^2}}\,e^{m\mu-m\sqrt{2\alpha+\mu^2}} .
+\]
+As $\alpha\downarrow0$, $\tau e^{-\alpha\tau}\uparrow\tau$; monotone convergence gives $\E\tau_m=m/\mu<\infty$. (For $\mu=0$ the
+right side $\to\infty$: $\E\tau_m=\infty$, Remark 3.6.3.)}
+\passo{6 --- (v) identity}{Let $\mu<0$ and $\sigma>-2\mu>0$. Then $\kappa(\sigma)=\sigma(\mu+\sigma/2)>0$, and Step~3 goes
+through verbatim, giving \eqref{q10:id} for these $\sigma$.}
+\passo{7 --- (v) probability of hitting}{Let $\sigma\downarrow-2\mu$: $\kappa(\sigma)\to-2\mu^2+2\mu^2=0$, the integrand is
+dominated by $e^{(1-2\mu)m}$ and tends to $e^{-2\mu m}\ind_{\{\tau<\infty\}}$. Hence $e^{-2\mu m}\PP(\tau<\infty)=1$:
+\[
+\PP\{\tau_m<\infty\}=e^{2\mu m}=e^{-2m|\mu|}<1 .
+\]
+The statement prints $e^{-2x|\mu|}$; $x$ is a misprint for $m$ (the on-disk solution manual flags it too).}
+\passo{8 --- (v) transform}{For $\alpha>0$, $\sigma=-\mu+\sqrt{\mu^2+2\alpha}>-\mu+|\mu|=-2\mu$, so \eqref{q10:id} applies:
+$\E[e^{-\alpha\tau}\ind_{\{\tau<\infty\}}]=e^{-\sigma m}=e^{m\mu-m\sqrt{2\alpha+\mu^2}}$. As $\alpha\downarrow0$ this tends
+to $e^{m\mu-m|\mu|}=e^{2\mu m}$, consistent with Step~7.}
+\passo{9 --- numbers}{$m=1$: $\mu=0.5$, $\alpha=1$: $\E e^{-\tau}=e^{0.5-1.5}=e^{-1}=0.3679$, $\E\tau=2$;
+$\mu=-0.5$: $\PP(\tau<\infty)=e^{-1}=0.3679$, $\E e^{-\tau}=e^{-0.5-1.5}=e^{-2}=0.1353$. The check script confirms
+all of them (and $\alpha=0.3$) by integrating the first-passage density $\frac{m}{\sqrt{2\pi t^3}}e^{-(m-\mu t)^2/(2t)}$.}
+\par\textbf{Answer.} (iii) $\PP(\tau_m<\infty)=1$, $\E e^{-\alpha\tau_m}=e^{m\mu-m\sqrt{2\alpha+\mu^2}}$; (iv)
+$\E\tau_m=m/\mu$; (v) $\PP(\tau_m<\infty)=e^{-2m|\mu|}$, same transform. Agrees with the on-disk S-II solution manual.
+\refbib{rules/03\_brownian-motion-paths.md, ``Martingales'', ``Reflection principle''; deck class-03, ``First passage
+times''; Shreve~II \S3.6, Theorem 3.6.2; Shreve~II \S8.2, Theorem 8.2.4 (optional sampling).}
+\end{sol}
+
+% ---------------------------------------------------------------- Q11
+\questao{Exit time of a symmetric interval: Laplace transform and second moment.}
+\fonte{J.~M. Steele, \textit{Stochastic Calculus and Financial Applications}, Springer 2000, Ch.~4, Exercise 4.6,
+printed p.~59 [PDF p.~71]; no answer given in the book. Hard.}
+\textsc{Exercise 4.6.} Use the martingale
+\[
+X_t=\exp(\alpha B_t-\alpha^2t/2)
+\]
+to calculate $\phi(\lambda)=E[\exp(-\lambda\tau)]$, where $\tau=\inf\{t:B_t=A\text{ or }B_t=-A\}$. Use this result to
+calculate $E[\tau^2]$. What difficulty do we face if we try to calculate $E[\tau^2]$ when the boundary is not symmetric?
+\resolespaco
+\begin{sol}
+\begin{notacao}
+\item $A>0$, $\lambda>0$, $\alpha=\sqrt{2\lambda}$ (so $\alpha^2/2=\lambda$); $\theta:=\sqrt{2\lambda}$ in the
+asymmetric case, exit of $(-a,b)$, $a,b>0$.
+\end{notacao}
+\passo{1 --- $\tau<\infty$ a.s.}{$B_t^2-t$ is a martingale (Question~3), so $\E[\tau\wedge t]=\E[B^2_{\tau\wedge t}]\le A^2$.
+Monotone convergence: $\E\tau\le A^2<\infty$, hence $\tau<\infty$ a.s.\ and $|B_\tau|=A$ by continuity.}
+\passo{2 --- the symmetric martingale}{$X_t$ and $X'_t=\exp(-\alpha B_t-\alpha^2t/2)$ are martingales (Question~10,
+Step~1, with $\mu=0$), hence so is $Y_t=\frac12(X_t+X'_t)=\cosh(\alpha B_t)e^{-\alpha^2t/2}$. Stopping:
+$\E Y_{t\wedge\tau}=1$, and $0<Y_{t\wedge\tau}\le\cosh(\alpha A)$. As $t\to\infty$, $Y_{t\wedge\tau}\to\cosh(\alpha A)e^{-\lambda\tau}$
+because $\cosh$ is even and $|B_\tau|=A$. Bounded convergence:
+\begin{equation}
+\phi(\lambda)=\E e^{-\lambda\tau}=\frac{1}{\cosh\bigl(A\sqrt{2\lambda}\bigr)}.\label{q11:phi}
+\end{equation}}
+\passo{3 --- exponential moments (licence to differentiate at 0)}{$\cos(\alpha B_t)e^{\alpha^2t/2}=\operatorname{Re}
+\exp(i\alpha B_t+\alpha^2t/2)$ is a martingale ($\E e^{i\alpha Y}=e^{-\alpha^2(t-s)/2}$). If $0<\alpha A<\pi/2$, then on
+$[0,\tau]$ we have $\cos(\alpha B)\ge\cos(\alpha A)>0$, so
+$\cos(\alpha A)\,\E e^{\alpha^2(t\wedge\tau)/2}\le1$ and, by monotone convergence, $\E e^{\alpha^2\tau/2}\le1/\cos(\alpha A)$
+(e.g.\ $A=\alpha=1$: $\E e^{\tau/2}\le1/\cos1=1.8508$). Thus $\E e^{\varepsilon\tau}<\infty$ for
+$\varepsilon<\pi^2/(8A^2)$, $\phi$ is analytic near $0$ and $\phi^{(k)}(0)=(-1)^k\E\tau^k$.}
+\passo{4 --- expansion}{$\cosh x=1+\frac{x^2}{2}+\frac{x^4}{24}+O(x^6)$, so with $u=\frac{x^2}2+\frac{x^4}{24}$,
+$\frac1{\cosh x}=1-u+u^2+O(x^6)=1-\frac{x^2}{2}+\frac{5x^4}{24}+O(x^6)$. Put $x^2=2A^2\lambda$:
+\[
+\phi(\lambda)=1-A^2\lambda+\frac56A^4\lambda^2+O(\lambda^3)
+\ \Rightarrow\ \E\tau=A^2,\quad \E\tau^2=2\cdot\frac56A^4=\frac53A^4,\quad \Var\tau=\frac23A^4 .
+\]}
+\passo{5 --- the asymmetric boundary}{For $\tau=\inf\{t:B_t\in\{-a,b\}\}$ with $a\ne b$, $|B_\tau|$ is no longer constant,
+so no single exponential martingale removes $B_\tau$: $\E X_\tau=1$ is one equation in the two unknowns
+$U=\E[e^{-\lambda\tau};B_\tau=b]$, $D=\E[e^{-\lambda\tau};B_\tau=-a]$. Using both $\alpha=\pm\theta$ (same bounded-convergence
+argument):
+\[
+e^{\theta b}U+e^{-\theta a}D=1,\qquad e^{-\theta b}U+e^{\theta a}D=1
+\ \Rightarrow\ U=\frac{\sinh\theta a}{\sinh\theta(a+b)},\quad D=\frac{\sinh\theta b}{\sinh\theta(a+b)},
+\]
+\[
+\E e^{-\lambda\tau}=U+D=\frac{\cosh\bigl(\theta\frac{b-a}{2}\bigr)}{\cosh\bigl(\theta\frac{a+b}{2}\bigr)},\qquad
+\E\tau=ab,\qquad \E\tau^2=\frac{ab\,(a^2+3ab+b^2)}{3}.
+\]
+So the difficulty is that one must separate the two exit sides and solve a linear system before expanding; the answer
+reduces to $\frac53A^4$ when $a=b=A$ (e.g.\ $a=1$, $b=2$: $\E\tau^2=\frac{22}{3}$).}
+\par\textbf{Answer.} $\phi(\lambda)=1/\cosh(A\sqrt{2\lambda})$; $\E\tau=A^2$, $\E\tau^2=\frac53A^4$. Asymmetric case: the
+one-martingale trick fails because $B_\tau$ takes two values; with two martingales,
+$\E e^{-\lambda\tau}=\cosh(\theta\frac{b-a}2)/\cosh(\theta\frac{a+b}2)$ and $\E\tau^2=ab(a^2+3ab+b^2)/3$. The check
+script verifies the series and both linear equations symbolically (\texttt{sympy}).
+\refbib{rules/03\_brownian-motion-paths.md, ``Martingales'' and self-check question 1; deck class-03, ``Markov property and
+the exponential martingale''; Steele \S4.5; Shreve~II \S3.6.}
+\end{sol}
+
+\end{document}

@@ -1,0 +1,495 @@
+Class 11. The foreign-exchange volatility smile and foreign-exchange Greeks. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 11 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: why the foreign-exchange market quotes volatility in delta rather than strike; the four delta conventions; the derivation of the premium-adjusted delta; the at-the-money conventions and the delta-neutral straddle strike under both delta conventions; turning a delta back into a strike, in closed form and numerically, and why the premium-adjusted inversion is not unique; risk reversals and butterflies; the market strangle condition; vanna–volga, its weights and its first-order smile; SABR as an alternative interpolator, with the full Hagan approximation; the Malz-type quadratic in delta; the foreign-exchange Greeks and the bucketed risk report; the no-arbitrage checks; the code routines; the pitfalls and the self-check questions.
+
+The script has twenty-six parts. Parts one to nineteen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts twenty to twenty-six are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "Delta sub S" is spot delta, "Delta sub F" forward delta, and "pa" means premium-adjusted, so "Delta sub S comma pa" is the premium-adjusted spot delta. "25-delta", said as "twenty-five delta", names an option whose delta is 0.25 in absolute value; "10-delta" likewise. "ATM" means at the money; "RR" is a risk reversal; "BF" is a butterfly; "DNS" is the delta-neutral straddle. "N of d one", capital N, is the standard normal distribution function; "n of d one", lower-case n, is the standard normal density; "N inverse" is the inverse distribution function. "Vega" is written with a calligraphic V in the sources; here it is just "vega". After each formula you will hear what it means.
+
+A note on letters. The deck writes the call-put sign as omega, plus one for a call and minus one for a put; the rules file writes the same sign as phi. The deck writes spot as S; the rules file as X sub zero. Both are domestic currency per unit of foreign currency. The letter rho is a correlation in SABR. The letter alpha is the SABR volatility level. The letter nu is the SABR volatility of volatility. The letter q is, in this class, the risk-neutral density in the deck; the rules file calls the same density g. One clash matters in the code: the deck names the lower end of the root bracket "K min" and the upper end "K max", while the rules file names the strike where the premium-adjusted delta peaks "k max", which is the lower end of its bracket. You will hear which is meant each time.
+
+Four scope notes from the source. First, no free foreign-exchange volatility quote feed was found, so the lab uses the worked quote sets in Wystup chapter 1 and Castagna chapter 4; the sources give no quote table of their own, and the numbers you will hear are the self-check inputs and lab tolerances. Second, the SABR implied-volatility formula of Hagan and co-authors, 2002, is an asymptotic approximation, stated, not derived. Third, Taleb chapter 9 is an image-only scan. Fourth, class 15 will explain the smile with local and stochastic volatility; here vanna–volga is presented as the practitioner shortcut. The deck's schematic smile is described in words.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous: class 10, Garman–Kohlhagen, covered interest parity and quantos. Class 06 gave the analytic Greeks, vanna and volga.
+
+This class: how the foreign-exchange market quotes the smile, in delta, not strike; how to turn quotes into a strike–volatility curve; and how to read the risk of a foreign-exchange book.
+
+Next: class 12, yield-curve construction, which builds the r and r sub f taken as given so far.
+
+Later: class 15 explains the smile with local and stochastic volatility; vanna–volga is its practitioner shortcut.
+
+The model course: Martin Haugh's IEOR E4707, topic T3, Black–Scholes, Greeks and the volatility surface, and topic T4, foreign-exchange options; and NYU FRE-GY 7301, "FX Market", week 6, foreign-exchange options and risk reversals.
+
+Six learning goals from the deck. One: compute spot, forward and premium-adjusted deltas and derive the premium-adjusted formula. Two: derive the at-the-money delta-neutral-straddle strike under both delta conventions. Three: invert delta to strike, in closed form and numerically, and know when the inversion is not unique. Four: turn ATM, 25-delta risk-reversal and 25-delta butterfly quotes into three pillar volatilities, including the market, or broker, strangle condition. Five: derive the vanna–volga weights and the first-order vanna–volga smile. Six: read the vega, vanna and volga exposures of a foreign-exchange book by tenor and pillar.
+
+The rules file adds: read a quote that includes 10-delta risk reversals and butterflies per tenor and know which delta and ATM convention it uses; interpolate with SABR and with a Malz-type quadratic in delta as well as vanna–volga; produce a bucketed risk report against the quoted instruments; and check the smile for butterfly, or density, arbitrage.
+
+Checklist for part one. You should be able to say what class 10 and class 06 supply, and what class 12 and class 15 will add.
+
+Part two. Motivation: the foreign-exchange market quotes volatility in delta space.
+
+A typical quote sheet, per tenor, has five numbers: the ATM volatility, the 25-delta risk reversal, the 25-delta butterfly, the 10-delta risk reversal and the 10-delta butterfly.
+
+Why delta. Delta is a moneyness measure that is comparable across tenors and currency pairs, and traders hedge in delta anyway.
+
+The catch. "Delta" has several definitions: spot or forward, premium-adjusted or not. "ATM" has several too.
+
+The consequence. A smile builder that ignores the convention can misplace a 25-delta strike by a large amount for long tenors or for pairs with a high rate differential.
+
+The key idea. A foreign-exchange volatility quote is a triple: the number, the delta convention, and the ATM convention. Without the last two, the number is not a point on the smile.
+
+Checklist for part two. You should be able to list the five quotes per tenor, give two reasons for quoting in delta, and state the key idea.
+
+Part three. Delta conventions.
+
+The set-up, in Garman–Kohlhagen terms. The forward F equals S times e to the power r sub d minus r sub f, times T. d one and d two equal the natural log of F over K, plus or minus one half sigma squared T, all divided by sigma root T. Omega is plus one for a call and minus one for a put.
+
+The deck's table, walked by row: the convention, its formula, and its range for a call.
+
+Row one, spot delta, Delta sub S. Formula: omega times e to the minus r sub f T times N of omega d one. Range for a call: from zero to e to the minus r sub f T.
+
+Row two, forward delta, Delta sub F. Formula: omega times N of omega d one. Range for a call: from zero to one.
+
+Row three, premium-adjusted spot delta. Formula: omega times e to the minus r sub f T times K over F times N of omega d two. For a call it is not monotone in K.
+
+Row four, premium-adjusted forward delta. Formula: omega times K over F times N of omega d two. Also not monotone in K for a call.
+
+Which one is used depends on the currency pair, the premium currency and the tenor: Wystup section 1.4.6 and Castagna chapter 4. Read the convention from the quote; never assume it.
+
+The rules file's additions. Premium-adjusted deltas are used when the premium is paid in the foreign currency, for example USD JPY or USD BRL quoted with a dollar premium. In the right units, the premium-adjusted delta equals the delta minus V over X sub zero, the option value divided by spot. Market practice for most G10 pairs: spot delta up to one year, forward delta beyond; Wystup 1.4.6 tabulates the rules.
+
+Checklist for part three. You should be able to write all four deltas with the sign omega, give the range of the unadjusted call deltas, and say when the premium adjustment applies.
+
+Part four. The premium-adjusted delta: the derivation.
+
+The set-up. Quote domestic per foreign. A call on one foreign unit costs C in domestic currency, which is C over S foreign units.
+
+The argument. If the premium is paid in the foreign currency, the seller receives C over S foreign units, and those are already a long foreign position. So the hedge in foreign currency is reduced by that amount: Delta sub S comma pa equals Delta sub S minus C over S.
+
+The computation, step by step. From Garman–Kohlhagen, C over S equals e to the minus r sub f T N of d one, minus K over S times e to the minus r sub d T N of d two. Now K over S times e to the minus r sub d T equals K over F times e to the minus r sub f T, because F equals S times e to the r sub d minus r sub f, times T. Substitute. Delta sub S comma pa equals e to the minus r sub f T N of d one, minus the quantity e to the minus r sub f T N of d one minus K over F e to the minus r sub f T N of d two. The N of d one terms cancel, leaving e to the minus r sub f T times K over F times N of d two.
+
+The reading. For a call, the premium-adjusted delta is smaller than the spot delta by exactly the premium in foreign units, C over S. The gap is large for long-dated or deep in-the-money options.
+
+Checklist for part four. You should be able to justify subtracting C over S, carry out the substitution that turns K over S e to the minus r sub d T into K over F e to the minus r sub f T, and state the size of the gap.
+
+Part five. ATM conventions and the delta-neutral straddle.
+
+Three definitions. ATM spot: K equals S. ATM forward: K equals F. ATM DNS: the strike where the call delta plus the put delta equals zero, so the straddle has zero delta.
+
+Non-premium-adjusted delta, spot or forward, which give the same answer. e to the minus r sub f T times the quantity N of d one minus N of minus d one equals zero, if and only if N of d one equals one half, if and only if d one equals zero. Setting d one to zero, the log of F over K plus one half sigma squared T equals zero, so K DNS equals F times e to the power plus one half sigma squared T.
+
+Premium-adjusted delta. K over F times N of d two, minus K over F times N of minus d two, equals zero, if and only if d two equals zero. Setting d two to zero, the log of F over K minus one half sigma squared T equals zero, so K DNS equals F times e to the power minus one half sigma squared T.
+
+ATM DNS is widely used in foreign-exchange quotes; ATM forward appears for some pairs and long tenors. Check the convention per pair: Wystup section 1.5.6.
+
+The DNS strike depends on sigma ATM itself. That is harmless here, because sigma is the quoted ATM volatility.
+
+Checklist for part five. You should be able to state the three ATM definitions and derive the two DNS strikes, with the sign of one half sigma squared T in each.
+
+Part six. From delta to strike.
+
+Forward delta, call. Delta sub F equals N of d one, so d one equals N inverse of Delta sub F. Solve d one for K: K equals F times e to the power of minus sigma root T times N inverse of Delta sub F, plus one half sigma squared T.
+
+Spot delta: replace Delta sub F by e to the r sub f T times Delta sub S. Put: d one equals minus N inverse of minus Delta sub F, with Delta sub F negative.
+
+The rules file's closed form for unadjusted spot delta, covering both signs at once: K equals F times e to the power of minus phi times N inverse of phi times Delta sub S times e to the r sub f T, times sigma root T, plus one half sigma squared T.
+
+With a smile, sigma depends on K. The formula becomes a fixed point, K equals g of K; iterate, or solve with Brent's method. The rules file describes it as iterating from K to sigma of K and back to K until it settles.
+
+Premium-adjusted. Delta sub F comma pa equals K over F times N of d two has K both outside and inside the N. There is no closed form, even with flat volatility; solve numerically.
+
+Non-uniqueness. For calls, the premium-adjusted delta as a function of K rises, then falls: two strikes can give the same delta. Search only to the right of the maximum, that is between a lower strike at the maximum and an upper strike given by the non-adjusted formula. This is the Reiswich–Wystup bracketing, Wystup sections 1.4.7 to 1.4.10. The rules file says the same: bracket the root on the right branch, the strikes above the maximum-delta strike, and use Brent.
+
+Where the maximum sits. Differentiate K over F times N of d two with respect to K and set the result to zero; the deck's code note gives the condition sigma root T times N of d two equals n of d two.
+
+Checklist for part six. You should be able to invert forward and spot delta in closed form, explain the fixed point with a smile, explain why the premium-adjusted case has no closed form and two roots, and state the bracketing rule and the condition for the maximum.
+
+Part seven. Risk reversals and butterflies.
+
+Let sigma 25 C and sigma 25 P be the volatilities at the 25-delta call strike and the 25-delta put strike.
+
+The definitions. sigma RR equals sigma 25 C minus sigma 25 P. The smile butterfly, sigma BF smile, equals sigma 25 C plus sigma 25 P, over two, minus sigma ATM.
+
+Inverting. sigma 25 C equals sigma ATM plus sigma BF smile plus one half sigma RR. sigma 25 P equals sigma ATM plus sigma BF smile minus one half sigma RR. In words: the butterfly lifts both wings, the risk reversal tilts them apart.
+
+The readings. The risk reversal measures skew, which side the market pays up for. The butterfly measures curvature, fat tails. The same algebra holds at 10-delta.
+
+The warning. The quoted butterfly is usually the market, or broker, strangle, not sigma BF smile. They are equal only when sigma RR is zero.
+
+The rules file's references: Wystup sections 1.6.2, "Risk Reversal", and 1.6.5, "Butterfly", and Castagna chapter 4.
+
+Checklist for part seven. You should be able to define the risk reversal and the smile butterfly, invert them into the two wing volatilities, and say when the market butterfly equals the smile butterfly.
+
+Part eight. The market strangle condition.
+
+The claim. The quoted market butterfly, sigma BF mkt, defines a price, not two volatilities.
+
+Step one. Form a single volatility, sigma star, equal to sigma ATM plus sigma BF mkt. Compute the strikes K C mkt and K P mkt that are 25-delta at sigma star.
+
+Step two. The target value: V mkt equals the call price at K C mkt with volatility sigma star, plus the put price at K P mkt with volatility sigma star.
+
+Step three. The smile sigma of K, built from sigma ATM, sigma RR and sigma BF smile, must satisfy: the call at K C mkt priced with the smile volatility at that strike, plus the put at K P mkt priced with the smile volatility at that strike, equals V mkt.
+
+Step four. Solve this single equation for sigma BF smile, starting from sigma BF mkt. Each trial rebuilds the smile.
+
+The rules file's statement of consistency. A smile is consistent with the quotes if and only if three things hold. One: it returns sigma ATM at the ATM strike. Two: sigma 25 C minus sigma 25 P equals the quoted risk reversal at the smile's own 25-delta strikes. Three: it reprices the market strangle at the market strangle strikes. Solving one to three is a small root-finding problem per tenor.
+
+The deck's pitfall. Treating the market butterfly as the smile butterfly misprices the 25-delta wings when the risk reversal is large, as in emerging-market pairs such as USD BRL. The lab target: a market-strangle repricing error below 0.01 volatility points.
+
+Checklist for part eight. You should be able to build the market strangle from one volatility, write the repricing condition, list the three consistency conditions, and state the lab tolerance.
+
+Part nine. A smile in delta space: the deck's schematic.
+
+The horizontal axis runs from put deltas on the left, through ATM in the middle, to call deltas on the right, with five ticks: 10-delta put, 25-delta put, ATM, 25-delta call, 10-delta call. The vertical axis is implied volatility, in arbitrary units.
+
+The curve is a smooth smile through five points. It is highest at the 10-delta put, falls through the 25-delta put to its lowest at ATM, and rises again through the 25-delta call to the 10-delta call, but less steeply than on the put side. The label: an illustrative shape, puts richer than calls, so the risk reversal is negative.
+
+A dashed line joins the two 25-delta wings. Its midpoint sits above the ATM point; that vertical gap is marked as the smile butterfly. The vertical gap between the two wing heights is marked as the absolute value of the risk reversal.
+
+The caption: the midpoint of the 25-delta wings minus ATM is the smile butterfly; the difference of the wings is the risk reversal.
+
+Checklist for part nine. You should be able to read a smile picture in delta space and point to the butterfly and the risk reversal on it.
+
+Part ten. Vanna–volga: the idea.
+
+The Taylor expansion. Under a model where volatility moves, the change in an option's value V of S and sigma is approximately: Delta d S, plus vega d sigma, plus one half Gamma d S squared, plus vanna d S d sigma, plus one half volga d sigma squared.
+
+The hedge. Hedge the vega, vanna and volga of a target option with three liquid pivots, K one less than K two less than K three, which are the 25-delta put, ATM and the 25-delta call, in amounts x one, x two and x three, all evaluated with the flat volatility sigma ATM.
+
+The cost. The hedge costs the sum over i of x sub i times the quantity C mkt at K sub i minus C B S at K sub i with sigma ATM, more than its flat-volatility value. Add that to the flat price.
+
+The formula. C V V of K equals C B S of K with sigma ATM, plus the sum for i from one to three of x sub i of K times the quantity C mkt of K sub i minus C B S of K sub i with sigma ATM.
+
+The pivots reprice exactly: x sub i of K sub j equals the Kronecker delta, one when i equals j and zero otherwise. The rest of the smile is interpolated in a hedging-cost way.
+
+The rules file attributes the method to Castagna and Mercurio, Castagna chapter 4, with the same pivots: K one the 25-delta put, K two ATM, K three the 25-delta call.
+
+Checklist for part ten. You should be able to write the second-order expansion, describe the three-pivot hedge and its smile cost, and write the vanna–volga price.
+
+Part eleven. Vanna–volga weights and the first-order smile.
+
+Solving the three-by-three system, "vega, vanna and volga of the pivots equal those of K", under Black–Scholes with flat sigma, gives the Castagna–Mercurio weights.
+
+x one of K equals vega of K over vega of K one, times the log of K two over K times the log of K three over K, divided by the log of K two over K one times the log of K three over K one.
+
+x two of K equals vega of K over vega of K two, times the log of K over K one times the log of K three over K, divided by the log of K two over K one times the log of K three over K two.
+
+x three of K equals vega of K over vega of K three, times the log of K over K one times the log of K over K two, divided by the log of K three over K one times the log of K three over K two.
+
+The first-order expansion in volatility differences gives an implied-volatility formula. sigma V V of K is approximately y one of K sigma one, plus y two of K sigma two, plus y three of K sigma three, where y sub i of K equals x sub i of K times vega of K sub i over vega of K. So the y weights are the same log ratios without the vega factors.
+
+The rules file writes the y weights directly. y one equals the log of K two over K times the log of K three over K, over the log of K two over K one times the log of K three over K one. y two equals the log of K over K one times the log of K three over K, over the log of K two over K one times the log of K three over K two. y three equals the log of K over K one times the log of K over K two, over the log of K three over K one times the log of K three over K two.
+
+The reading. The y sub i are the Lagrange basis polynomials in log K through log K one, log K two and log K three. So they sum to one, and to first order vanna–volga is a quadratic in log-strike through the three pillars. At K equal to K one, y one is one and the others vanish, because each of them contains the log of K over K one; similarly at the other pillars.
+
+Second-order vanna–volga corrections matter in the wings, and extrapolation beyond 10-delta needs care, Castagna chapter 4.
+
+Checklist for part eleven. You should be able to write the three weights, convert x weights into y weights, explain why the first-order smile is a quadratic in log K, and show that it reproduces the pillar volatilities.
+
+Part twelve. SABR as an alternative interpolator.
+
+The model. d F equals alpha F to the power beta d W one. d alpha equals nu alpha d W two. The cross-variation of W one and W two is rho d t. Here alpha is the stochastic volatility level, beta the backbone exponent, nu the volatility of volatility, and rho the correlation between the forward and its volatility.
+
+Hagan and co-authors, 2002, give an asymptotic implied-volatility formula. At the money, from the deck: sigma ATM is approximately alpha over F to the power one minus beta, times one plus a correction times T. The correction is the sum of three terms: one minus beta squared, times alpha squared, over 24 F to the power two minus two beta; plus rho beta nu alpha, over 4 F to the power one minus beta; plus two minus three rho squared, over 24, times nu squared.
+
+The full formula, from the rules file, in three factors. Let ell be the log of F over K. Let z equal nu over alpha, times F K to the power one minus beta over two, times ell. Let x of z equal the natural log of the quantity: the square root of one minus two rho z plus z squared, plus z, minus rho, all divided by one minus rho.
+
+First factor. alpha divided by the product of F K to the power one minus beta over two, and the bracket one plus one minus beta squared over 24 times ell squared, plus one minus beta to the fourth over 1920 times ell to the fourth.
+
+Second factor. z over x of z.
+
+Third factor. One plus T times the sum of three terms: one minus beta squared alpha squared, over 24 times F K to the power one minus beta; plus rho beta nu alpha, over 4 times F K to the power one minus beta over two; plus two minus three rho squared, over 24, times nu squared.
+
+The Black volatility sigma B of K is approximately the product of the three factors. At K equal to F, ell and z are zero, z over x of z tends to one, and the formula reduces to the deck's ATM expression.
+
+Roles. Alpha sets the level, rho the skew, which is the risk reversal, and nu the curvature, which is the butterfly. Beta is usually fixed; in foreign exchange beta equal to one is common, and the rules file says to fix beta at one.
+
+Fitting. One SABR per tenor; three parameters fitted to ATM, the risk reversal and the butterfly, or to five quotes with the 10-delta pair, by least squares.
+
+The crude benchmark is the Malz-type quadratic in delta, from the rules file: sigma of Delta equals sigma ATM, minus two times RR times Delta minus 0.5, plus 16 times BF times Delta minus 0.5, squared, where Delta is the call forward delta. It is quick, but it uses the smile butterfly and ignores the market strangle.
+
+Checklist for part twelve. You should be able to write the SABR dynamics, state the ATM approximation, define ell, z and x of z, assign each parameter its role, and write the Malz quadratic and its flaw.
+
+Part thirteen. Foreign-exchange Greeks and the risk report.
+
+With n the normal density and spot conventions.
+
+Vega equals S e to the minus r sub f T times n of d one times root T.
+
+Vanna, the second partial derivative of C with respect to S and sigma, equals minus e to the minus r sub f T times n of d one times d two over sigma.
+
+Volga, the second partial derivative of C with respect to sigma, equals vega times d one d two over sigma.
+
+The rules file writes the same three with X sub zero for spot and a general value V, and cites Wystup section 1.4.3.
+
+What they say about the quoted instruments. ATM options: vanna is about zero and volga is about zero, so they are pure vega. A 25-delta risk reversal, long the call and short the put: little vega, large vanna, so it carries the risk-reversal exposure. A 25-delta strangle, long the call and long the put: vega plus volga, so it carries the butterfly exposure. The rules file: risk-reversal exposure is approximately vanna, the skew; butterfly exposure is approximately volga, the convexity.
+
+The book report, per tenor bucket: vega maps to ATM, vanna to the risk reversal, volga to the butterfly, expressed in notional of the hedge instrument.
+
+Bucket interpolation. An option at a tenor that is not a pillar is mapped to its two neighbouring pillars: Wystup sections 1.5.7 and 1.5.8 on pillar interpolation.
+
+The rules file's bucketed report. For each tenor pillar j and each quote q among ATM, RR 25, BF 25, RR 10 and BF 10, report the partial derivative of V with respect to q sub j, by rebuilding the smile with that quote bumped by 0.1 volatility points. The sum over buckets should match a parallel smile bump: Castagna chapter 8.
+
+Checklist for part thirteen. You should be able to write vega, vanna and volga, say which quoted instrument carries which Greek, and describe the bump-and-rebuild bucketed report and its sum check.
+
+Part fourteen. Code: strike from delta, all four conventions.
+
+The deck's Python routine is described, not read. Inputs: the signed delta, the forward F, T, a flat volatility, r sub f, the sign w, a spot flag and a premium-adjusted flag. For a smile it would be wrapped in a fixed point.
+
+Order of operations. Convert to forward delta: multiply by e to the r sub f T if the delta is spot. Compute sigma root T. If not premium-adjusted, return the closed form: F times e to the power minus w sigma root T N inverse of w times the forward delta, plus one half sigma root T squared.
+
+If premium-adjusted, define the residual: w times K over F times N of w d two, minus the target. Compute the non-adjusted strike from the closed form; the deck calls it K max, the upper end of the bracket. For a put, the premium-adjusted delta is monotone, so bracket widely, from 0.0001 times F to 10 times F, and solve with Brent at a tolerance of ten to the minus 14. For a call, first find K min, the strike where the premium-adjusted delta peaks, by Brent on the condition sigma root T times N of d two minus n of d two equals zero, bracketed between 0.0001 times F and K max. Then solve the residual by Brent between K min and K max: the right branch only.
+
+The lab target: a round trip from delta to strike and back to within ten to the minus 10.
+
+The trap: searching for a call root without the lower bracket at the maximum, which can land on the left branch.
+
+Checklist for part fourteen. You should be able to describe how the routine dispatches between closed form and root finding, and where each bracket comes from.
+
+Part fifteen. Code: the vanna–volga smile from three pillars, and a density check.
+
+The first routine, described. Inputs: a strike K, the three pillar strikes and the three pillar volatilities. Compute y one, y two and y three as the log ratios of part eleven, and return y one sigma one plus y two sigma two plus y three sigma three. The pillars are K one, the 25-delta put strike, K two, the ATM strike, and K three, the 25-delta call strike, each obtained from the strike-from-delta routine with its own volatility.
+
+The second routine, the butterfly arbitrage check. Inputs: a strike grid and call prices. Take the second difference of the call prices and divide by the squared grid spacing, which assumes a uniform grid. Return true if every value is at least minus ten to the minus 12.
+
+The trap in the second routine: a non-uniform grid, which makes the division wrong.
+
+Checklist for part fifteen. You should be able to describe both routines and where the pillar strikes come from.
+
+Part sixteen. No-arbitrage checks on a smile.
+
+Butterfly, in strike. Breeden–Litzenberger: the risk-neutral density q of K equals e to the r sub d T times the second partial derivative of C with respect to K, and it must be at least zero. A smile with too much curvature or too steep a wing can make it negative. The rules file writes the density as g of K and adds that calls must be decreasing in K.
+
+Call spread. Minus e to the minus r sub d T is at most the partial derivative of C with respect to K, which is at most zero. So the slope of the smile is bounded.
+
+Calendar. Total implied variance, sigma squared of K and T, times T, at fixed forward moneyness, must not decrease with T.
+
+The wings. Quadratic-in-log-strike wings, the first-order vanna–volga ones, grow without bound: check the density before extrapolating, Derman, Miller and Park chapter 9. The rules file: check on a fine strike grid; extrapolated SABR and vanna–volga wings often fail at 5-delta and below.
+
+Checklist for part sixteen. You should be able to state the butterfly, call-spread and calendar conditions and say where fitted smiles usually fail.
+
+Part seventeen. The deck's pitfalls frame.
+
+Its seven items are merged with the rules file's six in part twenty, as error-and-correction pairs.
+
+Part eighteen. Lab brief.
+
+The lab folder is lab-11-fx-smile-greeks, inside the Labs directory. Python.
+
+Tasks. Build a full EUR USD or USD BRL smile per tenor from ATM, RR 25, BF 25, RR 10 and BF 10 quotes, handling all delta conventions. Fit vanna–volga and SABR, and reprice the market strangle.
+
+Data: the worked quote sets from Wystup chapter 1 and Castagna chapter 4; no free foreign-exchange volatility feed was found.
+
+Measurable output, four items. A strike-from-delta solver that round-trips to ten to the minus 10; the rules file asks for this on a grid of delta, sigma and T, both conventions, calls and puts. A market-strangle repricing error below 0.01 volatility points. No butterfly arbitrage, meaning a non-negative implied density, Derman, Miller and Park chapter 9. And a bucketed vega, vanna and volga report for a sample book.
+
+Checklist for part eighteen. You should be able to state the tasks, the data source and the four measurable outputs.
+
+Part nineteen. The summary frame.
+
+Foreign-exchange volatilities are quoted in delta: spot or forward, premium-adjusted, with K over F times N of d two, or not, with N of d one.
+
+ATM DNS: K equals F times e to the power plus or minus one half sigma squared T, plus when not adjusted, minus when adjusted.
+
+sigma 25 C and sigma 25 P equal sigma ATM plus sigma BF smile, plus or minus one half sigma RR, with sigma BF smile solved from the market strangle price.
+
+Vanna–volga prices the cost of hedging vega, vanna and volga with three pivots; to first order it is a quadratic in log K.
+
+Risk: ATM goes with vega, the risk reversal with vanna, the butterfly with volga, bucketed by tenor.
+
+Checklist for part nineteen. You should be able to say these five lines from memory.
+
+Part twenty. Pitfalls.
+
+The error is mixing spot and forward delta between quote and model, using forward delta where the market quotes spot delta or the reverse. The gap grows with r sub f T, and strikes end up off by more than the bid–ask. The correction: read the convention from the quote.
+
+The error is missing the premium adjustment, or mixing premium-adjusted and unadjusted deltas, when the premium is paid in the foreign, or base, currency. The correction: use the K over F N of d two form whenever the premium is in the foreign currency.
+
+The error is confusing ATM forward with ATM DNS. They are different strikes and give "ATM vol" different meanings. The correction: check the ATM convention per pair.
+
+The error is using the market butterfly as if it were the smile butterfly. The correction: solve the market strangle condition for the smile butterfly.
+
+The error is taking the wrong root of the premium-adjusted call delta equation, the left branch. The correction: bracket between the maximum-delta strike and the unadjusted strike.
+
+The error is reporting vega per unit of volatility in one place and per volatility point, one per cent, in another. The correction: fix one unit for the whole report.
+
+The error is interpolating in strike across tenors. The correction: interpolate in delta, or in total variance, along fixed deltas.
+
+The error is interpolating volatilities in calendar time across weekends and holidays. The correction: use a variance-time, or event, adjustment.
+
+The error is hedging a risk-reversal exposure with vega only, or assuming vanna and volga profit and loss is captured by Black–Scholes vega alone. Vanna is a spot–volatility cross-risk, and skew moves are first-order for risk-reversal books. The correction: report and hedge vanna and volga explicitly.
+
+Part twenty-one. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: the forward and d one, d two. Pause. F equals S e to the r sub d minus r sub f, times T; d one and d two equal log F over K plus or minus one half sigma squared T, over sigma root T.
+
+Formula two: spot and forward delta. Pause. Delta sub S equals omega e to the minus r sub f T N of omega d one; Delta sub F equals omega N of omega d one.
+
+Formula three: premium-adjusted deltas. Pause. Spot: omega e to the minus r sub f T times K over F times N of omega d two; forward: omega K over F N of omega d two.
+
+Formula four: the premium adjustment. Pause. Delta sub S comma pa equals Delta sub S minus C over S.
+
+Formula five: the DNS strikes. Pause. Unadjusted, F e to the plus one half sigma squared T; adjusted, F e to the minus one half sigma squared T.
+
+Formula six: strike from forward delta. Pause. K equals F e to the power minus sigma root T N inverse of Delta sub F plus one half sigma squared T.
+
+Formula seven: strike from spot delta. Pause. K equals F e to the power minus phi N inverse of phi Delta sub S e to the r sub f T, times sigma root T, plus one half sigma squared T.
+
+Formula eight: the peak of the premium-adjusted call delta. Pause. sigma root T N of d two equals n of d two.
+
+Formula nine: risk reversal and smile butterfly. Pause. RR equals sigma 25 C minus sigma 25 P; BF smile equals their average minus sigma ATM.
+
+Formula ten: the wing volatilities. Pause. sigma 25 C and sigma 25 P equal sigma ATM plus BF smile, plus or minus one half RR.
+
+Formula eleven: the market strangle. Pause. Strikes 25-delta at sigma ATM plus BF mkt; the smile must reprice the call plus put at those strikes.
+
+Formula twelve: the vanna–volga price. Pause. C B S at sigma ATM plus the sum of x sub i times the market-minus-flat price of pivot i.
+
+Formula thirteen: the first-order vanna–volga weight y one. Pause. log K two over K times log K three over K, over log K two over K one times log K three over K one; and y sub i equals x sub i times vega of K sub i over vega of K.
+
+Formula fourteen: SABR dynamics. Pause. d F equals alpha F to the beta d W one; d alpha equals nu alpha d W two; correlation rho.
+
+Formula fifteen: SABR at the money. Pause. alpha over F to the one minus beta, times one plus T times the sum: one minus beta squared alpha squared over 24 F to the two minus two beta, plus rho beta nu alpha over 4 F to the one minus beta, plus two minus three rho squared over 24 times nu squared.
+
+Formula sixteen: the SABR auxiliary quantities. Pause. z equals nu over alpha times F K to the one minus beta over two times ell; x of z equals log of root of one minus two rho z plus z squared, plus z minus rho, over one minus rho.
+
+Formula seventeen: the Malz quadratic. Pause. sigma ATM minus two RR times Delta minus 0.5, plus 16 BF times Delta minus 0.5 squared.
+
+Formula eighteen: vega, vanna, volga. Pause. Vega, S e to the minus r sub f T n of d one root T; vanna, minus e to the minus r sub f T n of d one d two over sigma; volga, vega d one d two over sigma.
+
+Formula nineteen: Breeden–Litzenberger. Pause. The density equals e to the r sub d T times the second partial derivative of C with respect to K, at least zero.
+
+Formula twenty: call spread and calendar. Pause. The strike slope of C lies between minus e to the minus r sub d T and zero; total variance sigma squared T does not decrease with T.
+
+Part twenty-two. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, strike from unadjusted spot delta, rules file. Compute the forward, then return F times e to the power minus phi times N inverse of phi times delta times e to the r f T, times sigma root T, plus one half sigma squared T. The trap: feeding a forward delta, which skips the e to the r f T factor.
+
+Routine two, strike from premium-adjusted spot delta, rules file. Compute F and sigma root T, and define the premium-adjusted delta as a function of K. For a put, solve with Brent between F e to the minus 8 sigma root T and F e to the plus 8 sigma root T, since the put is monotone. For a call, set the upper end, "hi", to the unadjusted strike from routine one; the rules file's comment explains that the premium-adjusted delta is below the unadjusted delta at every K, so the root lies to the left of it. Find "k max", the strike that maximises the premium-adjusted delta, by a bounded scalar minimisation of minus the delta between F e to the minus 8 sigma root T and hi. Then solve by Brent between k max and hi. The trap: forgetting the maximisation step and bracketing from the far left, which can return the left-branch root.
+
+How the deck's routine differs. The deck uses one function for all four conventions and works in forward delta, converting spot delta first. Its brackets are 0.0001 F to 10 F for puts, and, for calls, it finds the peak by solving the condition sigma root T N of d two equals n of d two rather than by numerical maximisation; it calls that peak "K min" and the unadjusted strike "K max". So the rules file's "k max", a maximiser of delta, and the deck's "K max", an upper bracket, are different strikes. Both routines take the same right branch.
+
+Routine three, the round-trip test, rules file. On a grid of delta, sigma and T, for both conventions, calls and puts, map delta to strike and back and check the difference is below ten to the minus 10. The trap: testing only calls, where the hard case lives in the premium-adjusted branch, and missing a put sign error, or the reverse.
+
+Routine four, the vanna–volga volatility, deck. Described in part fifteen. The trap: pillar strikes computed with a common volatility rather than each with its own.
+
+Routine five, the butterfly check, deck. Described in part fifteen. The trap: a non-uniform strike grid.
+
+Routine six, the market-strangle solver, from the rules file's description. Per tenor: compute the market strangle strikes and price at sigma ATM plus BF mkt; guess the smile butterfly equal to BF mkt; build the smile from ATM, RR and the guess; reprice the strangle with smile volatilities; adjust the guess by a root finder until the price matches. The trap: recomputing the market strangle strikes with smile volatilities; they are fixed by the single volatility.
+
+Routine seven, the bucketed report, rules file. For each tenor pillar and each of the five quotes, bump the quote by 0.1 volatility points, rebuild the whole smile, reprice the book, and record the change. Check that the bucket sum matches a parallel smile bump. The trap: bumping the smile volatilities directly instead of the quotes, which skips the market strangle step.
+
+Part twenty-three. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Main: Wystup, "FX Options and Structured Products": section 1.4.3, vanilla Greeks; 1.4.6, quotation conventions; 1.4.7 to 1.4.10, strike and volatility in terms of delta, and Greeks in terms of deltas; 1.5.3 to 1.5.8, the volatility smile, ATM interpolation, smile conventions, the ATM definition and pillar interpolation; 1.6.2, "Risk Reversal"; 1.6.5, "Butterfly".
+
+Main: Castagna, "FX Options and Smile Risk": chapter 3, "Dynamic Hedging and Volatility Trading"; chapter 4, "The Volatility Surface"; chapter 8, "Risk Management Tools".
+
+Support: Hull, ninth global edition, section 20.2, the smile for foreign-currency options. Derman, Miller and Park, "The Volatility Smile", chapters 8 and 9, smile facts and no-arbitrage bounds. Rebonato, chapters 6 to 9, pricing with smiles, empirical smile facts, smile-modelling approaches and fitting a smile surface, and chapter 17, no-arbitrage smile dynamics. Taleb, chapter 9, "Vega and the Volatility Surface", an image-only scan.
+
+Brazil: Carreira and Brostowicz, section 2.5, "The 3 Ts in FX option pricing".
+
+Free: Haugh's IEOR E4707 notes, "Black-Scholes and the Volatility Surface" and "FX, ADRs and Quanto Securities".
+
+Original papers named: Hagan and co-authors, 2002, for SABR; Castagna and Mercurio for vanna–volga; Reiswich and Wystup for the bracketing.
+
+Exercises: the sources name no specific textbook exercise numbers. The practice for this class is the self-check questions and the lab's worked quote sets.
+
+Part twenty-four. Self-test.
+
+Ten questions, from the deck's seven and the rules file's seven; four pairs that ask the same thing are merged. Pause after each and answer before moving on.
+
+Question one. Show that the premium-adjusted put delta is minus e to the minus r sub f T times K over F times N of minus d two. Pause and answer.
+
+Question two. Derive the DNS strike for unadjusted delta and for premium-adjusted delta. Which is larger, and why does that make sense? Pause and answer.
+
+Question three. Why does a premium-adjusted call delta have a maximum in K, so that two strikes can give the same delta? What does that mean for quoting a 25-delta call in USD JPY? Pause and answer.
+
+Question four. Given sigma ATM equal to 10 per cent, sigma RR equal to minus 2 per cent and sigma BF smile equal to 0.5 per cent, find sigma 25 C and sigma 25 P. Pause and answer.
+
+Question five. Given ATM 10.0 per cent, RR 25 minus 1.5 per cent and BF 25 0.3 per cent, what are the Malz-type volatilities at the 25-delta call and put? Why are they not the final answer? Pause and answer.
+
+Question six. Explain the difference between the market strangle and the smile strangle. Which one does the interbank quote define? Pause and answer.
+
+Question seven. Show that the vanna–volga weights y sub i reproduce the pivot volatilities exactly at K one, K two and K three. Pause and answer.
+
+Question eight. Which Greek dominates a 25-delta risk reversal, and which a 25-delta strangle? In particular, which Greek dominates the profit and loss of a long 25-delta risk reversal when spot moves and the skew moves with it? Pause and answer.
+
+Question nine. Give one smile shape that violates the butterfly condition. Pause and answer.
+
+Question ten. How would you detect butterfly arbitrage in a fitted SABR smile at the 5-delta wings? Pause and answer.
+
+Part twenty-five. Glossary.
+
+Volatility smile: implied volatility as a function of strike or delta at one tenor.
+
+Delta space: the convention of quoting volatilities against option delta instead of strike.
+
+Spot delta: the sensitivity of the option value to spot, omega e to the minus r sub f T N of omega d one.
+
+Forward delta: the sensitivity to the forward, omega N of omega d one.
+
+Premium-adjusted delta: the delta reduced by the premium in foreign units, used when the premium is paid in the foreign currency.
+
+ATM forward: the at-the-money strike equal to the forward.
+
+Delta-neutral straddle: the strike at which call delta plus put delta is zero.
+
+25-delta option: an option whose delta, in the quoted convention, is 0.25 in absolute value.
+
+Pillar: one of the quoted points of a smile, such as the 25-delta put, ATM and the 25-delta call.
+
+Risk reversal: the 25-delta call volatility minus the 25-delta put volatility; a measure of skew.
+
+Smile butterfly: the average of the two 25-delta wing volatilities minus the ATM volatility; a measure of curvature.
+
+Market strangle: the broker strangle priced with the single volatility ATM plus the quoted butterfly, at strikes that are 25-delta at that volatility.
+
+Market butterfly: the quoted butterfly, which defines the market strangle price rather than a smile point.
+
+Reiswich–Wystup bracketing: the rule of searching for a premium-adjusted call strike only to the right of the delta's maximum.
+
+Vanna: the second partial derivative of the value with respect to spot and volatility; the risk-reversal exposure.
+
+Volga: the second partial derivative of the value with respect to volatility; the butterfly exposure.
+
+Vega: the partial derivative of the value with respect to volatility; the ATM exposure.
+
+Vanna–volga: a smile built by adding to the flat price the smile cost of hedging vega, vanna and volga with three pivots.
+
+Lagrange basis: the quadratic weights in log-strike that make first-order vanna–volga pass through the three pillars.
+
+SABR: the stochastic alpha, beta, rho model of the forward and its volatility, with Hagan's asymptotic implied-volatility formula.
+
+Malz quadratic: a smile quadratic in call forward delta built from ATM, risk reversal and smile butterfly.
+
+Bucketed risk report: sensitivities to each quote at each tenor pillar, obtained by bumping one quote and rebuilding the smile.
+
+Breeden–Litzenberger: the result that the discounted second strike-derivative of call prices is the risk-neutral density.
+
+Butterfly arbitrage: a smile whose implied density is negative somewhere.
+
+Calendar arbitrage: total implied variance that decreases with maturity at fixed forward moneyness.
+
+Variance time: a time scale that weights business days and events, used when interpolating volatility across weekends and holidays.
+
+Part twenty-six. The whole topic in five lines.
+
+One: a foreign-exchange volatility quote is a number plus a delta convention plus an ATM convention; spot, forward, and premium-adjusted deltas, with the premium-adjusted one equal to K over F N of d two, lead to different strikes.
+
+Two: the ATM delta-neutral straddle sits at F e to the plus one half sigma squared T for unadjusted delta and F e to the minus one half sigma squared T for premium-adjusted delta, and the premium-adjusted call delta has a maximum, so its inversion must take the right branch.
+
+Three: the wings are sigma ATM plus the smile butterfly, plus or minus half the risk reversal, and the smile butterfly is solved from the market strangle price, never set equal to the quoted butterfly.
+
+Four: vanna–volga adds the smile cost of hedging vega, vanna and volga with three pivots and is, to first order, a quadratic in log-strike; SABR with beta equal to one is the alternative, with rho for skew and nu for curvature.
+
+Five: risk is read as ATM to vega, risk reversal to vanna, butterfly to volga, bucketed by tenor through bumped quotes, and every fitted smile is checked for a non-negative density, a bounded slope and non-decreasing total variance.

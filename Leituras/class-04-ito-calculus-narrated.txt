@@ -1,0 +1,415 @@
+Class 04. The Itô integral and the Itô–Doeblin formula. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 04 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: why stochastic integration needs a new definition, the construction of the Itô integral, the proof of the Itô isometry, the worked integral of W against d W, the Itô–Doeblin formula with its proof sketch, the explicit solutions for geometric Brownian motion and the Ornstein–Uhlenbeck process, the multidimensional rules, Lévy's characterisation, martingale representation, the reproducible random-number layer, the pitfalls and the self-check questions.
+
+The script has twenty-two parts. Parts one to fifteen follow the deck, from where the class sits to the lab brief. Parts sixteen to twenty-two are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "d X equals mu X d t plus sigma X d W" is how a stochastic differential is said. "The integral from zero to t of Delta of u, d W of u" is the Itô integral of the integrand Delta. "f sub t" is the partial derivative of f with respect to time; "f sub x" is the partial derivative with respect to the space variable; "f sub x x" is the second partial derivative with respect to x, twice. "D sub j" is the Brownian increment over the j-th step and "delta sub j" is the length of that step. After each formula you will hear what it means.
+
+Three scope notes from the source. First, the martingale representation theorem is stated, not proved, in this class; it is used in class 06. Second, Karatzas and Shreve chapter 3 is listed as advanced reference only, and Hull chapter 14 is listed for intuition. Third, the deck's figures are drawn on a fixed pseudo-path, the same as path B of class 03; they are pictures, described here rather than read.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous class, class 03: Brownian motion; the quadratic variation of W up to T equals T; infinite first variation; the bridge and PCA path builders.
+
+This class: integrate against d W, moving from simple to general integrands; the Itô isometry; Itô–Doeblin in one and several dimensions; the product rule; Lévy's characterisation; and the statement of martingale representation.
+
+Next class, class 05: stochastic differential equations, their discretisation, and the bridge to partial differential equations, Feynman–Kac.
+
+The model course: Martin Haugh's Columbia IEOR E4707, topic two, stochastic calculus, about two and a half lectures, with his notes "Stochastic Calculus"; NYU FRE-GY 6233, week three, Itô, Shreve volume two chapter 4. The rules file also lists MIT 18.S096, Fall 2013, session 18, "Itō Calculus". On the quant-development side: a seeded, reproducible C plus plus random-number layer for everything that follows.
+
+Seven learning goals from the deck. One: explain why the evaluation point matters and why Itô uses the left point. Two: define the integral of Delta, d W, for simple integrands, and prove the martingale property and the Itô isometry. Three: compute the integral from zero to T of W, d W, from Riemann sums. Four: state and use Itô–Doeblin for Brownian motion, for Itô processes, and in several dimensions. Five: solve geometric Brownian motion and Ornstein–Uhlenbeck explicitly. Six: build correlated Brownian motions and apply Lévy's characterisation. Seven: verify all of this numerically with reproducible random numbers.
+
+The rules file adds: extend the integral beyond simple integrands by the Itô isometry; compute quadratic and cross variations; state the martingale representation theorem and explain why it gives completeness; and see numerically that left-point, Itô, and midpoint, Stratonovich, sums converge to different limits.
+
+Checklist for part one. You should be able to say which result from class 03 this class rests on, and name the two explicit solutions it derives.
+
+Part two. Why a new integral: the evaluation point matters.
+
+Take a partition zero equals t zero, less than and so on up to t n equals T. Let D sub j be the increment W of t sub j plus one minus W of t sub j. Compare two candidate Riemann sums for the integral from zero to T of W, d W.
+
+The left-point sum, L sub n, is the sum over j of W of t sub j times D sub j. The right-point sum, R sub n, is the sum over j of W of t sub j plus one times D sub j.
+
+First fact. The expectation of L sub n is the sum over j of the expectation of W of t sub j times the expectation of D sub j, because the increment is independent of the past. Each D sub j has mean zero, so the expectation of L sub n is zero.
+
+Second fact. R sub n minus L sub n is the sum over j of W of t sub j plus one minus W of t sub j, times D sub j, which is the sum of D sub j squared. That is the quadratic variation sum, and it tends to T. So the expectation of R sub n tends to T.
+
+Third fact. For a smooth path the two sums share a limit. For Brownian motion they differ by the quadratic variation, T.
+
+The key idea. Itô chooses the left point: the integrand is decided before the increment is revealed. Finance reads Delta of t sub j as the position held over the interval from t sub j to t sub j plus one, and Delta of t sub j times D sub j as the trading gain. No peeking.
+
+Checklist for part two. You should be able to compute the expectations of L sub n and R sub n, show that their difference is the quadratic variation sum, and give the financial reading of the left point.
+
+Part three. Simple integrands, Shreve volume two, section four point two.
+
+Definition. Delta is simple if it is adapted and constant on each interval from t sub j to t sub j plus one. The rules file adds that its value on that interval, Delta of t sub j, is F at t sub j measurable.
+
+The integral. For t between t sub k and t sub k plus one, I of t equals the sum for j from zero to k minus one of Delta of t sub j times D sub j, plus Delta of t sub k times the quantity W of t minus W of t sub k. In words: add up the completed trading gains, then the gain on the current, unfinished interval.
+
+The reading. Delta of t sub j is the number of shares held; W is the price; I of t is the gain from trading up to time t. I is continuous and adapted.
+
+The deck's picture shows a grey pseudo-path for W and, on top, a step function in blue, fixed at each t sub j and held flat until the next one.
+
+Checklist for part three. You should be able to define a simple integrand, write I of t including the partial last interval, and give its trading interpretation.
+
+Part four. The martingale property and the Itô isometry.
+
+The martingale property. For s less than or equal to t, split I of t minus I of s into terms of the form Delta of t sub j times D sub j with t sub j at least s. For each such term use the tower property and take out what is known: the conditional expectation, given F of s, of Delta of t sub j times D sub j, equals the conditional expectation given F of s of Delta of t sub j times the conditional expectation of D sub j given F of t sub j. The inner conditional expectation is zero, because the increment is independent of F of t sub j and has mean zero. So every term has conditional mean zero, and I is a martingale.
+
+The Itô isometry: the expectation of I of t squared equals the expectation of the integral from zero to t of Delta of u squared, d u. In words: the second moment of the stochastic integral equals the expected time-integral of the squared integrand.
+
+The proof, in three steps. Write Delta sub j for Delta of t sub j. Expand the square: I of t squared equals the sum over j of Delta sub j squared times D sub j squared, plus two times the sum over pairs i less than j of Delta sub i times Delta sub j times D sub i times D sub j.
+
+Step one, the cross terms. For i less than j, the product Delta sub i times Delta sub j times D sub i is F at t sub j measurable, and D sub j is independent of F at t sub j with mean zero. So each cross term has expectation zero. This is where adaptedness is used.
+
+Step two, the diagonal. The expectation of Delta sub j squared times D sub j squared equals the expectation of Delta sub j squared times t sub j plus one minus t sub j, again by independence, since D sub j squared has mean equal to the step length.
+
+Step three, sum. The sum over j of the expectation of Delta sub j squared times the step length equals the expectation of the integral from zero to t of Delta squared, d u, because Delta is constant on each interval.
+
+The quadratic variation of the integral: the quadratic variation of I up to t equals the integral from zero to t of Delta of u squared, d u. This holds pathwise, path by path. The isometry is its expectation.
+
+Checklist for part four. You should be able to prove the martingale property with the tower property, prove the isometry in three steps, say where adaptedness enters, and distinguish the pathwise quadratic variation from the isometry.
+
+Part five. General integrands, Shreve volume two, section four point three.
+
+The integrand class: Delta adapted, with the expectation of the integral from zero to T of Delta of t squared, d t, finite.
+
+The construction in three steps. First, choose simple integrands Delta sub n such that the expectation of the integral from zero to T of the squared difference between Delta sub n and Delta tends to zero. That is possible for every such Delta. Second, apply the isometry to the difference of two approximations: the expectation of I sub n of T minus I sub m of T, squared, equals the expectation of the integral of the squared difference between Delta sub n and Delta sub m, which tends to zero. So the sequence I sub n of T is Cauchy in mean square. Third, define the integral from zero to T of Delta, d W, as its limit.
+
+The theorem, Shreve volume two, Theorem four point three point one. I of t, the integral from zero to t of Delta, d W, is continuous, adapted, linear, a martingale; it satisfies the isometry, the expectation of I of t squared equals the expectation of the integral from zero to t of Delta squared, d u; and its quadratic variation up to t equals the integral from zero to t of Delta squared, d u.
+
+The rules file stresses: the evaluation point must be the left endpoint, non-anticipating; that is why I is a martingale.
+
+The pitfall on this slide: without the square-integrability condition, the integral is only a local martingale, and the expectation of I of t equals zero can fail.
+
+Checklist for part five. You should be able to state the integrand class, explain how the isometry makes the approximations Cauchy, list the properties of Theorem four point three point one, and say what fails without square-integrability.
+
+Part six. Worked example: the integral from zero to T of W, d W.
+
+The algebraic identity. For any numbers a and b: a times b minus a equals one half of b squared minus a squared, minus one half of b minus a, squared. Take a equal to W of t sub j and b equal to W of t sub j plus one.
+
+Step one. The left-point sum, the sum over j of W of t sub j times W of t sub j plus one minus W of t sub j, equals one half of the sum over j of W of t sub j plus one squared minus W of t sub j squared, minus one half of the sum over j of D sub j squared.
+
+Step two. The first sum telescopes to W of T squared minus W of zero squared, which is W of T squared. So the left-point sum equals one half W of T squared minus one half the sum of D sub j squared.
+
+Step three. Let the mesh go to zero. The sum of squared increments tends to T. Hence the integral from zero to T of W of t, d W of t, equals one half W of T squared minus one half T.
+
+What it means: compared with ordinary calculus, where the answer would be one half W of T squared, the Itô integral carries an extra minus one half T. That term is the quadratic variation.
+
+Sanity check, the mean. The right side has mean one half T minus one half T, which is zero, consistent with a martingale.
+
+Isometry check. The expectation of the quantity one half W of T squared minus one half T, squared, equals one quarter times three T squared minus two T squared plus T squared. The three T squared is the fourth moment of W of T; the minus two T squared is the cross term; the T squared is the constant squared. That gives one quarter times two T squared, which is T squared over two. On the other side, the expectation of the integral from zero to T of W of t squared, d t, is the integral from zero to T of t, d t, which is also T squared over two. The isometry holds.
+
+The contrast. Midpoint or trapezoid sums, the Stratonovich integral, give one half W of T squared: ordinary calculus, but not a martingale. The rules file states the gap: one half the quadratic variation, one half T.
+
+Checklist for part six. You should be able to reproduce the telescoping derivation, state the result, check its mean and its isometry, and name the Stratonovich limit and the size of the gap.
+
+Part seven. The Itô–Doeblin formula for Brownian motion, Shreve volume two, Theorem four point four point one.
+
+The theorem. If f of t and x has continuous partial derivatives f sub t, f sub x and f sub x x, then f of T and W of T equals f of zero and W of zero, plus the integral from zero to T of f sub t, d t, plus the integral from zero to T of f sub x, d W, plus one half the integral from zero to T of f sub x x, d t. In words: the ordinary chain rule, plus a second-order correction of one half f sub x x d t, because d W d W equals d t.
+
+The proof sketch, for f depending on x only. Expand f in a Taylor series at each W of t sub j. Then f of W of T minus f of W of zero equals the sum over j of f prime at W of t sub j times D sub j, plus one half the sum over j of f double prime at W of t sub j times D sub j squared, plus one sixth the sum over j of f triple prime at an intermediate point xi sub j times D sub j cubed.
+
+The first sum tends to the integral of f prime, d W.
+
+In the second sum, D sub j squared behaves like the step length t sub j plus one minus t sub j, by quadratic variation. So the second sum tends to one half the integral of f double prime, d t.
+
+The third sum is bounded by the largest absolute increment, times the sum of squared increments, times the supremum of the absolute third derivative, over six. The largest increment tends to zero by continuity and the sum of squares tends to T, so the third sum tends to zero.
+
+With time dependence, extra terms appear. Terms f sub t times delta sub j give the integral of f sub t, d t. Terms f sub t x times delta sub j times D sub j, and f sub t t times delta sub j squared, vanish in the limit.
+
+Checklist for part seven. You should be able to state the formula, write the three-term Taylor expansion, explain the fate of each term, and say which mixed terms vanish.
+
+Part eight. Itô processes and the general formula, Shreve volume two, Theorem four point four point six.
+
+An Itô process. X of t equals X of zero, plus the integral from zero to t of Delta of u, d W of u, plus the integral from zero to t of Theta of u, d u. In differential form: d X equals Delta d W plus Theta d t. Its quadratic variation up to t is the integral from zero to t of Delta squared, d u; in differential form, d X d X equals Delta squared d t.
+
+The theorem. d f of t and X equals f sub t d t, plus f sub x d X, plus one half f sub x x d X d X. Substituting d X and multiplying out, that equals the quantity f sub t plus Theta f sub x plus one half Delta squared f sub x x, all times d t, plus Delta f sub x d W.
+
+The multiplication table, spoken as an enumeration. d W times d W equals d t. d W times d t equals zero. d t times d W equals zero. d t times d t equals zero.
+
+The recipe. Write the Taylor expansion to second order in d X. Multiply out d X d X with the table. Collect the d t parts and the d W parts. The d W part is a martingale, under the integrability condition. The d t part is the drift.
+
+Checklist for part eight. You should be able to define an Itô process, state the general formula in both forms, recite the multiplication table, and apply the three-step recipe.
+
+Part nine. Example: geometric Brownian motion.
+
+The claim: S of t equals S of zero times e to the power sigma W of t plus the quantity alpha minus one half sigma squared, times t, solves d S equals alpha S d t plus sigma S d W.
+
+The verification. Take f of t and x equal to S of zero times e to the power sigma x plus alpha minus sigma squared over two, times t. Its partial derivatives are: f sub t equals alpha minus one half sigma squared, times f; f sub x equals sigma times f; f sub x x equals sigma squared times f.
+
+Apply Itô–Doeblin with X equal to W, so Theta is zero and Delta is one. d S equals the quantity alpha minus one half sigma squared, plus one half sigma squared, times S d t, plus sigma S d W. The two half sigma squared terms cancel, leaving d S equals alpha S d t plus sigma S d W.
+
+Going the other way. Take f of x equal to the natural log of x, with f prime equal to one over x and f double prime equal to minus one over x squared. Then d of log S equals d S over S, minus one half times d S d S over S squared. Since d S d S equals sigma squared S squared d t, this equals the quantity alpha minus one half sigma squared, d t, plus sigma d W.
+
+What it means. The median growth rate is alpha minus one half sigma squared, while the mean growth rate is alpha: the expectation of S of t equals S of zero times e to the alpha t, by the exponential martingale from class 03. The log of S of t is Gaussian: this is the Black–Scholes model under the real-world measure P.
+
+Checklist for part nine. You should be able to verify the GBM solution with the three partial derivatives, derive the dynamics of log S, and explain the difference between alpha and alpha minus one half sigma squared.
+
+Part ten. Example: the Ornstein–Uhlenbeck, or Vasicek, process.
+
+The equation: d R equals alpha minus beta R, d t, plus sigma d W, with beta positive. In words: R is pulled toward alpha over beta at speed beta, and shocked by sigma d W.
+
+Use the integrating factor e to the beta t. d of e to the beta t times R equals e to the beta t times the quantity beta R d t plus d R. Substitute d R: the minus beta R d t cancels the plus beta R d t, leaving e to the beta t times the quantity alpha d t plus sigma d W. There is no second-order term, because e to the beta t is deterministic.
+
+Integrate from zero to t. e to the beta t times R of t equals R of zero, plus alpha over beta times e to the beta t minus one, plus sigma times the integral from zero to t of e to the beta s, d W of s. Multiply through by e to the minus beta t. Hence: R of t equals e to the minus beta t times R of zero, plus alpha over beta times one minus e to the minus beta t, plus sigma times the integral from zero to t of e to the minus beta times t minus s, d W of s.
+
+The theorem, Shreve volume two, Theorem four point four point nine. An Itô integral of a deterministic integrand, the integral from zero to t of Delta of s, d W of s, is normal with mean zero and variance the integral from zero to t of Delta squared, d s.
+
+So R of t is Gaussian. Its mean is e to the minus beta t times R of zero, plus alpha over beta times one minus e to the minus beta t. Its variance, by the isometry, is sigma squared over two beta, times one minus e to the minus two beta t.
+
+Consequence: exact simulation on any grid, with no discretisation error. This is used in classes 13 and 16.
+
+Checklist for part ten. You should be able to apply the integrating factor, explain why no second-order term appears, write the explicit solution, and give its mean and variance.
+
+Part eleven. Several dimensions, Shreve volume two, section four point six.
+
+For independent Brownian motions W one and W two: d W one d W one equals d t, d W two d W two equals d t, and d W one d W two equals zero. The cross-variation of independent Brownian motions is zero.
+
+Itô–Doeblin for two processes, Shreve volume two, Theorem four point six point two. d f of t, X and Y equals f sub t d t, plus f sub x d X, plus f sub y d Y, plus one half f sub x x d X d X, plus f sub x y d X d Y, plus one half f sub y y d Y d Y. In words: the second-order Taylor expansion in both variables, including the cross term.
+
+The rules file gives the general form. For W a vector of d independent Brownian motions, d W i d W j equals the Kronecker delta i j, times d t; for correlated ones, it is rho i j d t. For f of t and x one through x m: d f equals f sub t d t, plus the sum over i of f sub x i d X i, plus one half the double sum over i and j of f sub x i x j d X i d X j.
+
+The product rule, from f equal to x times y. d of X Y equals X d Y plus Y d X plus d X d Y.
+
+Example: the discounted stock. With d D equal to minus r D d t, d of D S equals D d S minus r D S d t. There is no cross term, because D has no d W part.
+
+The cross term is what produces correlation corrections, for example quanto drifts in class 10.
+
+Checklist for part eleven. You should be able to state the two-process formula, derive the product rule, and compute the discounted-stock differential.
+
+Part twelve. Correlated Brownian motions.
+
+Given independent W one and W two and rho between minus one and one, set W three equal to rho W one plus the square root of one minus rho squared times W two.
+
+Its quadratic variation: d W three d W three equals rho squared plus one minus rho squared, times d t, which is d t. And W three is a continuous martingale. So by Lévy's theorem, in part thirteen, W three is a Brownian motion.
+
+Its correlation with W one: d W one d W three equals rho d t, so the covariance of W one of t and W three of t equals rho t.
+
+In d dimensions: factor the correlation matrix as C equals L times L transposed, by Cholesky. Then B equals L W gives d B i d B j equal to C i j d t.
+
+The pitfall on this slide: L must come from the correlation matrix of the increments. An estimated matrix that is not positive semi-definite makes Cholesky fail. Repair it, by finding the nearest correlation matrix, instead of adding ad hoc jitter.
+
+Checklist for part twelve. You should be able to build W three, show it has quadratic variation t and correlation rho with W one, and explain the Cholesky construction and its failure mode.
+
+Part thirteen. Lévy's characterisation and martingale representation.
+
+Lévy's theorem, Shreve volume two, Theorem four point six point four. A continuous martingale M with M of zero equal to zero and quadratic variation up to t equal to t for all t is a Brownian motion.
+
+The proof idea. Apply Itô to e to the power u M of t minus u squared t over two. The drift cancels exactly because d M d M equals d t, so it is a martingale. Hence the conditional expectation, given F of s, of e to the power u times M of t minus M of s, equals e to the power u squared times t minus s over two. That is the moment generating function of a normal with variance t minus s, independent of F of s. So the increments are Gaussian and independent.
+
+The example. B of t equals the integral from zero to t of the sign of W of s, d W of s. It is a martingale, and its quadratic variation is the integral from zero to t of the sign squared, which is one, d s, which equals t. So B is a Brownian motion, even though it is built from W.
+
+The martingale representation theorem, Shreve volume two, Theorem five point three point one, used in class 06. If the filtration F of t is generated by W, and M is a martingale for that filtration, then M of t equals M of zero plus the integral from zero to t of Gamma of u, d W of u, for some adapted Gamma.
+
+The rules file gives the version for claims, citing Øksendal chapter 4 and Shreve volume two section five point three. Every square-integrable, F of T measurable F satisfies F equals its expectation plus the integral from zero to T of Gamma of u, d W of u, for a unique adapted Gamma.
+
+The finance reading: every claim on a Brownian filtration can be hedged. That is completeness. With the change of measure of unit 6, Gamma is the hedge. This class states the theorem; it does not prove it.
+
+Checklist for part thirteen. You should be able to state Lévy's theorem, sketch its proof with the exponential, show the sign-of-W integral is a Brownian motion, and state martingale representation with its finance meaning.
+
+Part fourteen. Reproducible randomness: the random-number layer.
+
+Why it is here. Every numerical check from now on depends on random numbers, and they must be reproducible bit for bit.
+
+The rules file's principle. Use a counter-addressed or seed-addressed generator: the 64-bit Mersenne Twister of the C plus plus standard library, with a fixed seed per stream. Map uniforms to normals by an inverse cumulative distribution function: a rational approximation of the Acklam or Wichura type, refined by one Newton or Halley step. Then the k-th normal is a function of the k-th uniform. That one-to-one mapping is required later for quasi-Monte Carlo and for common random numbers.
+
+The deck's design point. The output sequence of the 64-bit Mersenne Twister is fixed by the C plus plus standard. The standard library's distribution algorithms are not. So do the transforms yourself.
+
+How a uniform in the open interval from zero to one is made. Take the 64-bit output, shift it right by 11 bits to keep the top 53 bits, add one half, and scale by two to the power minus 53. The result is never exactly zero and never exactly one, which matters because the inverse normal distribution function is infinite at both ends.
+
+The tests, from the deck. Mean, variance, skewness and kurtosis of ten to the power seven normals; a Kolmogorov–Smirnov test; and identical bits from a fixed seed on two compilers. References: Jäckel's chapters "Pseudo-random numbers" and "Non-uniform variates", and Duffy chapter 26.
+
+Checklist for part fourteen. You should be able to explain why the transforms must be your own, how the uniform is kept strictly inside the unit interval, and why inverse transform rather than Box–Muller is required for quasi-Monte Carlo.
+
+Part fifteen. Lab brief.
+
+The lab folder is lab-04-ito-calculus, inside the Labs directory. Python, plus the C plus plus random-number layer.
+
+Two tasks. (a) Check numerically that the integral of W, d W, equals W of T squared minus T, all over two, and the Itô isometry; show left-point, Itô, and midpoint, Stratonovich, Riemann sums converging to different limits. (b) In C plus plus, a seeded, reproducible random-number layer: the 64-bit Mersenne Twister plus an inverse normal.
+
+Measurable output, three items. A table of the Itô–Stratonovich gap against T over two. An isometry error below 1 per cent at ten to the power six paths. And a generator that passes basic moment and Kolmogorov–Smirnov tests, with bitwise-identical streams from a fixed seed.
+
+Checklist for part fifteen. You should be able to state both tasks and the three measurable outputs.
+
+Part sixteen. Pitfalls.
+
+The error is applying the ordinary chain rule. The correction: d of W squared equals two W d W plus d t, not two W d W.
+
+The error is evaluating the integrand at the right end or at the midpoint and still calling it Itô; in simulation code this silently computes a Stratonovich integral. The correction: always evaluate at the left point, before the increment.
+
+The error is dropping the one half f sub x x d X d X term, or keeping d t d W and d t squared terms. The correction: keep exactly the terms the multiplication table keeps.
+
+The error is assuming every Itô integral has mean zero, or treating a local martingale as a martingale without checking integrability. The correction: the expectation of the integral of Delta squared must be finite, which is sufficient.
+
+The error is confusing the isometry, a second moment of the integral, with the quadratic variation, a pathwise random variable. The correction: the isometry is the expectation of the quadratic variation.
+
+The error is dropping the cross term d X d Y when both processes load on correlated Brownian motions. The correction: d W i d W j equals rho i j d t; keep it.
+
+The error is confusing alpha, the mean growth, with alpha minus one half sigma squared, the growth of log S. The correction: the mean of S grows at alpha; the log grows at alpha minus one half sigma squared.
+
+The error is relying on the standard library's normal distribution class for bitwise-reproducible runs across compilers. The correction: write the inverse normal yourself.
+
+The error is seeding each thread with a seed plus the thread index taken from a random device: streams are not reproducible and may overlap. The correction: use fixed seeds or skip-ahead.
+
+The error is using Box–Muller with a Mersenne Twister stream when quasi-Monte Carlo will follow. The correction: Box–Muller breaks the one-uniform-one-normal mapping; use the inverse distribution function.
+
+Part seventeen. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: the two Riemann sums. Pause. L sub n is the sum of W at the left point times D sub j; R sub n is the sum of W at the right point times D sub j; their difference is the sum of D sub j squared, which tends to T.
+
+Formula two: the simple integral. Pause. I of t equals the sum for j up to k minus one of Delta of t sub j D sub j, plus Delta of t sub k times W of t minus W of t sub k.
+
+Formula three: the Itô isometry. Pause. The expectation of I of t squared equals the expectation of the integral from zero to t of Delta squared d u.
+
+Formula four: quadratic variation of the integral. Pause. The quadratic variation of I up to t equals the integral from zero to t of Delta squared d u, pathwise.
+
+Formula five: the canonical integral. Pause. The integral from zero to T of W d W equals one half W of T squared minus one half T; the Stratonovich version is one half W of T squared.
+
+Formula six: the isometry check. Pause. The expectation of the square of one half W of T squared minus one half T equals one quarter times three T squared minus two T squared plus T squared, which is T squared over two, equal to the integral from zero to T of t d t.
+
+Formula seven: Itô–Doeblin for Brownian motion. Pause. f of T and W of T equals f of zero and W of zero plus the integral of f sub t d t plus the integral of f sub x d W plus one half the integral of f sub x x d t.
+
+Formula eight: an Itô process. Pause. d X equals Delta d W plus Theta d t, with d X d X equal to Delta squared d t.
+
+Formula nine: the general Itô–Doeblin formula. Pause. d f equals the quantity f sub t plus Theta f sub x plus one half Delta squared f sub x x, d t, plus Delta f sub x d W.
+
+Formula ten: the multiplication table. Pause. d W d W equals d t; every product involving d t equals zero.
+
+Formula eleven: geometric Brownian motion. Pause. S of t equals S of zero e to the sigma W of t plus alpha minus one half sigma squared times t; it solves d S equals alpha S d t plus sigma S d W.
+
+Formula twelve: the log of GBM. Pause. d log S equals alpha minus one half sigma squared d t plus sigma d W.
+
+Formula thirteen: the OU solution. Pause. R of t equals e to the minus beta t R of zero, plus alpha over beta times one minus e to the minus beta t, plus sigma times the integral from zero to t of e to the minus beta times t minus s, d W of s.
+
+Formula fourteen: the OU variance. Pause. Sigma squared over two beta, times one minus e to the minus two beta t.
+
+Formula fifteen: deterministic integrands. Pause. The integral from zero to t of a deterministic Delta, d W, is normal with mean zero and variance the integral of Delta squared d s.
+
+Formula sixteen: two-dimensional Itô–Doeblin. Pause. d f equals f sub t d t plus f sub x d X plus f sub y d Y plus one half f sub x x d X d X plus f sub x y d X d Y plus one half f sub y y d Y d Y.
+
+Formula seventeen: the product rule. Pause. d of X Y equals X d Y plus Y d X plus d X d Y.
+
+Formula eighteen: correlated Brownian motion. Pause. W three equals rho W one plus the square root of one minus rho squared times W two; d W one d W three equals rho d t.
+
+Formula nineteen: Lévy's exponential. Pause. e to the u M of t minus u squared t over two is a martingale, so the conditional moment generating function of the increment is e to the u squared times t minus s over two.
+
+Formula twenty: martingale representation. Pause. M of t equals M of zero plus the integral from zero to t of Gamma of u, d W of u.
+
+Part eighteen. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, Itô against Stratonovich and the isometry, in Python. Fix the seed; the deck uses 20261211, with 20,000 paths, 250 steps and T equal to 1; the rules file uses seed 42, with 100,000 paths and 1,000 steps. Draw a matrix of standard normals, one row per path, and scale by the square root of T over n to get the increments. Build the paths by prepending a column of zeros and taking cumulative sums. The Itô sum is, per path, the sum of the path value at the left end of each step times the increment. The Stratonovich sum uses the average of the left and right values instead. Then print three comparisons: the mean absolute difference between the Itô sum and one half of W of T squared minus T, which tends to zero as the number of steps grows; the mean gap between Stratonovich and Itô, which equals one half the sum of squared increments and tends to T over two; and the mean of the squared Itô sum against T squared over two, the isometry. The rules-file version compares the squared Itô sum with the per-path sum of W squared times the step instead. The trap: when slicing the path matrix, the left-point values are all columns but the last; take all columns but the first and you have silently computed a right-point sum.
+
+The lab version: tabulate the gap against T over two for several step counts, and report the isometry error with its Monte Carlo standard error at ten to the power six paths.
+
+Routine two, the C plus plus random-number layer for qlib. A small class holding one 64-bit Mersenne Twister engine, constructed from a fixed 64-bit seed. Its uniform method shifts the raw output right by 11 bits, adds one half, and scales by two to the minus 53, giving a value strictly between zero and one. Its normal method feeds one uniform into your own inverse normal distribution function, for example Wichura's algorithm AS241, or, in the rules file, a rational approximation with one Halley step. Its skip method discards k outputs to offset a stream. The trap: calling the standard library's distribution classes instead of your own transform, which makes the stream compiler-dependent; or letting a uniform reach exactly zero or one, which sends the inverse normal to infinity.
+
+Part nineteen. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Core: Shreve, volume two, chapter 4, "Stochastic Calculus", sections four point one to four point four and four point six, with the Shreve volume two Solution Manual, chapter 4.
+
+Core: Arguin, chapter 5, "Itô Calculus", and chapter 6, "Multivariate Itô Calculus".
+
+Supporting: Øksendal, chapter 3, "Itô Integrals", and chapter 4, "The Itô Formula and the Martingale Representation Theorem". Steele, chapters 6 to 8. Klebaner, chapter 4.
+
+Intuition: Hull, ninth global edition, chapter 14, "Wiener processes and Itô's lemma".
+
+Advanced: Karatzas and Shreve, chapter 3.
+
+For the C plus plus lab: Jäckel, the chapters "Pseudo-random numbers" and "Non-uniform variates"; Duffy, chapter 26.
+
+Model course: Martin Haugh's IEOR E4707 notes, "Stochastic Calculus".
+
+Exercises: the sources name no specific textbook exercise numbers; the worked solutions to pair with the reading are in the Shreve volume two Solution Manual, chapter 4.
+
+Part twenty. Self-test.
+
+Eleven questions from the deck and the rules file; where both ask the same thing, they are merged. Pause after each and answer before moving on.
+
+Question one. Compute the expectations of R sub n and L sub n, the right-point and left-point sums, exactly. Pause and answer.
+
+Question two. Prove the Itô isometry for a simple integrand with two intervals. Where is adaptedness used? Pause and answer.
+
+Question three. Use Itô–Doeblin to find d of W cubed, and deduce the integral from zero to T of W squared, d W, and its expectation. Pause and answer.
+
+Question four. Show that e to the sigma W of t minus sigma squared t over two satisfies d Z equals sigma Z d W. Pause and answer.
+
+Question five. Use Itô on the log of S to solve the GBM equation. Why is the drift of log S equal to alpha minus one half sigma squared? Pause and answer.
+
+Question six. Compute the covariance of R of s and R of t for the Ornstein–Uhlenbeck process. Pause and answer.
+
+Question seven. For correlated W one and W two with correlation rho, compute d of W one W two and the expectation of W one of t times W two of t. Pause and answer.
+
+Question eight. Two stocks load on W one and on W three, equal to rho W one plus the square root of one minus rho squared times W two. Write d of S one S two. Pause and answer.
+
+Question nine. Use Lévy's theorem to show that B of t, the integral from zero to t of the sign of W of s, d W of s, is a Brownian motion. Pause and answer.
+
+Question ten. Why does the Stratonovich sum fail to be a martingale? Pause and answer.
+
+Question eleven. Why must the inverse distribution function method, and not Box–Muller, be used when the uniforms come from a low-discrepancy sequence? Pause and answer.
+
+Part twenty-one. Glossary.
+
+Itô integral: the mean-square limit of left-point sums of an adapted integrand against Brownian increments.
+
+Stratonovich integral: the limit of midpoint or trapezoid sums; it obeys ordinary calculus but is not a martingale.
+
+Simple integrand: an adapted process that is constant on each interval of a partition.
+
+Adapted: known at the time it is used; for an integrand, decided before the increment it multiplies.
+
+Itô isometry: the second moment of an Itô integral equals the expected time-integral of the squared integrand.
+
+Quadratic variation of an integral: the pathwise time-integral of the squared integrand.
+
+Local martingale: a process that is a martingale only up to a sequence of stopping times; without square-integrability an Itô integral may be only this.
+
+Itô process: the sum of an Itô integral and an ordinary time integral, written d X equals Delta d W plus Theta d t.
+
+Itô–Doeblin formula: the chain rule for Itô processes, with the extra term one half f sub x x d X d X.
+
+Multiplication table: d W d W equals d t, and every product involving d t is zero.
+
+Geometric Brownian motion: the process with d S equal to alpha S d t plus sigma S d W, lognormal at each time.
+
+Ornstein–Uhlenbeck process: the mean-reverting Gaussian process d R equals alpha minus beta R, d t, plus sigma d W; called Vasicek in rates.
+
+Integrating factor: a deterministic multiplier, here e to the beta t, that turns a linear equation into a direct integral.
+
+Cross-variation: the limit of sums of products of increments of two processes; zero for independent Brownian motions, rho t for correlated ones.
+
+Product rule: d of X Y equals X d Y plus Y d X plus d X d Y.
+
+Cholesky factorisation: writing a correlation matrix as L times L transposed with L lower-triangular.
+
+Lévy's characterisation: a continuous martingale starting at zero with quadratic variation t is a Brownian motion.
+
+Martingale representation: every martingale of a Brownian filtration is a constant plus an Itô integral.
+
+Completeness: every claim can be replicated by trading; on a Brownian filtration it follows from martingale representation.
+
+Inverse transform method: turning a uniform into a normal through the inverse normal distribution function, one uniform per normal.
+
+Box–Muller: a method turning two uniforms into two normals, which breaks the one-to-one mapping quasi-Monte Carlo needs.
+
+Mersenne Twister: the standard pseudo-random generator whose 64-bit output sequence is fixed by the C plus plus standard.
+
+Part twenty-two. The whole topic in five lines.
+
+One: the Itô integral is built from left-point sums; it is a martingale, it satisfies the isometry, the expectation of the squared integral equals the expected integral of Delta squared, and its quadratic variation is the integral of Delta squared d t.
+
+Two: the integral from zero to T of W d W equals one half W of T squared minus one half T, and the minus one half T is quadratic variation.
+
+Three: Itô–Doeblin is a Taylor expansion to second order with d W d W equal to d t.
+
+Four: explicit solutions follow: geometric Brownian motion is lognormal, Ornstein–Uhlenbeck is Gaussian.
+
+Five: in several dimensions the product rule carries a cross term, correlation comes from Cholesky, and Lévy characterises Brownian motion by its quadratic variation; next class turns the formula around, so that g of t and x, the conditional expectation of h of X of T given X of t equal to x, solves a partial differential equation, Feynman–Kac.

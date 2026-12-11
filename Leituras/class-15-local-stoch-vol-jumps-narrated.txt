@@ -1,0 +1,485 @@
+Class 15. Local volatility, stochastic volatility and jumps. A narrated study script.
+
+How to listen.
+
+This is the listening version of class 15 of the self-study course Stochastic Calculus for Quantitative Finance and Derivatives. It carries the same content as the lecture deck and the unit's rules file: what a single volatility misses; Dupire's local-volatility formula, derived step by step from Breeden–Litzenberger and the forward Kolmogorov equation; Dupire in total-implied-variance form and the arbitrage conditions behind its numerator and denominator; the Heston model and the roles of its parameters; the Heston characteristic function in the stable "little trap" form; Fourier pricing by Gil-Pelaez, by Carr–Madan and by the COS method; full-truncation Euler simulation; Merton's jump-diffusion as a Poisson mixture of Black–Scholes prices, derived, and its extension to Bates; variance swaps, model-free and under Heston; smile shapes and smile dynamics, sticky strike and sticky delta; local-stochastic volatility; calibration and model risk; the code; the pitfalls; and the self-check questions.
+
+The script has twenty-four parts. Parts one to seventeen follow the deck, from where the class sits to the lab brief, with the rules file merged in. Parts eighteen to twenty-four are the support parts: pitfalls, a spoken formula sheet, the implementation routines, the reading route, a self-test, a glossary, and the whole topic in five lines.
+
+All mathematics is spoken in words. "C of K comma T" is the price of a call with strike K and maturity T. "Partial T of C" is the partial derivative of the call price with respect to maturity; "partial K of C" with respect to strike; "partial K K of C" is the second partial derivative with respect to strike, twice. "Sigma of S comma t" is a local volatility, a deterministic function of spot and time. "v sub t" is the instantaneous variance in Heston. "phi of u" is a characteristic function, and "i" is the imaginary unit, the square root of minus one. "Re" is the real part of a complex number. "N sub t" is a Poisson counting process, and "the positive part of x" is the maximum of x and zero. After each formula you will hear what it means.
+
+A warning about letters, because several letters do two jobs in this class.
+
+The letter k. In Merton's model, the deck writes k for the mean jump size, the expectation of J minus one; the rules file writes it k bar. In Carr–Madan, lower-case k is the log strike, ln K. In the COS formula, k is the summation index. You will hear which k is meant.
+
+The letter C. Capital C of K comma T is a call price; capital C of u comma T, in the Heston characteristic function, is a coefficient function. Likewise capital D of u comma T is the other coefficient, and lower-case d is a complex square root inside the characteristic function.
+
+The letter P. P of K is a put price in the variance-swap strip; P sub one and P sub two are the two exercise probabilities in Gil-Pelaez pricing.
+
+Delta. Capital Delta is a simulation time step, but in the rules file's smile-dynamics section it is also an option's delta. Lower-case delta is the standard deviation of the log jump size, and delta of S minus K, in the Dupire derivation, is the Dirac delta function.
+
+Theta and lambda. Theta is the long-run variance in Heston; vartheta, a script theta, is the vector of parameters in the calibration objective. Lambda is the Poisson jump intensity, and lambda prime is the intensity under the measure used in the Poisson mixture.
+
+The Heston coefficient. The deck calls kappa minus rho xi i u by the name beta; the rules file calls the same quantity b.
+
+The correlated shocks. The deck builds Z one, the stock's shock, from Z two, the variance's shock; the rules file builds the variance's shock from the stock's. Both are valid; you will hear both.
+
+Scope notes from the source. Four papers are listed as not on disk: Andersen, 2008, the quadratic-exponential, or QE, scheme for Heston; Albrecher and co-authors, 2007, "The little Heston trap"; Fang and Oosterlee, 2008, the COS method; and Carr and Madan, 1999, fast Fourier transform pricing. The QE scheme is therefore mentioned, not derived; the lab uses it only "if Andersen 2008 is added". The rules file also says no free historical option database was verified. The deck's smile figure is labelled "schematic shapes, not data" and is described in words.
+
+Part one. Where this class sits, and the learning goals.
+
+Previous: class 14, rates models. Class 06, Black–Scholes and the Greeks, and class 11, foreign-exchange smile quoting, set up the problem: one sigma cannot fit the market.
+
+This class: three ways to generate a smile. Local volatility, Dupire. Stochastic volatility, Heston. Jumps, Merton and Bates. With pricing by partial differential equation, Fourier and Monte Carlo, and the model risk between them.
+
+Next class, class 16: Bayesian calibration, the Heston posterior, and particle filters for latent volatility.
+
+The model courses. Martin Haugh's IEOR E4707, Fall 2013, block T5, local and stochastic volatility, two lectures, and block T6, jump-diffusions, one lecture, with his note "Local, Stochastic Vol, Jumps", whose title is written with slashes between the three words. NYU FRE-GY 6233, weeks 12 and 13, jump-diffusion, Shreve volume two chapter 11. The rules file adds the Cornell ORIE 5610 topic list: local and stochastic volatility, Heston, and partial differential equation methods.
+
+Six learning goals from the deck. One: derive Dupire's formula from the forward Kolmogorov equation and write it in implied-variance form. Two: state the Heston model, its characteristic function, and price calls by Fourier inversion. Three: simulate Heston with full-truncation Euler, and know why naive Euler fails. Four: price under Merton's jump-diffusion as a Poisson mixture of Black–Scholes prices, and extend Heston to Bates. Five: compute the variance-swap strike in Heston and model-free. Six: explain why local and stochastic volatility fitted to the same vanillas give different exotic prices.
+
+The rules file adds detail. Derive Dupire from call prices and from total implied variance, and extract a stable local-volatility surface from a fitted smile. Write the Heston characteristic function in a numerically stable form, and price vanillas by Carr–Madan or COS. Validate the simulation against Fourier prices. Explain which part of the smile jumps fix: the short-dated skew. And compare local- and stochastic-volatility exotic prices with identical vanillas, which is model risk.
+
+Checklist for part one. You should be able to name the three smile mechanisms and the three pricing methods of this class.
+
+Part two. Motivation: what a single sigma misses.
+
+Equity index smiles show a downward skew, steepest at short maturities, flattening roughly like a power of T.
+
+Black–Scholes is a quoting device. A pricing model must reproduce the whole implied-volatility surface, sigma implied of K comma T, and plausible dynamics.
+
+Three mechanisms. Local volatility: sigma equals sigma of S comma t, deterministic; it fits any arbitrage-free surface exactly. Stochastic volatility: sigma sub t has its own noise, correlated with S; that correlation, the leverage effect, gives the skew. Jumps: sudden moves produce a steep short-dated skew that diffusions cannot.
+
+Vanillas only see the marginal distributions of S sub T, one maturity at a time. Path-dependent products see the dynamics, the forward smile.
+
+The key idea. Fitting today's smile is necessary, not sufficient. Exotics price the dynamics of the smile.
+
+Checklist for part two. You should be able to say what each mechanism changes and why vanillas cannot tell models apart.
+
+Part three. Dupire's formula, derived with zero rates and dividends.
+
+The claim. If a local-volatility model reproduces call prices for every strike and maturity, the local variance at strike K and maturity T is the time derivative of the call price divided by one half K squared times the second strike derivative.
+
+The set-up. d S sub t equals sigma of S sub t comma t, times S sub t, d W sub t. Let p of S comma T be the density of S sub T. The call price is C of K comma T equals the integral of the positive part of S minus K, times p of S comma T, d S.
+
+Step one, Breeden–Litzenberger. Differentiate under the integral in K: the payoff's derivative with respect to K is minus one when S is above K and zero otherwise. So partial K of C equals minus the integral from K to infinity of p, d S. Differentiate again: partial K K of C equals p of K comma T. The second strike derivative of the call price is the density.
+
+Step two, the forward Kolmogorov, or Fokker–Planck, equation for the density. Partial T of p equals one half times the second partial with respect to S of sigma squared S squared p.
+
+Step three. Differentiate the price in T. Only the density depends on T, so partial T of C equals the integral of the positive part of S minus K, times one half the second partial in S of sigma squared S squared p, d S.
+
+Step four, integrate by parts twice. Move both derivatives off the density and onto the payoff. The second derivative in S of the positive part of S minus K is the Dirac delta, delta of S minus K. The boundary terms vanish. So the integral picks out the value of the rest at S equal to K: partial T of C equals one half sigma squared of K comma T, times K squared, times p of K comma T. And by step one, p of K comma T is partial K K of C. So partial T of C equals one half sigma squared of K comma T, K squared, partial K K of C.
+
+Step five, with rates and dividends. The deck's boxed result, and the rules file's formula for d S over S equals r minus q, d t, plus sigma of S sub t comma t, d W: sigma squared of K comma T equals a fraction. The numerator is partial T of C, plus r minus q times K times partial K of C, plus q times C. The denominator is one half K squared times partial K K of C.
+
+The reading. Divide the change in call price over time, corrected for carry, by the density times one half K squared, and you have the local variance that reproduces the whole surface.
+
+Checklist for part three. You should be able to state Breeden–Litzenberger, write the forward Kolmogorov equation, carry out the double integration by parts, and write the full formula with rates and dividends.
+
+Part four. Dupire in total-implied-variance form, after Gatheral.
+
+Define the total implied variance w of y comma T equals sigma implied of K comma T squared, times T, with y equal to ln of K over F sub T, the log-moneyness against the forward.
+
+Then the local variance, sigma local squared of y comma T, equals a fraction. The numerator is partial T of w. The denominator is: one, minus y over w times partial y of w, plus one quarter times the quantity minus one quarter minus one over w plus y squared over w squared, times the square of partial y of w, plus one half times the second partial of w with respect to y, twice.
+
+The arbitrage reading. The numerator is non-negative if and only if there is no calendar arbitrage: total variance must not fall with maturity. The denominator is positive if and only if there is no butterfly arbitrage, which is the same as a positive density. The rules file writes "greater than or equal to zero" for the denominator; the deck writes "strictly positive". Both are as given.
+
+The flat-smile case. If the smile is flat in y, partial y of w is zero, and the second partial is zero, so the denominator is one, and sigma local squared equals partial T of w: the forward variance.
+
+The rule of thumb at short maturity. The local-volatility skew is about twice the implied-volatility skew. The rules file, citing Bergomi chapter 2, puts it the other way round: the implied at-the-money skew is about half the local-volatility skew. Same statement.
+
+Practice. Never differentiate raw quotes. Fit an arbitrage-free parametric surface, for example SVI, or a smooth price surface, then apply the formula.
+
+Checklist for part four. You should be able to write the implied-variance form, attach each arbitrage condition to its part of the fraction, reduce it in the flat case, and state the factor-of-two rule.
+
+Part five. Heston: the model.
+
+The deck's form. d S sub t equals r minus q times S sub t d t, plus the square root of v sub t times S sub t d W one sub t. And d v sub t equals kappa times theta minus v sub t, d t, plus xi times the square root of v sub t, d W two sub t. The two Brownian motions are correlated: d angle W one comma W two sub t equals rho d t.
+
+The rules file writes the stock equation in returns, d S over S equals r minus q, d t, plus the square root of v sub t d W one; same model.
+
+The variance is a CIR process, as in class 13. Kappa is mean reversion, theta is the long-run variance, xi is the volatility of volatility. The Feller condition, two kappa theta greater than or equal to xi squared, keeps v positive.
+
+Parameter roles in the smile. Rho, negative, gives the skew. Xi gives the curvature, the wings. V zero sets the short-dated at-the-money level. Theta sets the long-dated level. Kappa sets the speed of the term structure. The rules file says the same: rho to skew, xi to curvature, kappa to the term structure of the skew, v zero and theta to the short and long at-the-money level.
+
+The rules file's warning. The Feller condition is usually violated by calibrated parameters, so a simulation must handle v at zero.
+
+The expected variance. The expectation of v sub t equals theta plus v zero minus theta, times e to the power of minus kappa t. It starts at v zero and relaxes to theta at speed kappa.
+
+Checklist for part five. You should be able to write both Heston equations and the correlation, state the Feller condition, give the role of each of the five parameters, and write the expected variance.
+
+Part six. Variance swaps, under Heston and model-free.
+
+Under Heston, with continuous monitoring, the fair strike is the average expected variance. K var equals one over T times the integral from zero to T of the expectation of v sub t, d t. Substitute the expected variance and integrate: the integral of theta gives theta T; the integral of v zero minus theta times e to the power of minus kappa t gives v zero minus theta times one minus e to the power of minus kappa T, over kappa. Divide by T: K var equals theta plus v zero minus theta, times one minus e to the power of minus kappa T, over kappa T.
+
+The model-free version, Gatheral chapter 11, and Bergomi chapter 5. The rules file states the identity behind it: for a continuous diffusion, the expectation of the integral from zero to T of v sub t, d t, equals minus two times the expectation of ln of S sub T over F sub T. The log contract can be replicated by a strip of out-of-the-money options weighted by one over K squared. So K var equals two e to the power of r T, over T, times the sum of two integrals: the integral from zero to F of P of K over K squared, d K, over puts below the forward; and the integral from F to infinity of C of K over K squared, d K, over calls above it.
+
+What breaks with jumps. With jumps, the log-contract replication picks up a jump correction, so the strip no longer gives the expected quadratic variation exactly.
+
+Checklist for part six. You should be able to derive the Heston variance-swap strike from the expected variance, write the model-free strip, and say what jumps do to it.
+
+Part seven. The Heston characteristic function.
+
+For x sub T equal to ln S sub T, the characteristic function is phi of u equals the expectation of e to the power of i u x sub T. In Heston it has the form e to the power of i u x zero, plus C of u comma T times theta, plus D of u comma T times v zero. Here x zero equals ln S zero plus r minus q times T.
+
+The ingredients, in the deck's letters. Beta equals kappa minus rho xi i u. Lower-case d equals the square root of beta squared plus xi squared times the quantity i u plus u squared. And g equals beta minus d, over beta plus d.
+
+Then D equals beta minus d, over xi squared, times one minus e to the power of minus d T, over one minus g e to the power of minus d T. And C equals kappa over xi squared, times the quantity beta minus d times T, minus two ln of one minus g e to the power of minus d T, over one minus g.
+
+The rules file writes the same with the long-run variance folded into C: its exponent has kappa theta over xi squared in front of the bracket, and v zero over xi squared times the quantity kappa minus rho xi i u minus d, times one minus e to the power of minus d T over one minus g e to the power of minus d T. The two are identical once you multiply out.
+
+Why this form. This "little trap" form, after Albrecher and co-authors, avoids the branch-cut discontinuity of the complex logarithm. The original Heston formulation makes the logarithm jump across its branch cut at long maturities, which gives wrong prices with no error message.
+
+Checklist for part seven. You should be able to write beta, d, g, C and D, assemble phi, and explain what the little-trap form fixes.
+
+Part eight. Fourier pricing: Gil-Pelaez, from the deck.
+
+The call price is C zero equals S zero e to the power of minus q T times P one, minus K e to the power of minus r T times P two.
+
+P two equals one half plus one over pi times the integral from zero to infinity of the real part of e to the power of minus i u ln K times phi of u, over i u, d u. It is the risk-neutral probability of exercise.
+
+P one equals one half plus one over pi times the integral from zero to infinity of the real part of e to the power of minus i u ln K times phi of u minus i, over i u times phi of minus i, d u.
+
+And phi of minus i is the expectation of S sub T, which is S zero e to the power of r minus q times T. P one is the exercise probability under the stock measure, as in class 10: the shift by minus i and the division by phi of minus i are the change of measure to the stock numeraire.
+
+Checklist for part eight. You should be able to write the call as two probabilities, write both integrals, and say what phi of minus i is.
+
+Part nine. Fourier pricing: Carr–Madan and COS, from the rules file.
+
+Carr–Madan. With a damping factor alpha greater than zero and k equal to ln K, the call price as a function of log strike is C of k equals e to the power of minus alpha k, over pi, times the integral from zero to infinity of the real part of e to the power of minus i v k times psi of v, d v. And psi of v equals e to the power of minus r T times phi of v minus alpha plus one times i, divided by alpha squared plus alpha minus v squared plus i times two alpha plus one times v. The damping makes the call price integrable in k so its Fourier transform exists.
+
+COS. On a truncation range from a to b, chosen from the cumulants, the density of x is approximately two over b minus a, times a sum for k from zero to N minus one, with the first term halved, of the real part of phi of k pi over b minus a, times e to the power of minus i k pi a over b minus a, all times the cosine of k pi times x minus a over b minus a. The payoff coefficients integrate in closed form for calls and puts. The convergence is exponential in N for smooth densities.
+
+For speed in calibration the deck points to COS or the Carr–Madan fast Fourier transform, citing Hilpisch's "Fourier-Based Option Pricing".
+
+Checklist for part nine. You should be able to write the Carr–Madan integrand with its damping, the COS density expansion with its halved first term, and say why COS converges fast.
+
+Part ten. Code: the Heston call by Fourier inversion.
+
+No code is read. The deck's routine has two functions.
+
+The characteristic function. Compute beta, then d, then g and the exponential e to the power of minus d T, then D and C as in part seven, and return e to the power of i u times log S zero plus r minus q times T, plus C theta plus D v zero.
+
+The call. Build the two integrands of part eight, with the log strike; integrate each numerically from ten to the power minus eight up to 200, with a subdivision limit of 500; form P one and P two; and return S zero e to the power of minus q T P one minus K e to the power of minus r T P two.
+
+The check. As xi tends to zero with v zero equal to theta, the price must equal Black–Scholes with sigma equal to the square root of theta. The rules file adds: use the course library's Black–Scholes routine through its Python binding.
+
+The rules file's code differs. Its characteristic function takes the arguments in the order spot, rate, dividend, maturity, while the deck orders them spot, maturity, rate, dividend; and it folds theta into C. Its pricer is Carr–Madan, with damping alpha equal to 1.5, integrating from zero to 200, not Gil-Pelaez.
+
+The trap. Starting the Gil-Pelaez integral at exactly zero, where the integrand is singular because of the division by i u; start at a small positive u, as the deck does with ten to the power minus eight.
+
+Checklist for part ten. You should be able to describe both functions as orders of operations, state the Black–Scholes limit check, and say why the integral starts above zero.
+
+Part eleven. Simulating Heston: full-truncation Euler.
+
+The problem. Naive Euler lets v go negative, and the square root of v is then undefined.
+
+Full truncation, after Lord, Koekkoek and van Dijk. Use v plus, the maximum of v and zero, in both the drift and the diffusion.
+
+The deck's scheme. v at t plus Delta equals v sub t, plus kappa times theta minus v sub t plus, times Delta, plus xi times the square root of v sub t plus times Delta, times Z two. And ln S at t plus Delta equals ln S sub t, plus r minus q minus one half v sub t plus, times Delta, plus the square root of v sub t plus times Delta, times Z one. The correlation enters through Z one equals rho Z two plus the square root of one minus rho squared times Z perp, an independent standard normal.
+
+The rules file's scheme is the same, writing v hat for the simulated variance and Delta W for the increments: Delta W one equals the square root of Delta times Z one, and Delta W two equals the square root of Delta times the quantity rho Z one plus the square root of one minus rho squared times Z two. So the rules file correlates the variance shock to the stock shock, and the deck correlates the stock shock to the variance shock. Either gives correlation rho.
+
+Two notes from the deck. Simulate ln S, not S: given v, the log step is exact. And the bias is of order Delta in the weak sense, but it can be large when Feller is violated; Andersen's QE scheme is the production choice, with much smaller bias per step, according to the rules file; the paper is not on disk.
+
+The lab check: Fourier against Monte Carlo agreement within 2 standard errors across strikes and maturities.
+
+Checklist for part eleven. You should be able to write both update equations with v plus in the right places, build correlated shocks either way, and say why ln S is simulated.
+
+Part twelve. Code: full truncation in C plus plus.
+
+No code is read. The deck's function simulates one Heston path and returns S at T.
+
+The order of operations. Compute the time step as T over n, its square root, and the square root of one minus rho squared. Start x at log S zero and v at v zero. For each step: take v plus as the maximum of v and zero; draw z two, then z one as rho z two plus the root factor times a fresh normal; update x with the drift r minus q minus one half v plus, and the shock square root of v plus times the root step times z one; then update v with kappa times theta minus v plus times the step, plus xi times the square root of v plus times the root step times z two. Return e to the power of x.
+
+The deck's note. Both updates use the same v plus at time t: the x update reads v plus before v changes.
+
+The rules file's sketch differs. It defines a Heston parameter structure and a single step function that takes two independent normals from the caller and updates log S and v in place, building the variance shock as rho z one plus the root factor times z two, the rules file's convention. The deck's function draws its own normals with the standard library's normal distribution and a 64-bit Mersenne Twister. A caution in one line: class 04 recommended writing the inverse normal yourself for bitwise-reproducible runs across compilers, which the deck's sketch does not do.
+
+The trap. Updating v first and then using the new v in the x update; both must read the old v plus.
+
+Checklist for part twelve. You should be able to describe the step order and say why the order of the two updates matters.
+
+Part thirteen. Merton's jump-diffusion.
+
+The model. d S sub t over S sub t minus, the value just before a jump, equals r minus q minus lambda k, d t, plus sigma d W sub t, plus J minus one, d N sub t. N is a Poisson process with intensity lambda. Ln J is normal with mean mu sub J and variance delta squared. And k, the expected relative jump, equals the expectation of J minus one, which is e to the power of mu sub J plus delta squared over two, minus one. The rules file writes k bar.
+
+The compensator. The drift term minus lambda k compensates the jumps, so the discounted price is a martingale, Shreve volume two chapter 11. Jumps arrive at rate lambda and each adds k on average, so without the minus lambda k the expected growth would be r minus q plus lambda k.
+
+Pricing by conditioning on the number of jumps, with q equal to zero.
+
+Step one. Given N sub T equals n, ln S sub T is normal with variance sigma squared T plus n delta squared, and its mean is shifted by n mu sub J.
+
+Step two. Define sigma sub n squared equals sigma squared plus n delta squared over T, and r sub n equals r minus lambda k plus n times ln of one plus k, over T. Then the conditional expectation of S sub T given n equals S zero e to the power of r sub n T: the drift r minus lambda k, plus n jumps each multiplying the expected price by one plus k, which is e to the power of ln of one plus k. So conditionally, S sub T is a Black–Scholes stock with volatility sigma sub n and rate r sub n. The conditional price, discounted at r, is e to the power of r sub n minus r, times T, times the Black–Scholes price with sigma sub n and r sub n. And e to the power of r sub n minus r times T equals e to the power of minus lambda k T times one plus k to the power n.
+
+Step three. Multiply by the Poisson probability of n jumps, e to the power of minus lambda T times lambda T to the power n, over n factorial, and sum. The factors combine: e to the power of minus lambda T times e to the power of minus lambda k T is e to the power of minus lambda times one plus k times T, and lambda T to the n times one plus k to the n is lambda times one plus k times T, to the n. So with lambda prime equal to lambda times one plus k: C equals the sum for n from zero to infinity of e to the power of minus lambda prime T times lambda prime T to the power n, over n factorial, times the Black–Scholes price at S zero, K, T, sigma sub n, r sub n.
+
+Step four. Truncate the sum when the Poisson weights are negligible.
+
+The rules file writes the same formula with k bar, and its r sub n formula carries the same terms.
+
+Bates. Bates is Heston plus Merton jumps. Multiply the Heston characteristic function by e to the power of lambda T times the quantity e to the power of i u mu sub J minus u squared delta squared over two, minus one, minus i u lambda k T. The first piece is the characteristic function of the compound Poisson jumps in the log; the second is the compensator.
+
+What jumps fix, from the rules file: jumps generate the steep short-dated skew that diffusive stochastic volatility cannot.
+
+Checklist for part thirteen. You should be able to write Merton's equation with its compensator, derive the Poisson-mixture price in three steps including where lambda prime comes from, and write the Bates factor.
+
+Part fourteen. Smile shapes and smile dynamics.
+
+The deck's figure. The horizontal axis is ln of K over F, the vertical axis implied volatility. A flat grey line is Black–Scholes. A red curve, labelled "short T, jumps steepen", is high on the left, low strikes, and falls steeply toward the money, then flattens and turns up slightly on the right. A blue curve, labelled "long T, SV", starts lower on the left and falls gently. The caption says these are schematic shapes, not data.
+
+Four points from the deck. Diffusive stochastic volatility gives a finite skew at short T; jumps make the short-dated skew steep. Sticky strike against sticky delta: does the smile stay fixed in K, or move with S, as spot moves? Local volatility predicts that when S falls, the smile shifts the "wrong" way relative to typical market behaviour, Hagan and co-authors, 2002, so hedges from local volatility are biased. And stochastic volatility produces a forward smile that does not flatten out, while local volatility's forward smile flattens.
+
+The rules file makes sticky strike and sticky delta precise. Sticky strike: sigma of K is unchanged as S moves, so the delta is the Black–Scholes delta. Sticky delta, or sticky moneyness: sigma equals a function of K over S, so the delta is the Black–Scholes delta plus vega times the partial derivative of sigma with respect to S, and that partial derivative equals minus K over S times the partial derivative of sigma with respect to K. Here the rules file uses capital Delta for the option's delta and a script V for vega.
+
+The rules file also places the forward-smile point in Bergomi chapter 8.
+
+Checklist for part fourteen. You should be able to describe the two schematic curves, define sticky strike and sticky delta and write the sticky-delta delta, and state the Hagan critique of local volatility.
+
+Part fifteen. Local-stochastic volatility.
+
+From the rules file, Bergomi chapter 12. Set the volatility to sigma of S comma t equals L of S comma t times the square root of v sub t, where L is a leverage function. To refit the vanillas exactly, L squared of K comma T equals sigma local squared of K comma T, divided by the conditional expectation of v sub T given S sub T equals K. It is calibrated by particle methods or by a partial differential equation.
+
+The deck's summary of it: stochastic-volatility dynamics with a leverage function that refits vanillas exactly.
+
+Checklist for part fifteen. You should be able to write the leverage formula and say why the conditional expectation of v appears.
+
+Part sixteen. Calibration and model risk.
+
+The objective. Minimise over vartheta the sum over options i of w sub i times the squared difference between the model's implied volatility at K sub i, T sub i and the market's. Or use price errors weighted by one over vega squared, which is approximately the same, because a price error divided by vega is approximately a volatility error.
+
+Heston: 5 parameters, a non-convex objective, with flat directions; kappa and xi trade off. Use multi-start or a global search, then a local optimiser, and report root mean squared error in volatility points.
+
+Constraints. Kappa, theta, xi and v zero positive; the absolute value of rho less than one. Feller is often violated by market fits; accept it, and simulate carefully.
+
+The model-risk experiment. Calibrate local volatility, Dupire, and stochastic volatility, Heston, to the same vanillas. Price a barrier, for example a down-and-out call, in both. The difference is a model-risk number, not a numerical error. The rules file's version: compare local- and stochastic-volatility exotic prices with identical vanillas, after checking that both reprice the same vanillas.
+
+Local-stochastic volatility, Bergomi chapter 12, mixes both.
+
+The deck's pitfall box. A barrier price that matches vanillas in two models but differs by much is telling you the vanillas do not determine it. Quote with a reserve, not a point.
+
+Checklist for part sixteen. You should be able to write the calibration objective, explain the vega weighting, name Heston's flat direction, and describe the model-risk experiment.
+
+Part seventeen. Lab brief.
+
+The lab folder is lab-15-local-stoch-vol-jumps, inside the Labs directory. Python and C plus plus.
+
+Tasks. Calibrate Heston and Bates by Fourier pricing to one SPX smile snapshot, following Hilpisch's "Model Calibration". Extract a Dupire surface. Simulate Heston in C plus plus with full-truncation Euler, or QE if Andersen 2008 is added, and price a barrier under local against stochastic volatility with the same vanillas.
+
+Data: an SPX or SPY option-chain snapshot, from Cboe delayed quotes or the yfinance package; rates from class 12. No free historical option database was verified.
+
+Measurable output, three items. Calibration root mean squared error in volatility points. Fourier against Monte Carlo agreement within 2 standard errors. And the local-against-stochastic-volatility barrier price difference, reported as a model-risk number.
+
+Checklist for part seventeen. You should be able to state the tasks, the data and the three measurable outputs.
+
+Part eighteen. Pitfalls.
+
+The deck's list and the rules file's list, merged.
+
+The error is applying Dupire to raw, noisy quotes: the second strike derivative of noisy prices explodes, and partial K K of C is close to zero in the wings, giving exploding or negative local variance. The correction: fit SVI or another arbitrage-free parametrisation first.
+
+The error is the Heston characteristic function in the original Heston form: the complex logarithm jumps across its branch at long maturities, giving wrong prices with no error message. The correction: the little-trap form.
+
+The error is truncating the Fourier integral too early, or starting it at u equal to zero where the integrand is singular. The correction: start at a small positive u and integrate far enough.
+
+The error is naive Euler for v, or reflecting or absorbing v at zero ad hoc: negative variance, not-a-number values, or biased prices. The correction: full truncation, or QE.
+
+The error is forgetting the compensator minus lambda k in a jump model: the discounted stock is no longer a martingale, and prices violate put–call parity with the forward. The correction: keep the compensator in the drift.
+
+The error is ignoring identifiability: lambda, mu sub J and delta trade off with sigma. The correction: fix one, or use several maturities.
+
+The error is calibrating in price space with equal weights, or without vega weights: long-dated, in-the-money, or deep in-the-money options dominate the objective. The correction: volatility errors, or price errors weighted by one over vega squared.
+
+The error is comparing local- and stochastic-volatility barrier prices without first checking that both reprice the same vanillas. The correction: check the vanillas first, then read the gap as model risk.
+
+Part nineteen. Spoken formula sheet.
+
+For active recall: hear the label, pause, say the formula, then listen.
+
+Formula one: Breeden–Litzenberger. Pause. Partial K of C equals minus the integral from K to infinity of p d S; partial K K of C equals p of K comma T.
+
+Formula two: forward Kolmogorov. Pause. Partial T of p equals one half the second partial in S of sigma squared S squared p.
+
+Formula three: Dupire with zero rates. Pause. Partial T of C equals one half sigma squared of K comma T, K squared, partial K K of C.
+
+Formula four: Dupire with rates and dividends. Pause. Sigma squared of K comma T equals partial T of C plus r minus q K partial K of C plus q C, all over one half K squared partial K K of C.
+
+Formula five: total implied variance. Pause. w equals sigma implied squared times T; y equals ln of K over F sub T.
+
+Formula six: Dupire in implied variance. Pause. Partial T of w over: one minus y over w partial y of w, plus one quarter of minus one quarter minus one over w plus y squared over w squared, times partial y of w squared, plus one half partial y y of w.
+
+Formula seven: Heston. Pause. d S equals r minus q S d t plus root v S d W one; d v equals kappa theta minus v d t plus xi root v d W two; d W one d W two equals rho d t.
+
+Formula eight: Feller. Pause. Two kappa theta greater than or equal to xi squared.
+
+Formula nine: expected variance. Pause. Theta plus v zero minus theta times e to the power of minus kappa t.
+
+Formula ten: Heston variance swap. Pause. K var equals theta plus v zero minus theta times one minus e to the power of minus kappa T, over kappa T.
+
+Formula eleven: model-free variance swap. Pause. Two e to the power of r T over T times the integral from zero to F of P of K over K squared d K plus the integral from F to infinity of C of K over K squared d K.
+
+Formula twelve: the log-contract identity. Pause. The expectation of the integral of v d t equals minus two times the expectation of ln S sub T over F sub T.
+
+Formula thirteen: Heston ingredients. Pause. Beta equals kappa minus rho xi i u; d equals the square root of beta squared plus xi squared times i u plus u squared; g equals beta minus d over beta plus d.
+
+Formula fourteen: D and C. Pause. D equals beta minus d over xi squared times one minus e to the minus d T over one minus g e to the minus d T; C equals kappa over xi squared times beta minus d times T minus two ln of one minus g e to the minus d T over one minus g.
+
+Formula fifteen: the characteristic function. Pause. Phi of u equals e to the power of i u x zero plus C theta plus D v zero, with x zero equal to ln S zero plus r minus q times T.
+
+Formula sixteen: Gil-Pelaez. Pause. C zero equals S zero e to the minus q T P one minus K e to the minus r T P two; P two is one half plus one over pi times the integral of the real part of e to the minus i u ln K phi of u over i u.
+
+Formula seventeen: Carr–Madan. Pause. C of k equals e to the minus alpha k over pi times the integral of the real part of e to the minus i v k psi of v; psi equals e to the minus r T phi of v minus alpha plus one times i, over alpha squared plus alpha minus v squared plus i times two alpha plus one times v.
+
+Formula eighteen: full-truncation Euler. Pause. v next equals v plus kappa theta minus v plus times Delta plus xi root of v plus Delta times Z two; ln S next equals ln S plus r minus q minus one half v plus times Delta plus root of v plus Delta times Z one.
+
+Formula nineteen: Merton. Pause. d S over S minus equals r minus q minus lambda k d t plus sigma d W plus J minus one d N; k equals e to the power of mu sub J plus delta squared over two, minus one.
+
+Formula twenty: Merton's price. Pause. The sum over n of e to the minus lambda prime T times lambda prime T to the n over n factorial times the Black–Scholes price with sigma sub n and r sub n; lambda prime equals lambda times one plus k; sigma sub n squared equals sigma squared plus n delta squared over T; r sub n equals r minus lambda k plus n ln of one plus k over T.
+
+Formula twenty-one: Bates. Pause. Phi Bates equals phi Heston times e to the power of lambda T times e to the i u mu sub J minus u squared delta squared over two, minus one, minus i u lambda k T.
+
+Formula twenty-two: sticky delta. Pause. Delta equals the Black–Scholes delta plus vega times the partial of sigma with respect to S, which equals minus K over S times the partial of sigma with respect to K.
+
+Formula twenty-three: leverage. Pause. L squared of K comma T equals sigma local squared of K comma T over the conditional expectation of v sub T given S sub T equals K.
+
+Part twenty. Implementation: the routines, described.
+
+No code is read. Each routine is an order of operations and its one trap.
+
+Routine one, the Heston characteristic function, in Python. Beta, d, g, the exponential, D, C, then the exponential of the sum. The deck multiplies C by theta outside; the rules file builds theta into C and orders the arguments spot, rate, dividend, maturity instead of spot, maturity, rate, dividend. The trap: the original formulation, which jumps branches at long maturities.
+
+Routine two, the Heston call. The deck's version is Gil-Pelaez, integrating from ten to the power minus eight to 200 with a subdivision limit of 500. The rules file's version is Carr–Madan with damping 1.5, integrating from zero to 200. Validate both against Black–Scholes as xi tends to zero with v zero equal to theta. The trap: an integration range too short, or starting Gil-Pelaez at zero.
+
+Routine three, Dupire extraction. Fit an arbitrage-free parametrisation such as SVI to the smile at each maturity, compute total variance w on a grid, differentiate analytically in y and numerically in T, and apply the implied-variance formula; check that the numerator and the denominator stay positive. The trap: differentiating raw quotes.
+
+Routine four, Heston full-truncation Euler, in C plus plus. The deck's function simulates a whole path, drawing its own normals with the correlation put on the stock shock; the rules file's sketch is a single step taking two normals from the caller, with the correlation put on the variance shock. The trap: using the updated v in the log-price step.
+
+Routine five, Merton's price. Loop over n, compute sigma sub n, r sub n and the Poisson weight with lambda prime, add the weighted Black–Scholes price, and stop when the weights are negligible. The trap: dropping the compensator, or using lambda instead of lambda prime in the weights.
+
+Routine six, calibration. Volatility-error objective, or vega-weighted price errors; multi-start, then a local optimiser; positivity constraints and the absolute value of rho below one. The trap: equal-weighted price errors.
+
+Routine seven, the model-risk experiment. Calibrate local volatility and Heston to the same vanillas, check both reprice them, price the same down-and-out call by Monte Carlo in each, and report the difference with its standard errors. The trap: reading a gap as numerical error when it is model risk, or forgetting to check the vanillas first.
+
+Part twenty-one. Reading route and exercises.
+
+Addresses only. The sources give chapters and sections, not printed pages.
+
+Main: Gatheral, "The Volatility Surface", chapters 1 to 3, chapter 5, "Adding Jumps", and chapter 11, "Volatility Derivatives".
+
+Main: Bergomi, "Stochastic Volatility Modeling", chapter 2, "Local volatility"; chapters 4 to 8, on the stochastic-volatility introduction, variance swaps, Heston, forward variance models and the smile of stochastic-volatility models; and chapter 12, local-stochastic volatility.
+
+Support: Derman, Miller and Park, chapters 14 to 17 on local volatility, 19 to 21 on stochastic volatility, and 22 to 23 on jump-diffusion. Rebonato, chapter 10 on quadratic variation and smiles, 11 and 12 on local volatility, 13 on stochastic volatility, 14 on jump-diffusion, 15 on variance gamma, and 16 on displaced diffusions.
+
+Theory: Shreve, volume two, chapter 11, "Jump Processes", with section eleven point seven, a call in a jump model; Klebaner, chapter 9, "Pure Jump Processes"; Arguin, section ten point nine, stochastic-volatility models.
+
+Practice: Hull, ninth global edition, chapter 20, volatility smiles, and sections twenty-seven point one to twenty-seven point three.
+
+Code: Hilpisch, the chapters "Fourier-Based Option Pricing", "Model Calibration" and "General Model Framework".
+
+Free: Martin Haugh's IEOR E4707 note "Local, Stochastic Vol, Jumps", whose title is written with slashes between the three words, on his course pages.
+
+Papers not on disk: Andersen, 2008, the QE scheme; Albrecher and co-authors, 2007, "The little Heston trap"; Fang and Oosterlee, 2008, the COS method; Carr and Madan, 1999, fast Fourier transform pricing.
+
+Exercises: the sources name no specific textbook exercise numbers.
+
+Part twenty-two. Self-test.
+
+Eleven questions from the deck and the rules file; where both ask the same thing, they are merged. Pause after each and answer before moving on.
+
+Question one. Derive Dupire's formula from the forward Kolmogorov equation for the density of S sub T and Breeden–Litzenberger. Then redo it with r and q not zero: where do the extra terms come from? Pause and answer.
+
+Question two. Which arbitrage conditions make the numerator and the denominator of the total-variance Dupire formula non-negative? Pause and answer.
+
+Question three. What does the implied-variance Dupire formula reduce to when the smile is flat in y? Pause and answer.
+
+Question four. Which Heston parameter controls the at-the-money skew, and how does the skew decay with maturity? Which parameter would you change to steepen the 1-month skew without moving the 2-year level? Why can't Heston alone fit a steep one-week skew? Pause and answer.
+
+Question five. Why does the original Heston characteristic function misbehave at long maturities, and what does the little-trap rewriting change? Pause and answer.
+
+Question six. Why does P one use phi of u minus i divided by phi of minus i? Pause and answer.
+
+Question seven. Compute the Heston variance-swap strike for v zero equal to 0.04, theta equal to 0.06, kappa equal to 2, and T equal to 1. Pause and answer.
+
+Question eight. Show that the variance-swap strike is model-free for a continuous diffusion. What breaks with jumps? Pause and answer.
+
+Question nine. Show that without the compensator, the expectation of S sub T is not S zero e to the power of r minus q times T in Merton's model. Pause and answer.
+
+Question ten. Under sticky delta, is the delta of an out-of-the-money put in a negatively skewed market larger or smaller in magnitude than its Black–Scholes delta? Pause and answer.
+
+Question eleven. Local volatility and Heston, fitted to the same vanillas, give different down-and-out call prices. Why can two models with identical vanilla prices give different barrier prices, and which features of the dynamics explain the sign of the difference? Pause and answer.
+
+Part twenty-three. Glossary.
+
+Implied volatility: the Black–Scholes volatility that reproduces a market price; a quoting device.
+
+Skew: the slope of implied volatility against strike or log-moneyness.
+
+Local volatility: a deterministic volatility function of spot and time that reproduces a whole arbitrage-free surface.
+
+Breeden–Litzenberger: the identity that the second strike derivative of the call price is the risk-neutral density.
+
+Forward Kolmogorov equation: the equation for how the density of the state evolves forward in time, also called Fokker–Planck.
+
+Dupire's formula: local variance as the carry-adjusted time derivative of call prices over one half K squared times their second strike derivative.
+
+Total implied variance: implied volatility squared times maturity.
+
+Calendar arbitrage: total variance falling with maturity at fixed moneyness.
+
+Butterfly arbitrage: a negative implied density, a butterfly with a negative price.
+
+SVI: an arbitrage-free parametrisation of the implied-variance smile, named in the sources as an example.
+
+Heston model: stochastic volatility with a CIR variance correlated with the stock.
+
+Volatility of volatility: xi, the diffusion coefficient of the variance, which controls smile curvature.
+
+Feller condition: two kappa theta at least xi squared, which keeps the variance strictly positive.
+
+Characteristic function: the expectation of e to the power of i u times the log price, the input to Fourier pricing.
+
+Little Heston trap: the rewriting of the Heston characteristic function that stays on the right branch of the complex logarithm.
+
+Gil-Pelaez inversion: writing a call as two exercise probabilities, each an integral of the characteristic function.
+
+Carr–Madan: Fourier pricing of a damped call as a function of log strike.
+
+COS method: a cosine-series expansion of the density on a truncated range, with exponential convergence for smooth densities.
+
+Full truncation: Euler for the variance with the positive part of v in both drift and diffusion.
+
+QE scheme: Andersen's quadratic-exponential scheme for Heston, the production choice, not on disk.
+
+Merton jump-diffusion: geometric Brownian motion plus lognormal jumps arriving at Poisson times.
+
+Poisson intensity: lambda, the expected number of jumps per unit time.
+
+Compensator: the drift correction minus lambda k that keeps the discounted price a martingale.
+
+Bates model: Heston plus Merton jumps.
+
+Variance swap: a contract paying realised variance minus a fixed strike.
+
+Log contract: a claim on the log of the price, replicable by a one over K squared strip of options.
+
+Sticky strike: the smile stays fixed in strike as spot moves.
+
+Sticky delta: the smile moves with spot, fixed in moneyness.
+
+Forward smile: the smile the model implies for a future date, which exotics depend on.
+
+Leverage function: the function of spot and time that lets a local-stochastic volatility model refit vanillas exactly.
+
+Model risk: the price difference between models that agree on all calibration instruments.
+
+Part twenty-four. The whole topic in five lines.
+
+One: one sigma cannot fit the market, and three mechanisms make a smile: local volatility, stochastic volatility and jumps; fitting today's smile is necessary, not sufficient.
+
+Two: Dupire turns call prices into local variance through Breeden–Litzenberger and the forward Kolmogorov equation; in implied-variance form, calendar arbitrage lives in the numerator and butterfly arbitrage in the denominator, and you never differentiate raw quotes.
+
+Three: Heston has a CIR variance correlated with the stock, a closed-form characteristic function in the little-trap form for Fourier pricing, full-truncation Euler for simulation, and a variance-swap strike of theta plus v zero minus theta times one minus e to the power of minus kappa T over kappa T.
+
+Four: Merton prices as a Poisson mixture of Black–Scholes prices with intensity lambda times one plus k, the compensator minus lambda k keeps the discounted price a martingale, and jumps, also in Bates, give the steep short-dated skew.
+
+Five: same vanillas, different exotics: local and stochastic volatility differ in their smile dynamics, so a barrier priced in both measures model risk, to be reported with a reserve; next class puts a Bayesian posterior on the Heston parameters and filters the latent volatility with particles.
